@@ -8,15 +8,8 @@
 
 export const ESTADOS_CAMUFLAGEM = ['', 'leve', 'total'];
 export const FLAG_CAMUFLAGEM = 'camuflagem';
-export const FLAG_FALHAS = 'chanceDeFalha';
 
 const CHANCE = { leve: 20, total: 50 };
-
-/** Próximo estado do botão do HUD: nenhuma → leve → total → nenhuma. */
-export function proximoEstado(atual) {
-  const i = ESTADOS_CAMUFLAGEM.indexOf(atual ?? '');
-  return ESTADOS_CAMUFLAGEM[(i + 1) % ESTADOS_CAMUFLAGEM.length];
-}
 
 /**
  * Chance de falha, em %, e o motivo que pesou. A maior chance vence (não somam).

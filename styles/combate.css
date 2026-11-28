@@ -118,3 +118,76 @@ select.t20g-manobra-tipo[hidden] { display: none; }
 .t20g-prato-meta { font-size: 0.9em; opacity: 0.85; margin-bottom: 4px; }
 .t20g-prato-comer { width: 100%; }
 @media (max-width: 700px) { .t20g-cozinha-corpo { grid-template-columns: 1fr; } }
+
+/* Camuflagem: janela da régua (HUD do token). */
+.t20g-camuflagem-janela .window-content { padding: 12px 14px 10px; }
+.t20g-camuflagem-corpo { --t20g-cam-cor: var(--t20a-cor-destaque, var(--color-warm-2, #c9a227)); }
+.t20g-camuflagem-trilho { position: relative; height: 28px; margin: 4px 18px 0; }
+/* A linha com as três marcas fica no fundo; o input range vai por cima, transparente, só com o pino. */
+.t20g-camuflagem-trilho::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; transform: translateY(-50%);
+  border-radius: 2px; background: color-mix(in srgb, currentColor 30%, transparent);
+}
+.t20g-camuflagem-trilho::after {
+  content: ""; position: absolute; left: 0; top: 50%; height: 3px; width: var(--t20g-pos, 0%); transform: translateY(-50%);
+  border-radius: 2px; background: var(--t20g-cam-cor); transition: width 120ms ease;
+}
+.t20g-camuflagem-trilho input[type=range] {
+  position: absolute; inset: 0 -9px; width: calc(100% + 18px); height: 100%; margin: 0;
+  background: transparent; appearance: none; -webkit-appearance: none; cursor: grab; z-index: 1;
+}
+.t20g-camuflagem-trilho input[type=range]:active { cursor: grabbing; }
+.t20g-camuflagem-trilho input[type=range]::-webkit-slider-runnable-track { height: 100%; background: transparent; border: none; }
+.t20g-camuflagem-trilho input[type=range]::-moz-range-track { height: 100%; background: transparent; border: none; }
+.t20g-camuflagem-trilho input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px; margin-top: 5px; border-radius: 50%;
+  background: var(--t20g-cam-cor); border: 2px solid rgba(0, 0, 0, 0.55); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.t20g-camuflagem-trilho input[type=range]::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--t20g-cam-cor); border: 2px solid rgba(0, 0, 0, 0.55); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.t20g-camuflagem-trilho input[type=range]:focus-visible { outline: none; }
+.t20g-camuflagem-trilho input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--t20g-cam-cor); outline-offset: 2px; }
+.t20g-camuflagem-marcas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 2px; }
+.t20g-camuflagem-marca {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px; line-height: 1.2;
+  background: none; border: 1px solid transparent; border-radius: 5px; color: inherit; opacity: 0.65; cursor: pointer;
+}
+.t20g-camuflagem-marca:first-child { align-items: flex-start; text-align: left; }
+.t20g-camuflagem-marca:last-child { align-items: flex-end; text-align: right; }
+.t20g-camuflagem-marca span { font-weight: 700; }
+.t20g-camuflagem-marca small { font-size: 0.85em; opacity: 0.8; }
+.t20g-camuflagem-marca:hover { opacity: 0.9; }
+.t20g-camuflagem-marca.ativa { opacity: 1; color: var(--t20g-cam-cor); }
+.t20g-camuflagem-corpo .hint { margin: 8px 0 0; font-size: 0.85em; opacity: 0.7; }
+
+/* Camuflagem: aviso no chat com o botão do d10. */
+.t20g-camuflagem-alerta {
+  --t20g-ok: #2e8b57; --t20g-nao: #b03a2e;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.t20a-chat-npc .t20g-camuflagem-alerta { --t20g-ok: #6fdc7d; --t20g-nao: #ff7a6e; }
+.t20a-chat-player .t20g-camuflagem-alerta { --t20g-ok: #1e7a2a; --t20g-nao: #b3261e; }
+.t20g-camuflagem-alerta > header {
+  display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 0.8em;
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--t20a-chat-texto-suave, inherit);
+}
+.t20g-camuflagem-alerta > header i { color: var(--t20a-chat-cor, inherit); }
+.t20g-camuflagem-linha {
+  --t20g-linha-cor: color-mix(in srgb, currentColor 35%, transparent);
+  display: flex; flex-direction: column; gap: 4px; padding: 5px 8px; border-radius: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-left: 3px solid var(--t20g-linha-cor);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.t20g-camuflagem-erra { --t20g-linha-cor: var(--t20g-nao); background: color-mix(in srgb, var(--t20g-nao) 12%, transparent); }
+.t20g-camuflagem-passa { --t20g-linha-cor: var(--t20g-ok); background: color-mix(in srgb, var(--t20g-ok) 12%, transparent); }
+.t20g-camuflagem-alvo { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; }
+.t20g-camuflagem-alvo > i { grid-row: span 2; align-self: center; color: var(--t20g-linha-cor); }
+.t20g-camuflagem-alvo small { opacity: 0.75; }
+.t20g-camuflagem-acao { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.t20g-camuflagem-acao button { width: 100%; margin: 0; }
+.t20g-camuflagem-acao em { opacity: 0.7; }
+.t20g-camuflagem-dado { opacity: 0.8; }
+.t20g-camuflagem-erra .t20g-camuflagem-acao strong { color: var(--t20g-nao); text-transform: uppercase; }
+.t20g-camuflagem-passa .t20g-camuflagem-acao strong { color: var(--t20g-ok); text-transform: uppercase; }

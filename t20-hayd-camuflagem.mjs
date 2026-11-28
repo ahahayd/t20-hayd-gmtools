@@ -1,17 +1,19 @@
 /**
  * T20 Hayd GMTools | Camuflagem leve e total
  *
- * Um botão no HUD do token marca a camuflagem dele: nenhuma, leve ou total
- * (clique avança, botão direito limpa). Todo cartão de ataque feito contra
- * um alvo camuflado (ou invisível, ou por um atacante cego) leva o d10 da
- * chance de falha, rolado uma vez na criação do cartão: todos veem o mesmo
- * resultado. A regra está em scripts/camuflagem.mjs.
+ * O botão no HUD do token abre uma janelinha com uma régua de três posições
+ * (sem camuflagem, leve, total): arrasta ou clica para marcar. Botão direito
+ * no HUD limpa. Quando alguém ataca um alvo camuflado (ou invisível, ou o
+ * atacante está cego), sai no chat um aviso logo depois do ataque, com um
+ * botão por alvo para rolar o d10 da chance de falha. A regra está em
+ * scripts/camuflagem.mjs.
  */
 
-import { FLAG_CAMUFLAGEM, FLAG_FALHAS, chanceDeFalha, falhou, proximoEstado } from './scripts/camuflagem.mjs';
+import { ESTADOS_CAMUFLAGEM, FLAG_CAMUFLAGEM, chanceDeFalha, falhou } from './scripts/camuflagem.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const SETTING = 'camuflagem';
+const FLAG_ALERTA = 'alertaCamuflagem';
 
 const esc = (valor) => foundry.utils.escapeHTML(String(valor ?? ''));
 const t = (chave, dados) => (dados
@@ -24,6 +26,89 @@ function ativo() {
 }
 
 const ICONES = { '': 'fa-cloud', leve: 'fa-smog', total: 'fa-eye-slash' };
+const estadoDe = (token) => token?.getFlag(MODULE_ID, FLAG_CAMUFLAGEM) ?? '';
+
+async function gravarEstado(token, valor) {
+  if (!token?.isOwner) return ui.notifications.warn(t('CamuflagemSemPermissao'));
+  if (valor) await token.setFlag(MODULE_ID, FLAG_CAMUFLAGEM, valor);
+  else await token.unsetFlag(MODULE_ID, FLAG_CAMUFLAGEM);
+}
+
+/* ─── Janela da régua ─────────────────────────────────────────────────────── */
+
+class JanelaCamuflagem extends foundry.applications.api.ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    classes: ['t20g-camuflagem-janela'],
+    window: { icon: 'fa-solid fa-smog', minimizable: false, resizable: false },
+    position: { width: 360, height: 'auto' }
+  };
+
+  static abertas = new Map();
+
+  /** Abre (ou fecha, se já aberta) a janela do token. */
+  static alternar(token) {
+    const aberta = this.abertas.get(token.uuid);
+    if (aberta) return aberta.close();
+    const janela = new this(token);
+    this.abertas.set(token.uuid, janela);
+    return janela.render({ force: true });
+  }
+
+  constructor(token) {
+    super({ id: `t20g-camuflagem-${token.id}` });
+    this.token = token;
+  }
+
+  get title() {
+    return `${t('CamuflagemTitulo')}: ${this.token.name}`;
+  }
+
+  async _renderHTML() {
+    const indice = Math.max(0, ESTADOS_CAMUFLAGEM.indexOf(estadoDe(this.token)));
+    const marcas = ESTADOS_CAMUFLAGEM.map((estado, i) => `<button type="button" class="t20g-camuflagem-marca${i === indice ? ' ativa' : ''}" data-indice="${i}">
+        <i class="fa-solid ${ICONES[estado]}"></i>
+        <span>${esc(t(`CamuflagemRegua.${estado || 'nenhuma'}`))}</span>
+        <small>${esc(t(`CamuflagemReguaChance.${estado || 'nenhuma'}`))}</small>
+      </button>`).join('');
+    const corpo = document.createElement('div');
+    corpo.className = 't20g-camuflagem-corpo';
+    corpo.innerHTML = `<div class="t20g-camuflagem-trilho" style="--t20g-pos: ${indice * 50}%">
+        <input type="range" min="0" max="2" step="1" value="${indice}" aria-label="${esc(t('CamuflagemTitulo'))}">
+      </div>
+      <div class="t20g-camuflagem-marcas">${marcas}</div>
+      <p class="hint">${esc(t('CamuflagemReguaDica'))}</p>`;
+    return corpo;
+  }
+
+  _replaceHTML(resultado, conteudo) {
+    conteudo.replaceChildren(resultado);
+  }
+
+  _onRender() {
+    const raiz = this.element;
+    const regua = raiz.querySelector('input[type=range]');
+    const trilho = raiz.querySelector('.t20g-camuflagem-trilho');
+    const mostrar = (i) => {
+      trilho.style.setProperty('--t20g-pos', `${i * 50}%`);
+      raiz.querySelectorAll('.t20g-camuflagem-marca').forEach((b) => b.classList.toggle('ativa', Number(b.dataset.indice) === i));
+    };
+    const escolher = (i) => {
+      mostrar(i);
+      if (ESTADOS_CAMUFLAGEM[i] !== estadoDe(this.token)) gravarEstado(this.token, ESTADOS_CAMUFLAGEM[i]);
+    };
+    regua.addEventListener('input', () => mostrar(Number(regua.value)));
+    regua.addEventListener('change', () => escolher(Number(regua.value)));
+    raiz.querySelectorAll('.t20g-camuflagem-marca').forEach((botao) => botao.addEventListener('click', () => {
+      regua.value = botao.dataset.indice;
+      escolher(Number(botao.dataset.indice));
+    }));
+  }
+
+  _onClose(opcoes) {
+    super._onClose?.(opcoes);
+    JanelaCamuflagem.abertas.delete(this.token.uuid);
+  }
+}
 
 /* ─── Botão no HUD ────────────────────────────────────────────────────────── */
 
@@ -34,32 +119,34 @@ Hooks.on('renderTokenHUD', (hud, html) => {
   const coluna = el?.querySelector('.col.left');
   if (!token || !coluna || coluna.querySelector('.t20g-hud-camuflagem')) return;
 
-  const estado = token.getFlag(MODULE_ID, FLAG_CAMUFLAGEM) ?? '';
+  const estado = estadoDe(token);
   const botao = document.createElement('button');
   botao.type = 'button';
   botao.className = `control-icon t20g-hud-camuflagem${estado ? ' active' : ''}`;
   botao.innerHTML = `<i class="fa-solid ${ICONES[estado] ?? ICONES['']}" inert></i>`;
   botao.dataset.tooltip = `${t('CamuflagemHud')}: ${t(`CamuflagemEstado.${estado || 'nenhuma'}`)}`;
 
-  const gravar = async (valor) => {
-    if (valor) await token.setFlag(MODULE_ID, FLAG_CAMUFLAGEM, valor);
-    else await token.unsetFlag(MODULE_ID, FLAG_CAMUFLAGEM);
-    hud.render();
-  };
   botao.addEventListener('click', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
-    gravar(proximoEstado(estado));
+    JanelaCamuflagem.alternar(token);
   });
-  botao.addEventListener('contextmenu', (ev) => {
+  botao.addEventListener('contextmenu', async (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
-    gravar('');
+    await gravarEstado(token, '');
   });
   coluna.appendChild(botao);
 });
 
-/* ─── d10 no cartão de ataque ────────────────────────────────────────────── */
+// Mudou a camuflagem (aqui ou em outro cliente): HUD e janela acompanham.
+Hooks.on('updateToken', (token, mudancas) => {
+  if (!foundry.utils.hasProperty(mudancas, `flags.${MODULE_ID}`)) return;
+  JanelaCamuflagem.abertas.get(token.uuid)?.render();
+  if (canvas.tokens?.hud?.document === token) canvas.tokens.hud.render();
+});
+
+/* ─── Aviso no chat com o botão do d10 ───────────────────────────────────── */
 
 function temFaro(ator) {
   if (!ator) return false;
@@ -67,53 +154,100 @@ function temFaro(ator) {
     || /\bfaro\b/i.test(String(ator.system?.tracos?.sentidos?.value ?? ator.system?.tracos?.sentidos ?? ''));
 }
 
-function d10() {
-  return Math.ceil(CONFIG.Dice.randomUniform() * 10) || 1;
+function ehAtaque(message) {
+  return (message.rolls ?? []).some((r) => r.options?.type === 'attack');
 }
 
-Hooks.on('preCreateChatMessage', (message) => {
-  if (!ativo() || !game.user.targets.size) return;
-  const rolls = message.rolls ?? [];
-  if (!rolls.some((r) => r.options?.type === 'attack')) return;
+// Só no cliente de quem atacou: é ele quem tem os alvos marcados.
+Hooks.on('createChatMessage', async (message, _opcoes, userId) => {
+  if (userId !== game.user.id || !ativo() || !game.user.targets.size || !ehAtaque(message)) return;
 
   const atacante = ChatMessage.getSpeakerActor(message.speaker);
   const atacanteCego = !!atacante?.statuses?.has('cego');
   const faro = temFaro(atacante);
 
-  const falhas = [];
+  const linhas = [];
   for (const alvo of game.user.targets) {
-    const camuflagem = alvo.document.getFlag(MODULE_ID, FLAG_CAMUFLAGEM) ?? '';
+    const camuflagem = estadoDe(alvo.document);
     const alvoInvisivel = !!alvo.actor?.statuses?.has('invisivel');
     const { chance, motivo } = chanceDeFalha({ camuflagem, alvoInvisivel, atacanteCego, faro });
-    if (!chance) continue;
-    const dado = d10();
-    falhas.push({ nome: alvo.document.name, chance, motivo, d10: dado, falhou: falhou(dado, chance) });
+    if (chance) linhas.push({ nome: alvo.document.name, chance, motivo, d10: null, falhou: null });
   }
-  if (falhas.length) message.updateSource({ [`flags.${MODULE_ID}.${FLAG_FALHAS}`]: falhas });
+  if (!linhas.length) return;
+
+  const resumo = linhas.map((l) => t('CamuflagemLinha', { nome: l.nome, origem: t(`CamuflagemMotivo.${l.motivo}`), chance: l.chance })).join('; ');
+  await ChatMessage.create({
+    speaker: message.speaker,
+    whisper: message.whisper ?? [],
+    blind: message.blind ?? false,
+    content: `<p>${esc(t('CamuflagemAlertaTitulo'))}: ${esc(resumo)}</p>`,
+    flags: { [MODULE_ID]: { [FLAG_ALERTA]: { ataque: message.id, linhas } } }
+  });
 });
 
-Hooks.on('renderChatMessageHTML', (message, html) => {
-  const falhas = message.getFlag?.(MODULE_ID, FLAG_FALHAS);
-  if (!falhas?.length) return;
-  const raiz = html?.querySelector ? html : html?.[0];
-  const card = raiz?.querySelector?.('.chat-card') ?? raiz?.querySelector?.('.message-content');
-  if (!card || card.querySelector('.t20g-falha')) return;
+function faixaDoD10(chance) {
+  const ate = Math.round(chance / 10);
+  return ate === 1 ? '1' : `1–${ate}`;
+}
 
-  const bloco = document.createElement('div');
-  bloco.className = 't20g-falha';
-  bloco.innerHTML = falhas.map((f) => {
-    const origem = t(`CamuflagemMotivo.${f.motivo}`);
-    const resultado = f.falhou ? t('CamuflagemErra') : t('CamuflagemPassa');
-    return `<div class="t20g-falha-linha ${f.falhou ? 't20g-falha-erra' : 't20g-falha-passa'}">
-        <i class="fa-solid ${f.falhou ? 'fa-cloud-bolt' : 'fa-crosshairs'}"></i>
-        <span>${esc(t('CamuflagemLinha', { nome: f.nome, origem, chance: f.chance }))}</span>
-        <span class="t20g-falha-dado">d10: ${Number(f.d10)}</span>
-        <strong>${esc(resultado)}</strong>
-      </div>`;
-  }).join('');
-  const primeiraRolagem = card.querySelector('.roll, .dice-roll');
-  if (primeiraRolagem) primeiraRolagem.before(bloco);
-  else card.appendChild(bloco);
+function linhaDoAlerta(linha, indice, podeRolar) {
+  const origem = t(`CamuflagemMotivo.${linha.motivo}`);
+  const rolado = Number.isFinite(linha.d10);
+  const estado = !rolado ? 'pendente' : (linha.falhou ? 'erra' : 'passa');
+  let acao;
+  if (rolado) {
+    acao = `<span class="t20g-camuflagem-dado">d10: ${Number(linha.d10)}</span>
+      <strong>${esc(linha.falhou ? t('CamuflagemErra') : t('CamuflagemPassa'))}</strong>`;
+  } else if (podeRolar) {
+    acao = `<button type="button" class="t20g-camuflagem-rolar" data-indice="${indice}">
+        <i class="fa-solid fa-dice"></i> ${esc(t('CamuflagemRolar'))}</button>`;
+  } else {
+    acao = `<em>${esc(t('CamuflagemAguardando'))}</em>`;
+  }
+  return `<div class="t20g-camuflagem-linha t20g-camuflagem-${estado}">
+      <div class="t20g-camuflagem-alvo">
+        <i class="fa-solid ${rolado ? (linha.falhou ? 'fa-cloud-bolt' : 'fa-crosshairs') : (ICONES[linha.motivo] ?? 'fa-eye-low-vision')}"></i>
+        <span><b>${esc(linha.nome)}</b> · ${esc(origem)}</span>
+        <small>${esc(t('CamuflagemRegra', { chance: linha.chance, faixa: faixaDoD10(linha.chance) }))}</small>
+      </div>
+      <div class="t20g-camuflagem-acao">${acao}</div>
+    </div>`;
+}
+
+async function rolarFalha(message, indice) {
+  const dados = foundry.utils.deepClone(message.getFlag(MODULE_ID, FLAG_ALERTA));
+  const linha = dados?.linhas?.[indice];
+  if (!linha || Number.isFinite(linha.d10)) return;
+  const rolagem = await new Roll('1d10').evaluate();
+  if (game.dice3d) {
+    await game.dice3d.showForRoll(rolagem, game.user, true, message.whisper?.length ? message.whisper : null, message.blind);
+  }
+  linha.d10 = rolagem.total;
+  linha.falhou = falhou(rolagem.total, linha.chance);
+  await message.setFlag(MODULE_ID, FLAG_ALERTA, dados);
+}
+
+Hooks.on('renderChatMessageHTML', (message, html) => {
+  const dados = message.getFlag?.(MODULE_ID, FLAG_ALERTA);
+  if (!dados?.linhas?.length) return;
+  const raiz = html?.querySelector ? html : html?.[0];
+  const conteudo = raiz?.querySelector?.('.message-content');
+  if (!conteudo) return;
+
+  const podeRolar = message.isOwner;
+  conteudo.innerHTML = `<div class="t20g-camuflagem-alerta">
+      <header><i class="fa-solid fa-smog"></i> ${esc(t('CamuflagemAlertaTitulo'))}</header>
+      ${dados.linhas.map((linha, i) => linhaDoAlerta(linha, i, podeRolar)).join('')}
+    </div>`;
+  conteudo.querySelectorAll('.t20g-camuflagem-rolar').forEach((botao) => botao.addEventListener('click', async (ev) => {
+    ev.preventDefault();
+    botao.disabled = true;
+    try { await rolarFalha(message, Number(botao.dataset.indice)); }
+    catch (err) {
+      console.error(`${MODULE_ID} | Falha ao rolar a chance de falha`, err);
+      botao.disabled = false;
+    }
+  }));
 });
 
 Hooks.once('init', () => {

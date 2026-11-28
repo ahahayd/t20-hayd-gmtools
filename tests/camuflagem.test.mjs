@@ -1,12 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chanceDeFalha, falhou, proximoEstado } from '../scripts/camuflagem.mjs';
-
-test('o botão do HUD passa por nenhuma, leve e total', () => {
-  assert.equal(proximoEstado(undefined), 'leve');
-  assert.equal(proximoEstado('leve'), 'total');
-  assert.equal(proximoEstado('total'), '');
-});
+import { chanceDeFalha, falhou } from '../scripts/camuflagem.mjs';
 
 test('chance de falha pela Tabela 5-3', () => {
   assert.deepEqual(chanceDeFalha({}), { chance: 0, motivo: '' });
