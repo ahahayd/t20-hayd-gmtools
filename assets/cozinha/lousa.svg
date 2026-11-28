@@ -1,0 +1,29 @@
+<!-- Lousa do cardápio: ardósia escura com pó de giz apagado.
+     Ladrilho grande (400x400) para as manchas de apagador não virarem
+     padrão. As manchas são fracas de propósito: o texto do cardápio é giz
+     claro por cima, e o fundo médio tem de ficar perto de #263029 para o
+     contraste medido no CSS continuar valendo. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <filter id="po" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" seed="19"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.4"/></feComponentTransfer>
+    </filter>
+    <filter id="apagado" x="-30%" y="-60%" width="160%" height="220%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+
+  <rect width="400" height="400" fill="#253029"/>
+
+  <!-- Passadas de apagador: faixas largas, quase horizontais -->
+  <g filter="url(#apagado)" fill="#c9d0c6">
+    <ellipse cx="120" cy="70"  rx="120" ry="20" transform="rotate(-6 120 70)"  opacity=".07"/>
+    <ellipse cx="300" cy="150" rx="110" ry="16" transform="rotate(4 300 150)"  opacity=".06"/>
+    <ellipse cx="90"  cy="250" rx="100" ry="22" transform="rotate(-3 90 250)"  opacity=".05"/>
+    <ellipse cx="280" cy="330" rx="130" ry="18" transform="rotate(-8 280 330)" opacity=".07"/>
+  </g>
+
+  <rect width="400" height="400" filter="url(#po)" opacity=".16"/>
+</svg>

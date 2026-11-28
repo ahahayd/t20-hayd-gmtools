@@ -1,0 +1,19 @@
+<!-- Uma língua de fogo, usada só como MÁSCARA no CSS (.t20g-coz-chama):
+     a cor vem do CSS, este arquivo diz o formato e a borda.
+
+     A borda é borrada AQUI, dentro do SVG: o navegador rasteriza a máscara
+     uma vez só e a animação só move a camada (transform), então a chama
+     fica de borda macia sem pagar filter: blur() a cada quadro. A margem do
+     viewBox (-6) existe para o borrão não ser cortado.
+
+     Formato: base larga e redonda, cintura em S e ponta fina torta para um
+     lado, com uma lambida menor saindo do flanco esquerdo. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="52" height="92" viewBox="-6 -6 52 92">
+  <defs>
+    <filter id="macio" x="-30%" y="-15%" width="160%" height="130%">
+      <feGaussianBlur stdDeviation="1.8"/>
+    </filter>
+  </defs>
+  <path fill="#fff" filter="url(#macio)"
+        d="M21 1C23 12 31 20 35 33C39 47 37 63 29 72C25 76 15 77 10 72C3 65 2 52 6 42C9 34 15 30 16 22C19 27 20 31 19 36C24 29 24 15 21 1Z"/>
+</svg>

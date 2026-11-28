@@ -11,8 +11,15 @@
  *  - defesa { valor }
  *  - pvTemp { valor } / pmTemp { valor }
  *  - deslocamento { valor }          (em metros)
- *  - dado { dado, texto }            (bônus em dado num tipo de teste)
- *  - texto { texto }                 (efeito que o módulo só descreve)
+ *  - atributo { valor, chave? }      (soma em atributos.X.bonus, que não
+ *                                     mexe em PV/PM; sem `chave`, quem come
+ *                                     escolhe na hora de clicar em Comer)
+ *  - dado { dado, texto, alvos? }    (bônus em dado num tipo de teste; com
+ *                                     `alvos`, entra nas perícias desses
+ *                                     atributos; sem, o módulo só descreve)
+ *  - texto { texto, escolha? }       (efeito que o módulo só descreve;
+ *                                     `escolha: 'habilidade'` pergunta qual
+ *                                     habilidade na hora de comer)
  */
 
 const P = (id, nome, efeitos, ingredientes, custo, cd, preco) => ({ id, nome, efeitos, ingredientes, custo, cd, preco, fonte: 'HdA' });
@@ -20,10 +27,10 @@ const P = (id, nome, efeitos, ingredientes, custo, cd, preco) => ({ id, nome, ef
 export const PRATOS = [
   P('assado', 'Assado de carnes', [{ tipo: 'dano', alvo: 'cac', valor: 2 }], ['Carne', 'Carne de caça', 'Porco'], 56, 25, 60),
   P('balinhas', 'Balinhas', [{ tipo: 'dano', alvo: 'mag', valor: 2 }], ['Açúcar das fadas', 'Fruta'], 53, 25, 60),
-  P('banquete', 'Banquete dos heróis', [{ tipo: 'texto', texto: '+1 em um atributo à escolha (sem PV, PM ou perícias adicionais).' }], ['Carne de caça', 'Ovo de monstro', 'Avelã de Norba'], 82, 30, 150),
+  P('banquete', 'Banquete dos heróis', [{ tipo: 'atributo', valor: 1 }], ['Carne de caça', 'Ovo de monstro', 'Avelã de Norba'], 82, 30, 150),
   P('batata', 'Batata valkariana', [{ tipo: 'dado', dado: '1d6', texto: 'em um teste à escolha até o fim do dia' }], ['Óleo', 'Legume'], 4, 15, 2),
   P('boloCenoura', 'Bolo de cenoura', [{ tipo: 'pericia', chave: 'perc', valor: 2 }], ['Farinha', 'Fruta', 'Óleo'], 7, 20, 4),
-  P('boloPanteao', 'Bolo do Panteão', [{ tipo: 'texto', texto: 'Escolha uma habilidade: o custo dela diminui em −1 PM (mínimo 1).' }], ['Açúcar das fadas', 'Avelã de Norba', 'Farinha', 'Gorad'], 121, 30, 200),
+  P('boloPanteao', 'Bolo do Panteão', [{ tipo: 'texto', texto: 'O custo de uma habilidade à escolha diminui em −1 PM (mínimo 1).', escolha: 'habilidade' }], ['Açúcar das fadas', 'Avelã de Norba', 'Farinha', 'Gorad'], 121, 30, 200),
   P('ensopado', 'Ensopado reforçado', [{ tipo: 'pvTemp', valor: 20 }, { tipo: 'deslocamento', valor: -1.5 }], ['Fruta', 'Porco', 'Verdura'], 12, 20, 12),
   P('estrogonofe', 'Estrogonofe', [{ tipo: 'pericia', chave: 'vont', valor: 2 }], ['Carne', 'Cogumelo', 'Leite'], 22, 20, 18),
   P('futomaki', 'Futomaki', [{ tipo: 'pericia', chave: 'dipl', valor: 2 }], ['Cereal', 'Peixe'], 8, 20, 12),
@@ -31,10 +38,10 @@ export const PRATOS = [
   P('gorvela', 'Gorvelã', [{ tipo: 'pmTemp', valor: 5 }], ['Gorad', 'Avelã de Norba'], 70, 30, 90),
   P('javali', 'Javali do Bosque Enevoado', [{ tipo: 'defesa', valor: 2 }], ['Carne de caça', 'Cogumelo', 'Farinha'], 38, 20, 60),
   P('macarrao', 'Macarrão de Yuvalin', [{ tipo: 'pvTemp', valor: 5 }], ['Farinha', 'Leite', 'Porco'], 10, 20, 6),
-  P('manjar', 'Manjar dos titãs', [{ tipo: 'dado', dado: '1d4', texto: 'em testes de perícias de Força, Destreza ou Constituição' }], ['Avelã de Norba', 'Farinha', 'Ovo de monstro'], 91, 30, 150),
+  P('manjar', 'Manjar dos titãs', [{ tipo: 'dado', dado: '1d4', texto: 'em testes de perícias de Força, Destreza ou Constituição', alvos: ['for', 'des', 'con'] }], ['Avelã de Norba', 'Farinha', 'Ovo de monstro'], 91, 30, 150),
   P('ovoFrito', 'Ovo de monstro frito', [{ tipo: 'pvTemp', valor: 10 }], ['Ovo de monstro', 'Óleo'], 53, 25, 30),
   P('paoQueijo', 'Pão de queijo', [{ tipo: 'pericia', chave: 'fort', valor: 2 }], ['Farinha', 'Queijo'], 7, 20, 10),
-  P('pavao', 'Pavão celestial', [{ tipo: 'dado', dado: '1d4', texto: 'em testes de perícias de Inteligência, Sabedoria ou Carisma' }], ['Açúcar das fadas', 'Carne de caça', 'Fruta'], 85, 30, 150),
+  P('pavao', 'Pavão celestial', [{ tipo: 'dado', dado: '1d4', texto: 'em testes de perícias de Inteligência, Sabedoria ou Carisma', alvos: ['int', 'sab', 'car'] }], ['Açúcar das fadas', 'Carne de caça', 'Fruta'], 85, 30, 150),
   P('pizza', 'Pizza', [{ tipo: 'resistencia', valor: 1 }], ['Farinha', 'Fruta', 'Queijo'], 10, 20, 6),
   P('porco', 'Porco deheoni', [{ tipo: 'ataque', alvo: 'cac', valor: 1 }], ['Porco', 'Fruta', 'Legume'], 12, 20, 36),
   P('pratoAventureiro', 'Prato do aventureiro', [{ tipo: 'texto', texto: 'Na próxima noite de sono, +1 PV recuperado por nível.' }], ['Ave', 'Legume'], 5, 15, 2),
@@ -46,6 +53,39 @@ export const PRATOS = [
   P('sopaPeixe', 'Sopa de peixe', [{ tipo: 'texto', texto: 'Na próxima noite de sono, +1 PM recuperado por nível.' }], ['Verdura', 'Peixe'], 8, 15, 3),
   P('tortaMaca', 'Torta de maçã', [{ tipo: 'texto', texto: 'Resistência a veneno +5.' }], ['Farinha', 'Fruta'], 4, 20, 2)
 ];
+
+/** Ícones de comida que vêm com o Foundry (public/icons/consumables). */
+export const ICONE_PADRAO = 'icons/consumables/food/pot-soup-white.webp';
+const ICONES = {
+  assado: 'food/plate-steak-grilled-brown-green.webp',
+  balinhas: 'food/candy-taffy-blue-white.webp',
+  banquete: 'food/chicken-bird-cooked.webp',
+  batata: 'vegetable/root-potato-brown.webp',
+  boloCenoura: 'vegetable/root-carrot-orange.webp',
+  boloPanteao: 'grains/bread-loaf-glowing-tan.webp',
+  ensopado: 'food/bowl-stew-brown.webp',
+  estrogonofe: 'food/plate-chicken-grilled-mushroom-brown.webp',
+  futomaki: 'meat/fish-raw-bowl-wooden-green-purple.webp',
+  goradQuente: 'drinks/coconut-fruit-milk.webp',
+  gorvela: 'food/dried-fruit-candy-brown.webp',
+  javali: 'food/shank-meat-bone-glazed-brown.webp',
+  macarrao: 'food/plate-pasta-noodles-white-red.webp',
+  manjar: 'food/berries-cream-bowl-mint-red.webp',
+  ovoFrito: 'eggs/egg-broken-yolk-yellow.webp',
+  paoQueijo: 'grains/bread-loaf-boule-tan.webp',
+  pavao: 'food/cooked-hock-glowing-orange.webp',
+  pizza: 'food/bread-toast-tan.webp',
+  porco: 'food/cooked-grilled-ham-hock-glazed-brown.webp',
+  pratoAventureiro: 'food/cooked-drumstick-chicken-turkey-brown.webp',
+  saladaSalistick: 'food/bowl-salad-green.webp',
+  saladaElfica: 'vegetable/arugula-leafy-lettuce-green.webp',
+  saladaImperial: 'vegetable/cabbage-head-leafy-green.webp',
+  sashimi: 'meat/salmon-fish-fillet-pink-gray.webp',
+  sopaCogumelos: 'food/bowl-stew-tofu-potato-brown.webp',
+  sopaPeixe: 'food/plate-fish-bowl-bones-brown.webp',
+  tortaMaca: 'fruit/apple-ripe-red.webp'
+};
+for (const prato of PRATOS) prato.icone = ICONES[prato.id] ? `icons/consumables/${ICONES[prato.id]}` : ICONE_PADRAO;
 
 /** Tabela 4-7: ingredientes e preços (HdA p. 305). */
 export const INGREDIENTES = {
@@ -61,14 +101,14 @@ export const INGREDIENTES = {
 export const MELHORIAS = [
   { id: 'tempero', nome: 'Tempero especial', fonte: 'HdA p. 308', numerico: 1, temporarios: 1.5, cd: 5, custo: 100, dica: 'Uma porção de especiarias: +1 nos bônus numéricos (e em dados) e +50% nos PV/PM temporários. CD +5.' },
   { id: 'mestreCuca', nome: 'Mestre Cuca (inventor)', fonte: 'LB p. 69', numerico: 1, dica: 'As comidas que você cozinha têm o bônus numérico aumentado em +1.' },
-  { id: 'nucleo', nome: 'Núcleo de Temperatura (ingrediente monstruoso)', fonte: 'HdA p. 188', numerico: 1, dica: 'Os bônus numéricos e em dados do prato aumentam em +1.' },
+  { id: 'nucleo', grupo: 'monstruoso', nome: 'Núcleo de Temperatura (ingrediente monstruoso)', fonte: 'HdA p. 188', numerico: 1, dica: 'Os bônus numéricos e em dados do prato aumentam em +1.' },
   { id: 'chefHynne', nome: 'Chef Hynne (origem)', fonte: 'HdA p. 48', diasExtras: 1, dica: 'O benefício dura mais 1 dia.' },
   { id: 'gorad', nome: 'Cobertura de gorad (Confeiteiro)', fonte: 'HdA p. 51', custo: 10, pmPorPatamar: 2, dica: '+T$ 10: além do normal, 2 PM temporários por patamar de quem come.' },
-  { id: 'carneMonstruosa', nome: 'Carne Monstruosa (ingrediente monstruoso)', fonte: 'HdA p. 188', pvPorPoder: 5, dica: '+5 PV temporários por poder da distinção Mestre Cozinheiro.' },
-  { id: 'salAzul', nome: 'Sal Azul (ingrediente monstruoso)', fonte: 'HdA p. 189', pmPorPoderExtra: 1, dica: '+1 PM temporário, +1 por outro poder da distinção.' },
-  { id: 'ervas', nome: 'Ervas Aromáticas (ingrediente monstruoso)', fonte: 'HdA p. 188', dadoDistincao: 'em um teste de Misticismo, Ofício, Percepção ou Vontade até o fim do dia', dica: '+1d4 (um passo a mais por outro poder da distinção).' },
-  { id: 'picantes', nome: 'Especiarias Picantes (ingrediente monstruoso)', fonte: 'HdA p. 188', dadoDistincao: 'em um teste de Acrobacia, Atletismo, Iniciativa ou Reflexos até o fim do dia', dica: '+1d4 (um passo a mais por outro poder da distinção).' },
-  { id: 'raizes', nome: 'Raízes Curativas (ingrediente monstruoso)', fonte: 'HdA p. 189', dadoDistincao: 'em um teste de resistência até o fim do dia', dica: '+1d4 (um passo a mais por outro poder da distinção).' }
+  { id: 'carneMonstruosa', grupo: 'monstruoso', nome: 'Carne Monstruosa (ingrediente monstruoso)', fonte: 'HdA p. 188', pvPorPoder: 5, dica: '+5 PV temporários por poder da distinção Mestre Cozinheiro.' },
+  { id: 'salAzul', grupo: 'monstruoso', nome: 'Sal Azul (ingrediente monstruoso)', fonte: 'HdA p. 189', pmPorPoderExtra: 1, dica: '+1 PM temporário, +1 por outro poder da distinção.' },
+  { id: 'ervas', grupo: 'monstruoso', nome: 'Ervas Aromáticas (ingrediente monstruoso)', fonte: 'HdA p. 188', dadoDistincao: 'em um teste de Misticismo, Ofício, Percepção ou Vontade até o fim do dia', dica: '+1d4 (um passo a mais por outro poder da distinção).' },
+  { id: 'picantes', grupo: 'monstruoso', nome: 'Especiarias Picantes (ingrediente monstruoso)', fonte: 'HdA p. 188', dadoDistincao: 'em um teste de Acrobacia, Atletismo, Iniciativa ou Reflexos até o fim do dia', dica: '+1d4 (um passo a mais por outro poder da distinção).' },
+  { id: 'raizes', grupo: 'monstruoso', nome: 'Raízes Curativas (ingrediente monstruoso)', fonte: 'HdA p. 189', dadoDistincao: 'em um teste de resistência até o fim do dia', dica: '+1d4 (um passo a mais por outro poder da distinção).' }
 ];
 
 /** Formas de juntar dois pratos num só. */

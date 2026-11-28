@@ -1,0 +1,101 @@
+<!-- Parede de tijolos do fogão (ladrilho 252x156), gerada por script.
+     Aparelho corrido: cada fiada desloca meio tijolo. Cada tijolo tem tom
+     próprio e o tijolo que atravessa a borda lateral é desenhado nas duas
+     pontas com a mesma cor, então o ladrilho emenda sem costura. A fuligem
+     de verdade (mais escuro perto da fornalha) vem do CSS, não daqui. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="156" viewBox="0 0 252 156">
+  <defs>
+    <filter id="grao" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="11"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.5"/></feComponentTransfer>
+    </filter>
+    <linearGradient id="relevo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".10"/>
+      <stop offset=".25" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".7" stop-color="#000" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".32"/>
+    </linearGradient>
+  </defs>
+  <rect width="252" height="156" fill="#5e5346"/>
+  <rect x="2.0" y="2" width="59" height="22" rx="2" fill="#86412a"/>
+  <rect x="2.0" y="2" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="12.4" cy="14.2" rx="5.6" ry="1.4" fill="#000" opacity="0.09"/>
+  <ellipse cx="27.7" cy="9.4" rx="4.2" ry="1.1" fill="#000" opacity="0.14"/>
+  <rect x="65.0" y="2" width="59" height="22" rx="2" fill="#9a4a2e"/>
+  <rect x="65.0" y="2" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="128.0" y="2" width="59" height="22" rx="2" fill="#93452c"/>
+  <rect x="128.0" y="2" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="163.5" cy="19.3" rx="4.3" ry="1.8" fill="#000" opacity="0.18"/>
+  <ellipse cx="136.2" cy="18.0" rx="3.2" ry="1.3" fill="#000" opacity="0.09"/>
+  <rect x="191.0" y="2" width="59" height="22" rx="2" fill="#8e3d27"/>
+  <rect x="191.0" y="2" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="223.3" cy="15.5" rx="2.4" ry="2.1" fill="#000" opacity="0.10"/>
+  <rect x="-29.5" y="28" width="59" height="22" rx="2" fill="#7f3522"/>
+  <rect x="-29.5" y="28" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="-13.8" cy="41.5" rx="3.7" ry="1.6" fill="#000" opacity="0.14"/>
+  <ellipse cx="-2.2" cy="36.2" rx="5.2" ry="2.4" fill="#000" opacity="0.10"/>
+  <rect x="33.5" y="28" width="59" height="22" rx="2" fill="#8a4630"/>
+  <rect x="33.5" y="28" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="53.6" cy="38.9" rx="3.4" ry="1.9" fill="#000" opacity="0.14"/>
+  <ellipse cx="42.9" cy="39.2" rx="2.7" ry="1.7" fill="#000" opacity="0.17"/>
+  <rect x="96.5" y="28" width="59" height="22" rx="2" fill="#7f3522"/>
+  <rect x="96.5" y="28" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="104.3" cy="41.4" rx="5.1" ry="2.1" fill="#000" opacity="0.17"/>
+  <rect x="159.5" y="28" width="59" height="22" rx="2" fill="#7a3926"/>
+  <rect x="159.5" y="28" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="181.5" cy="36.9" rx="4.0" ry="2.6" fill="#000" opacity="0.09"/>
+  <rect x="222.5" y="28" width="59" height="22" rx="2" fill="#7f3522"/>
+  <rect x="222.5" y="28" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="2.0" y="54" width="59" height="22" rx="2" fill="#74301f"/>
+  <rect x="2.0" y="54" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="35.2" cy="67.5" rx="3.8" ry="2.4" fill="#000" opacity="0.17"/>
+  <ellipse cx="24.3" cy="71.2" rx="3.4" ry="2.2" fill="#000" opacity="0.13"/>
+  <rect x="65.0" y="54" width="59" height="22" rx="2" fill="#6d2e1f"/>
+  <rect x="65.0" y="54" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="128.0" y="54" width="59" height="22" rx="2" fill="#7f3522"/>
+  <rect x="128.0" y="54" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="140.1" cy="61.5" rx="3.6" ry="2.7" fill="#000" opacity="0.09"/>
+  <rect x="191.0" y="54" width="59" height="22" rx="2" fill="#8e3d27"/>
+  <rect x="191.0" y="54" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="215.9" cy="61.9" rx="2.5" ry="1.9" fill="#000" opacity="0.14"/>
+  <rect x="-29.5" y="80" width="59" height="22" rx="2" fill="#93452c"/>
+  <rect x="-29.5" y="80" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="33.5" y="80" width="59" height="22" rx="2" fill="#86412a"/>
+  <rect x="33.5" y="80" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="96.5" y="80" width="59" height="22" rx="2" fill="#93452c"/>
+  <rect x="96.5" y="80" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="159.5" y="80" width="59" height="22" rx="2" fill="#a1543a"/>
+  <rect x="159.5" y="80" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="222.5" y="80" width="59" height="22" rx="2" fill="#93452c"/>
+  <rect x="222.5" y="80" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="239.5" cy="90.8" rx="4.4" ry="1.5" fill="#000" opacity="0.08"/>
+  <ellipse cx="248.2" cy="89.2" rx="4.3" ry="2.9" fill="#000" opacity="0.15"/>
+  <rect x="2.0" y="106" width="59" height="22" rx="2" fill="#8a4630"/>
+  <rect x="2.0" y="106" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="26.7" cy="115.5" rx="3.9" ry="1.8" fill="#000" opacity="0.10"/>
+  <rect x="65.0" y="106" width="59" height="22" rx="2" fill="#7a3926"/>
+  <rect x="65.0" y="106" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="128.0" y="106" width="59" height="22" rx="2" fill="#8e3d27"/>
+  <rect x="128.0" y="106" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="141.6" cy="114.8" rx="2.2" ry="1.0" fill="#000" opacity="0.10"/>
+  <rect x="191.0" y="106" width="59" height="22" rx="2" fill="#6d2e1f"/>
+  <rect x="191.0" y="106" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="-29.5" y="132" width="59" height="22" rx="2" fill="#86412a"/>
+  <rect x="-29.5" y="132" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="-5.8" cy="144.9" rx="5.8" ry="2.2" fill="#000" opacity="0.13"/>
+  <ellipse cx="-18.1" cy="142.8" rx="5.9" ry="2.0" fill="#000" opacity="0.11"/>
+  <rect x="33.5" y="132" width="59" height="22" rx="2" fill="#7a3926"/>
+  <rect x="33.5" y="132" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="96.5" y="132" width="59" height="22" rx="2" fill="#8e3d27"/>
+  <rect x="96.5" y="132" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <rect x="159.5" y="132" width="59" height="22" rx="2" fill="#7f3522"/>
+  <rect x="159.5" y="132" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="181.6" cy="139.7" rx="5.3" ry="1.3" fill="#000" opacity="0.08"/>
+  <ellipse cx="210.2" cy="143.4" rx="2.6" ry="2.1" fill="#000" opacity="0.08"/>
+  <rect x="222.5" y="132" width="59" height="22" rx="2" fill="#86412a"/>
+  <rect x="222.5" y="132" width="59" height="22" rx="2" fill="url(#relevo)"/>
+  <ellipse cx="242.5" cy="145.0" rx="2.4" ry="2.7" fill="#000" opacity="0.13"/>
+  <ellipse cx="271.2" cy="141.0" rx="2.9" ry="2.1" fill="#000" opacity="0.13"/>
+  <rect width="252" height="156" filter="url(#grao)" opacity=".22"/>
+</svg>

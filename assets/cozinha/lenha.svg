@@ -1,0 +1,49 @@
+<!-- Toras na fornalha (160x40, tamanho natural). Duas toras cruzadas e uma
+     deitada na frente, com as pontas cortadas mostrando os anéis. O lado de
+     cima das toras recebe o brilho do fogo (laranja), o de baixo é carvão. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40" viewBox="0 0 160 40">
+  <defs>
+    <linearGradient id="tora" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d0763a"/>
+      <stop offset=".25" stop-color="#6a3a1c"/>
+      <stop offset=".7" stop-color="#3a1f0e"/>
+      <stop offset="1" stop-color="#140a04"/>
+    </linearGradient>
+    <radialGradient id="corte" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#c58a52"/>
+      <stop offset=".55" stop-color="#9a6436"/>
+      <stop offset=".8" stop-color="#5a3418"/>
+      <stop offset="1" stop-color="#2a160a"/>
+    </radialGradient>
+    <radialGradient id="brasa" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffd27a"/>
+      <stop offset=".5" stop-color="#ff7a1a" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#ff3a00" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Brasas no chão da fornalha -->
+  <ellipse cx="80" cy="36" rx="70" ry="5" fill="url(#brasa)" opacity=".8"/>
+
+  <!-- Toras cruzadas -->
+  <g transform="rotate(-14 56 22)">
+    <rect x="14" y="15" width="84" height="13" rx="6.5" fill="url(#tora)"/>
+    <ellipse cx="96" cy="21.5" rx="4.5" ry="6.5" fill="url(#corte)"/>
+  </g>
+  <g transform="rotate(14 104 22)">
+    <rect x="62" y="15" width="84" height="13" rx="6.5" fill="url(#tora)"/>
+    <ellipse cx="64" cy="21.5" rx="4.5" ry="6.5" fill="url(#corte)"/>
+  </g>
+
+  <!-- Tora da frente -->
+  <rect x="26" y="25" width="108" height="13" rx="6.5" fill="url(#tora)"/>
+  <ellipse cx="132" cy="31.5" rx="5" ry="6.5" fill="url(#corte)"/>
+  <ellipse cx="132" cy="31.5" rx="2.5" ry="3.5" fill="none" stroke="#5a3418" stroke-width=".8" opacity=".7"/>
+
+  <!-- Rachaduras acesas -->
+  <g stroke="#ffb04a" stroke-width="1.1" stroke-linecap="round" opacity=".85">
+    <path d="M48 29l6 2 5-1"/>
+    <path d="M86 28l7 3"/>
+    <path d="M108 30l5-1"/>
+  </g>
+</svg>

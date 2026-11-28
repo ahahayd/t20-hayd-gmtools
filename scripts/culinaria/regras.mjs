@@ -19,6 +19,7 @@ function chaveDoEfeito(e) {
   switch (e.tipo) {
     case 'dano': case 'ataque': return `${e.tipo}:${e.alvo}`;
     case 'pericia': return `pericia:${e.chave}`;
+    case 'atributo': return `atributo:${e.chave ?? ''}`;
     case 'dado': return `dado:${e.texto}`;
     case 'texto': return `texto:${e.texto}`;
     default: return e.tipo;
@@ -118,11 +119,39 @@ export function diasDeDuracao(melhorias = []) {
   return 1 + MELHORIAS.filter((m) => melhorias.includes(m.id)).reduce((s, m) => s + (m.diasExtras ?? 0), 0);
 }
 
+/**
+ * Efeitos que pedem uma escolha de quem come: atributo sem `chave` (Banquete
+ * dos heróis) e texto com `escolha: 'habilidade'` (Bolo do Panteão).
+ */
+export function escolhasPendentes(efeitos = []) {
+  return efeitos.flatMap((e, indice) => {
+    if (e.tipo === 'atributo' && !e.chave) return [{ indice, tipo: 'atributo' }];
+    if (e.tipo === 'texto' && e.escolha === 'habilidade' && !e.habilidade) return [{ indice, tipo: 'habilidade' }];
+    return [];
+  });
+}
+
+/** Grava as escolhas (índice do efeito → valor escolhido) numa cópia dos efeitos. */
+export function aplicarEscolhas(efeitos = [], escolhas = {}) {
+  return efeitos.map((e, i) => {
+    const valor = escolhas[i];
+    if (!valor) return e;
+    if (e.tipo === 'atributo') return { ...e, chave: valor };
+    if (e.tipo === 'texto' && e.escolha === 'habilidade') return { ...e, habilidade: valor };
+    return e;
+  });
+}
+
+const formulaDoDado = (e) => `${e.dado}${e.extra ? `+${e.extra}` : ''}`;
+
 /** Mudanças de efeito ativo para os efeitos que o sistema entende. */
 export function mudancasDoEfeito(efeitos) {
   const mudancas = [];
   const add = (key, valor) => mudancas.push({ key, mode: 2, value: String(valor), priority: 20 });
   for (const e of efeitos) {
+    // atributos.X.bonus soma no atributo sem entrar na conta de PV/PM.
+    if (e.tipo === 'atributo') { if (e.chave) add(`system.atributos.${e.chave}.bonus`, e.valor); continue; }
+    if (e.tipo === 'dado') { for (const a of e.alvos ?? []) add(`system.modificadores.pericias.atr.${a}`, formulaDoDado(e)); continue; }
     if (e.tipo === 'dano') add(`system.modificadores.dano.${e.alvo}`, e.valor);
     else if (e.tipo === 'pericia') add(`system.pericias.${e.chave}.bonus`, e.valor);
     else if (e.tipo === 'ataque') add(`system.pericias.${e.alvo === 'ad' ? 'pont' : 'luta'}.bonus`, e.valor);
@@ -134,12 +163,16 @@ export function mudancasDoEfeito(efeitos) {
 }
 
 const NOMES_PERICIA = { perc: 'Percepção', vont: 'Vontade', dipl: 'Diplomacia', fort: 'Fortitude', inic: 'Iniciativa', mist: 'Misticismo' };
+const NOMES_ATRIBUTO = { for: 'Força', des: 'Destreza', con: 'Constituição', int: 'Inteligência', sab: 'Sabedoria', car: 'Carisma' };
 const NOMES_ALVO = { cac: 'corpo a corpo', ad: 'à distância', mag: 'de magias' };
 const sinal = (n) => (n >= 0 ? `+${n}` : `${n}`).replace('.', ',');
 
 /** Texto curto de cada efeito, para o painel e o chat. */
-export function textoDoEfeito(e, nomesPericia = NOMES_PERICIA) {
+export function textoDoEfeito(e, nomesPericia = NOMES_PERICIA, nomesAtributo = NOMES_ATRIBUTO) {
   switch (e.tipo) {
+    case 'atributo': return e.chave
+      ? `${sinal(e.valor)} em ${nomesAtributo[e.chave] ?? e.chave} (sem PV ou PM a mais)`
+      : `${sinal(e.valor)} em um atributo à escolha, sem PV, PM ou perícias a mais (escolhido ao comer)`;
     case 'dano': return `${sinal(e.valor)} em rolagens de dano ${NOMES_ALVO[e.alvo]}`;
     case 'ataque': return `${sinal(e.valor)} em ataques ${NOMES_ALVO[e.alvo]}`;
     case 'pericia': return `${sinal(e.valor)} em ${nomesPericia[e.chave] ?? e.chave}`;
@@ -149,6 +182,6 @@ export function textoDoEfeito(e, nomesPericia = NOMES_PERICIA) {
     case 'pmTemp': return `+${e.valor} PM temporários`;
     case 'deslocamento': return `${sinal(e.valor)}m no deslocamento`;
     case 'dado': return `+${e.dado}${e.extra ? `+${e.extra}` : ''} ${e.texto}`;
-    default: return e.texto ?? '';
+    default: return e.habilidade ? `${e.texto ?? ''} Habilidade: ${e.habilidade}.` : (e.texto ?? '');
   }
 }

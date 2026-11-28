@@ -1,0 +1,12 @@
+<!-- Três línguas de fogo numa base só (80x80), MÁSCARA das chamas de fundo
+     (.t20g-coz-chama-fundo). Mesma regra do chama.svg: a borda já vem
+     borrada no próprio SVG, a cor vem do CSS. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="92" viewBox="-6 -6 92 92">
+  <defs>
+    <filter id="macio" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
+  </defs>
+  <path fill="#fff" filter="url(#macio)"
+        d="M40 2C44 16 50 24 50 36C54 30 56 24 55 14C63 27 70 40 70 54C70 68 58 78 40 78C22 78 10 68 10 54C10 44 15 36 21 28C21 37 24 42 28 44C26 30 33 17 40 2Z"/>
+</svg>

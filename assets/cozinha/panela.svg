@@ -1,0 +1,40 @@
+<!-- Caldeirão de ferro sobre a chapa do fogão (96x64, tamanho natural).
+     O vapor NÃO está aqui: é animado no CSS (.t20g-coz-vapor), saindo da
+     boca do caldeirão, que fica em y≈14. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64">
+  <defs>
+    <radialGradient id="bojo" cx=".32" cy=".25" r=".85">
+      <stop offset="0" stop-color="#7a766f"/>
+      <stop offset=".35" stop-color="#46423c"/>
+      <stop offset=".8" stop-color="#1f1d1a"/>
+      <stop offset="1" stop-color="#121110"/>
+    </radialGradient>
+    <linearGradient id="borda" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8e8a82"/>
+      <stop offset="1" stop-color="#2a2723"/>
+    </linearGradient>
+    <radialGradient id="caldo" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#d98a3a"/>
+      <stop offset="1" stop-color="#7a3d14"/>
+    </radialGradient>
+    <filter id="sombra" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="1.5" dy="2" stdDeviation="1.5" flood-color="#000" flood-opacity=".5"/>
+    </filter>
+  </defs>
+  <g filter="url(#sombra)">
+    <!-- Alças -->
+    <path d="M14 22c-8 0-9 12-1 12" stroke="#3a3732" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M82 22c8 0 9 12 1 12" stroke="#3a3732" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <!-- Bojo -->
+    <path d="M12 16h72c0 26-14 42-36 42S12 42 12 16z" fill="url(#bojo)"/>
+    <!-- Brilho do bojo -->
+    <path d="M22 24c1 12 6 21 14 26" stroke="#b5b0a6" stroke-width="2" fill="none" opacity=".35" stroke-linecap="round"/>
+    <!-- Boca com o caldo -->
+    <ellipse cx="48" cy="16" rx="37" ry="7" fill="url(#borda)"/>
+    <ellipse cx="48" cy="16" rx="32" ry="5" fill="url(#caldo)"/>
+    <ellipse cx="40" cy="15" rx="9" ry="1.6" fill="#f6c48a" opacity=".55"/>
+    <!-- Pés -->
+    <rect x="24" y="54" width="7" height="8" rx="2" fill="#2a2723"/>
+    <rect x="65" y="54" width="7" height="8" rx="2" fill="#2a2723"/>
+  </g>
+</svg>

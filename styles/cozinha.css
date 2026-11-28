@@ -1,0 +1,864 @@
+/* ════════════════════════════════════════════════════════════════
+   T20 Hayd GMTools — COZINHA (pratos especiais)
+   Painel em t20-hayd-culinaria.mjs.
+
+   A janela é uma cozinha de taverna, montada em peças soltas sobre a
+   parede de tábuas (mesma ideia do tema Tenda da t20-hayd-loja):
+   · à esquerda, o FOGÃO de tijolos: o cardápio numa lousa com moldura
+     de madeira, o caldeirão fumegando na chapa de ferro e a fornalha
+     acesa embaixo, com a soleira de pedra;
+   · à direita, a BANCADA: o varal de utensílios no alto, as fichas de
+     receita (pergaminho pregado na parede) e o balcão de carvalho.
+
+   Regras que o tema não quebra:
+   1. fonte — nenhuma família é trocada;
+   2. legibilidade — só três combinações: giz sobre ardósia, tinta sobre
+     pergaminho e creme sobre madeira (com sombra). Contrastes medidos
+     contra os tons base das texturas (#253029, #efe3c3, #84582f):
+     giz 13:1, giz fraco 8,4:1, giz apagado 5,6:1; tinta 11,5:1, tinta
+     fraca 6,9:1; creme sobre carvalho 5,6:1;
+   3. animação só em transform e opacity (fogo, fagulhas, vapor e o
+     brilho do fogo nos tijolos), e tudo para com prefers-reduced-motion.
+
+   O fogão é montado uma vez só pelo JS (só a lousa, as fichas e o balcão
+   são trocados a cada render), então as animações não reiniciam.
+
+   Texturas em assets/cozinha/*.svg, todas procedurais. parede, tabua,
+   prego e pergaminho são cópias das da t20-hayd-loja.
+   ════════════════════════════════════════════════════════════════ */
+
+.application.t20g-cozinha {
+  --coz-parede: url("../assets/cozinha/parede.svg");
+  --coz-tabua: url("../assets/cozinha/tabua.svg");
+  --coz-tijolo: url("../assets/cozinha/tijolo.svg");
+  --coz-lousa: url("../assets/cozinha/lousa.svg");
+  --coz-pergaminho: url("../assets/cozinha/pergaminho.svg");
+  --coz-bancada: url("../assets/cozinha/bancada.svg");
+  --coz-prego: url("../assets/cozinha/prego.svg");
+
+  --coz-creme: #f4e9d0;
+  --coz-tinta: #33261a;
+  --coz-tinta-fraca: #5b472b;
+  --coz-cobre: #8a4a1c;
+  --coz-latao: #c6a04a;
+  --coz-latao-escuro: #8a6a22;
+  --coz-escuro: #1f140a;
+  --coz-giz: #efeadc;
+  --coz-giz-fraco: #c4cabd;
+  --coz-giz-apagado: #9fa79a;
+  --coz-giz-amarelo: #f0dc94;
+
+  background: var(--coz-parede) 0 0 / 256px 384px repeat;
+  border: 2px solid var(--coz-escuro);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+  color: var(--coz-creme);
+}
+
+/* ── Cabeçalho: viga de madeira ─────────────────────────────── */
+.application.t20g-cozinha > .window-header {
+  background: var(--coz-tabua) 0 0 / 320px 200px repeat;
+  border-bottom: 2px solid var(--coz-escuro);
+  color: var(--coz-creme);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.application.t20g-cozinha > .window-header :is(a, button) { color: var(--coz-creme); }
+.application.t20g-cozinha > .window-header :is(a, button):hover { color: var(--coz-latao); }
+
+.application.t20g-cozinha > .window-content {
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  color: var(--coz-creme);
+}
+
+.t20g-cozinha-corpo {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.82fr) minmax(380px, 1fr);
+  gap: 14px;
+  height: 100%;
+  padding: 10px 12px 0;
+  box-sizing: border-box;
+}
+
+/* ════ O FOGÃO ═════════════════════════════════════════════════ */
+.t20g-coz-fogao {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px 12px 0;
+  border: 2px solid var(--coz-escuro);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  /* Fuligem no alto (onde a fumaça sobe) por cima dos tijolos. */
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 28%),
+    var(--coz-tijolo) 0 0 / 252px 156px repeat;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 0 26px rgba(0, 0, 0, 0.5),
+    0 10px 22px rgba(0, 0, 0, 0.55);
+}
+/* Luz do fogo batendo nos tijolos de baixo. z-index -1 dentro do
+   isolation: fica sobre o fundo de tijolo e sob todo o resto. */
+.t20g-coz-fogao::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 280px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(60% 75% at 50% 100%, rgba(255, 140, 40, 0.42), rgba(255, 100, 20, 0.14) 52%, rgba(255, 90, 20, 0) 78%);
+  animation: t20g-coz-brilho 3.4s ease-in-out infinite;
+}
+
+/* ── Lousa do cardápio ───────────────────────────────────────── */
+.t20g-coz-lousa {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 9px;
+  border-radius: 5px;
+  background: var(--coz-tabua) 0 0 / 320px 200px repeat;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 7px 14px rgba(0, 0, 0, 0.6);
+}
+/* A ardósia em si, dentro da moldura. */
+.t20g-coz-lousa::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 2px;
+  background: var(--coz-lousa) 0 0 / 400px 400px repeat;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(0, 0, 0, 0.7);
+}
+/* Pregos nos quatro cantos da moldura. */
+.t20g-coz-lousa::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--coz-prego), var(--coz-prego), var(--coz-prego), var(--coz-prego);
+  background-repeat: no-repeat;
+  background-size: 11px 11px;
+  background-position: left -1px top -1px, right -1px top -1px, left -1px bottom -1px, right -1px bottom -1px;
+}
+.t20g-coz-lousa > * { position: relative; z-index: 1; }
+
+.t20g-coz-lousa-titulo {
+  margin: 0 16px;
+  padding: 8px 4px 6px;
+  border-bottom: 2px dashed rgba(239, 234, 220, 0.32);
+  color: var(--coz-giz);
+  font-size: 1.2em;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+.t20g-coz-lousa-titulo i { color: var(--coz-giz-amarelo); margin-right: 4px; }
+
+.t20g-cozinha-lista {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px 10px;
+  color: var(--coz-giz);
+}
+.t20g-coz-busca {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px dashed rgba(239, 234, 220, 0.4);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--coz-giz-apagado);
+}
+.t20g-cozinha .t20g-coz-busca input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--coz-giz);
+  outline: none;
+}
+.t20g-cozinha .t20g-coz-busca input::placeholder { color: var(--coz-giz-apagado); }
+.t20g-coz-busca:focus-within { border-color: var(--coz-giz-amarelo); }
+
+.t20g-cozinha-lista ul {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 4px 0 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(239, 234, 220, 0.35) transparent;
+}
+.t20g-cozinha-lista li {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  gap: 9px;
+  align-items: start;
+  margin: 0 0 3px;
+  padding: 6px 6px 6px 5px;
+  border: 1px dashed transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.t20g-cozinha-lista li:hover { background-color: rgba(239, 234, 220, 0.07); }
+/* Prato escolhido: circulado com giz amarelo. */
+.t20g-cozinha-lista li.ativo {
+  border-color: rgba(240, 220, 148, 0.75);
+  background-color: rgba(240, 220, 148, 0.08);
+}
+.t20g-cozinha-lista li img {
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(0, 0, 0, 0.65);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.3);
+  object-fit: cover;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.t20g-coz-item { min-width: 0; }
+.t20g-cozinha-nome { font-weight: 700; color: var(--coz-giz); line-height: 1.25; }
+.t20g-cozinha-lista li.ativo .t20g-cozinha-nome { color: var(--coz-giz-amarelo); }
+.t20g-cozinha-nome i { font-size: 0.8em; color: var(--coz-giz-apagado); }
+.t20g-cozinha-beneficio { margin-top: 1px; font-size: 0.9em; line-height: 1.3; color: var(--coz-giz-fraco); }
+.t20g-cozinha-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 2px;
+  font-size: 0.82em;
+  color: var(--coz-giz-apagado);
+}
+.t20g-coz-item-acoes { display: flex; flex-direction: column; gap: 3px; }
+.t20g-coz-item-acoes a {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--coz-giz-apagado);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.t20g-coz-item-acoes a:hover { color: var(--coz-giz); background-color: rgba(239, 234, 220, 0.12); }
+.t20g-coz-vazio { margin: 20px 8px; text-align: center; font-style: italic; color: var(--coz-giz-apagado); }
+
+/* ── Caldeirão na chapa ─────────────────────────────────────── */
+.t20g-coz-faixa {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  height: 50px;
+  pointer-events: none;
+}
+.t20g-coz-panela {
+  position: absolute;
+  left: 18px;
+  bottom: -6px;
+  width: 80px;
+  height: 53px;
+  background: url("../assets/cozinha/panela.svg") 0 0 / 80px 53px no-repeat;
+}
+/* Vapor saindo da boca do caldeirão (y≈12 do desenho). Gradiente radial
+   em vez de blur: o tema não usa filter. */
+.t20g-coz-vapor {
+  position: absolute;
+  left: 32px;
+  bottom: 38px;
+  width: 16px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 60%, rgba(240, 236, 228, 0.55), rgba(240, 236, 228, 0) 70%);
+  opacity: 0;
+  animation: t20g-coz-vapor 3.6s ease-out infinite;
+}
+.t20g-coz-vapor-2 { left: 22px; animation-delay: 1.2s; }
+.t20g-coz-vapor-3 { left: 42px; animation-delay: 2.4s; }
+
+.t20g-coz-chapa {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 14px;
+  margin: 0 -18px;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle at 10px 50%, #a39d92 0 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 10px) 50%, #a39d92 0 2px, transparent 2.5px),
+    linear-gradient(#8a857c, #4a4640 35%, #23211e 75%, #141311);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 7px rgba(0, 0, 0, 0.65);
+}
+
+/* ── Fornalha ───────────────────────────────────────────────── */
+.t20g-coz-fornalha {
+  position: relative;
+  flex: none;
+  width: min(80%, 290px);
+  height: 112px;
+  margin: 14px auto 0;
+  border-radius: 50% 50% 0 0 / 60px 60px 0 0;
+  /* Arco de tijolos em leque: conic centrado no pé do arco. */
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0) 60%),
+    repeating-conic-gradient(from -90deg at 50% 100%, #7d3524 0deg 7deg, #2a1810 7deg 7.9deg);
+  box-shadow: 0 -2px 0 rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.t20g-coz-boca {
+  position: absolute;
+  inset: 12px 12px 0;
+  overflow: hidden;
+  isolation: isolate; /* o screen das chamas mistura só aqui dentro */
+  border-radius: 50% 50% 0 0 / 48px 48px 0 0;
+  background: radial-gradient(ellipse 85% 80% at 50% 100%, #b83a0c 0%, #651a06 30%, #260903 60%, #0e0302 100%);
+  box-shadow: inset 0 9px 16px rgba(0, 0, 0, 0.85);
+}
+.t20g-coz-fogo { position: absolute; inset: 0; }
+
+/* O fogo é um bloco só: o núcleo de luz na base, duas chamas largas de
+   fundo, quatro línguas e um miolo claro, todos sobrepostos e fundidos com
+   mix-blend-mode: screen (onde se cruzam, clareia, como fogo de verdade).
+   A borda macia vem borrada dentro do SVG da máscara, não de filter. Tudo
+   centrado por margin-left, então o fogo fica no meio qualquer que seja a
+   largura da boca. */
+.t20g-coz-nucleo {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 200px;
+  height: 74px;
+  margin-left: -100px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 88%, rgba(255, 214, 110, 0.9), rgba(255, 130, 30, 0.55) 34%, rgba(220, 60, 10, 0.2) 60%, rgba(220, 60, 10, 0) 72%);
+  mix-blend-mode: screen;
+  transform-origin: 50% 100%;
+  animation: t20g-coz-pulsar 2.3s ease-in-out infinite;
+}
+.t20g-coz-chama {
+  --esp: 1;
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, #fff6d0 0%, #ffe066 14%, #ffa424 36%, #f2600c 60%, #c9300a 80%, rgba(160, 25, 0, 0) 100%);
+  -webkit-mask: url("../assets/cozinha/chama.svg") center bottom / 100% 100% no-repeat;
+  mask: url("../assets/cozinha/chama.svg") center bottom / 100% 100% no-repeat;
+  mix-blend-mode: screen;
+  animation:
+    t20g-coz-lamber 1s ease-in-out infinite alternate,
+    t20g-coz-tremer 0.45s ease-in-out infinite alternate;
+}
+.t20g-coz-chama-fundo {
+  -webkit-mask-image: url("../assets/cozinha/chamas.svg");
+  mask-image: url("../assets/cozinha/chamas.svg");
+  background: linear-gradient(to top, #ffcf4a 0%, #ff8a1a 24%, #e2470b 50%, #a8240a 76%, rgba(120, 15, 0, 0) 100%);
+  opacity: 0.8;
+  animation-duration: 1.7s, 0.6s;
+}
+.t20g-coz-chama-f1 { width: 104px; height: 80px; margin-left: -96px; animation-delay: -0.3s, 0s; }
+.t20g-coz-chama-f2 { --esp: -1; width: 98px; height: 74px; margin-left: -4px; animation-delay: -1.1s, -0.2s; }
+.t20g-coz-chama-l1 { width: 40px; height: 72px; margin-left: -60px; animation-duration: 0.85s, 0.5s; animation-delay: -0.2s, -0.1s; }
+.t20g-coz-chama-l2 { width: 50px; height: 94px; margin-left: -28px; animation-duration: 1.15s, 0.4s; animation-delay: -0.6s, -0.3s; }
+.t20g-coz-chama-l3 { --esp: -1; width: 44px; height: 82px; margin-left: 2px; animation-duration: 0.95s, 0.55s; animation-delay: -0.4s, -0.2s; }
+.t20g-coz-chama-l4 { --esp: -1; width: 32px; height: 56px; margin-left: 30px; animation-duration: 0.7s, 0.35s; animation-delay: -0.1s, 0s; }
+.t20g-coz-chama-miolo {
+  width: 48px;
+  height: 52px;
+  margin-left: -24px;
+  bottom: 10px;
+  background: linear-gradient(to top, #ffffff 0%, #fff7c8 25%, #ffd65a 55%, rgba(255, 170, 40, 0) 100%);
+  opacity: 0.9;
+  animation-duration: 0.8s, 0.3s;
+}
+
+.t20g-coz-fagulha {
+  position: absolute;
+  bottom: 34px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffd27a;
+  box-shadow: 0 0 4px 1px rgba(255, 140, 30, 0.8);
+  opacity: 0;
+  animation: t20g-coz-fagulha 2.8s linear infinite;
+}
+.t20g-coz-fagulha-1 { left: 38%; --dx: -8px; animation-delay: 0s; }
+.t20g-coz-fagulha-2 { left: 52%; --dx: 10px; animation-delay: 0.7s; animation-duration: 3.2s; }
+.t20g-coz-fagulha-3 { left: 45%; --dx: 4px; animation-delay: 1.5s; animation-duration: 2.5s; }
+.t20g-coz-fagulha-4 { left: 60%; --dx: -6px; animation-delay: 2.1s; }
+.t20g-coz-fagulha-5 { left: 33%; --dx: 12px; animation-delay: 1.1s; animation-duration: 3.4s; }
+
+.t20g-coz-lenha {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 160px;
+  height: 40px;
+  margin-left: -80px;
+  background: url("../assets/cozinha/lenha.svg") 0 0 / 160px 40px no-repeat;
+}
+/* Brasas: luz por cima das toras (o fogo ilumina a lenha de cima e o leito
+   de brasas brilha por baixo). */
+.t20g-coz-brasas {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 200px;
+  height: 36px;
+  margin-left: -100px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 50% 55% at 50% 100%, rgba(255, 200, 90, 0.75), rgba(255, 110, 20, 0.4) 45%, rgba(255, 110, 20, 0) 75%),
+    radial-gradient(ellipse 42% 45% at 50% 0%, rgba(255, 170, 60, 0.4), rgba(255, 170, 60, 0) 70%);
+  mix-blend-mode: screen;
+  animation: t20g-coz-brilho 2.6s ease-in-out infinite;
+}
+
+/* Soleira de pedra no pé do fogão, iluminada pelo fogo no meio. */
+.t20g-coz-soleira {
+  flex: none;
+  height: 16px;
+  margin: 0 -14px;
+  border-radius: 3px 3px 0 0;
+  background:
+    radial-gradient(40% 120% at 50% 0%, rgba(255, 140, 40, 0.35), rgba(255, 140, 40, 0) 70%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0) 0 68px, rgba(0, 0, 0, 0.4) 68px 70px),
+    linear-gradient(#8d8576, #5e574c 60%, #3d3830);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 -2px 5px rgba(0, 0, 0, 0.45);
+}
+
+/* ════ A BANCADA ═══════════════════════════════════════════════ */
+.t20g-coz-bancada {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* Varal de utensílios, ~1,45× o desenho (360x78), primeira peça da área
+   que rola. As pontas (a frigideira é a mais baixa, y 75 de 78) descem
+   ~30px por cima da primeira ficha: a margem de baixo é
+   75s − 30 − 78s − 14 (o gap) = −3s − 44 ≈ −48px. Mudar a largura máxima
+   ou o gap pede refazer essa conta. Fica acima das fichas (z-index) e não
+   pega clique. */
+.t20g-coz-varal {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  align-self: center;
+  width: min(100%, 520px);
+  aspect-ratio: 360 / 78;
+  margin: -4px 0 -48px;
+  background: url("../assets/cozinha/utensilios.svg") 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+/* A primeira ficha desce o título para baixo das pontas dos utensílios. */
+.t20g-coz-varal + .t20g-coz-ficha { padding-top: 44px; }
+
+.t20g-cozinha-preparo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 8px 14px 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(244, 233, 208, 0.4) transparent;
+}
+
+/* Ficha de receita: pergaminho pregado na parede. */
+.t20g-coz-ficha {
+  position: relative;
+  flex: none;
+  padding: 18px 16px 13px;
+  border-radius: 3px;
+  background: var(--coz-pergaminho) 0 0 / 400px 400px repeat;
+  color: var(--coz-tinta);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 0 0 1px rgba(60, 40, 20, 0.55),
+    0 6px 13px rgba(0, 0, 0, 0.5);
+}
+.t20g-coz-ficha::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--coz-prego), var(--coz-prego);
+  background-repeat: no-repeat;
+  background-size: 13px 13px;
+  background-position: left 5px top 4px, right 5px top 4px;
+}
+
+.t20g-cozinha .t20g-coz-ficha-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 9px;
+  padding: 0 0 6px;
+  border: 0;
+  border-bottom: 1px dashed rgba(51, 38, 26, 0.38);
+  color: var(--coz-tinta);
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1.3;
+  text-shadow: none;
+}
+.t20g-coz-ficha-titulo i { color: var(--coz-cobre); }
+
+/* Seta de abrir/fechar dos <details>, sem depender de fonte de ícones. */
+.t20g-cozinha details > summary { list-style: none; cursor: pointer; }
+.t20g-cozinha details > summary::-webkit-details-marker { display: none; }
+.t20g-cozinha details > summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 3px auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.65;
+  transform: rotate(45deg);
+  transition: transform 150ms ease;
+}
+.t20g-cozinha details[open] > summary::after { margin-bottom: -3px; transform: rotate(-135deg); }
+.t20g-cozinha details.t20g-coz-ficha:not([open]) { padding-bottom: 6px; }
+.t20g-cozinha details.t20g-coz-ficha:not([open]) > .t20g-coz-ficha-titulo { margin-bottom: 0; border-bottom-color: transparent; }
+
+.t20g-coz-campos {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  align-items: center;
+}
+.t20g-coz-campos label,
+.t20g-coz-subtitulo,
+.t20g-coz-numero,
+.t20g-cozinha-numeros label {
+  color: var(--coz-tinta-fraca);
+  font-size: 0.92em;
+  font-weight: 600;
+}
+.t20g-coz-subtitulo { margin: 11px 0 4px; cursor: help; }
+.t20g-coz-subtitulo i { font-size: 0.85em; opacity: 0.7; }
+
+.t20g-coz-temperos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 2px 14px;
+}
+.t20g-cozinha .t20g-cozinha-melhoria {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+  color: var(--coz-tinta);
+  font-size: 0.92em;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.t20g-cozinha .t20g-coz-ficha input[type="checkbox"] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--coz-cobre);
+}
+.t20g-coz-numero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* Ingredientes monstruosos: grupo recolhido dentro de Melhorias. */
+.t20g-coz-grupo {
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: 1px dashed rgba(51, 38, 26, 0.42);
+  border-radius: 4px;
+  background: rgba(90, 60, 30, 0.07);
+}
+.t20g-coz-grupo > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--coz-tinta);
+  font-weight: 600;
+}
+.t20g-coz-grupo > summary i { color: var(--coz-cobre); }
+.t20g-coz-grupo[open] > summary { margin-bottom: 6px; }
+.t20g-coz-contagem {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--coz-cobre);
+  color: #fbefd9;
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
+/* Campos sobre o pergaminho (e no balcão). */
+.t20g-cozinha :is(.t20g-coz-ficha, .t20g-coz-balcao) :is(select, input[type="text"], input[type="number"]) {
+  height: 27px;
+  min-width: 0;
+  padding: 0 6px;
+  border: 1px solid rgba(91, 71, 43, 0.6);
+  border-radius: 3px;
+  background: rgba(255, 250, 236, 0.78);
+  color: var(--coz-tinta);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+.t20g-cozinha :is(.t20g-coz-ficha, .t20g-coz-balcao) :is(select, input):focus {
+  border-color: var(--coz-cobre);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(138, 74, 28, 0.28);
+}
+.t20g-cozinha :is(.t20g-coz-ficha, .t20g-coz-balcao) option { background: #f4ead2; color: var(--coz-tinta); }
+.t20g-cozinha :is(.t20g-coz-ficha, .t20g-coz-balcao) input::placeholder { color: #7d6a4d; }
+.t20g-coz-numero input,
+.t20g-cozinha-numeros input { width: 4.5em; text-align: center; }
+
+/* ── O prato pronto ─────────────────────────────────────────── */
+.t20g-coz-pronto > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 9px;
+  padding-bottom: 9px;
+  border-bottom: 1px dashed rgba(51, 38, 26, 0.38);
+}
+.t20g-coz-pronto > header img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: 2px solid var(--coz-latao-escuro);
+  border-radius: 50%;
+  background: var(--coz-escuro);
+  object-fit: cover;
+  box-shadow: 0 0 0 3px rgba(255, 250, 236, 0.6), 0 3px 6px rgba(0, 0, 0, 0.4);
+}
+.t20g-coz-rotulo { display: block; color: var(--coz-tinta-fraca); font-size: 0.8em; font-weight: 600; }
+.t20g-coz-pronto > header strong { font-size: 1.18em; line-height: 1.25; }
+.t20g-coz-efeitos { margin: 0 0 9px; padding: 0; list-style: none; }
+.t20g-coz-efeitos li { position: relative; margin: 3px 0; padding-left: 17px; line-height: 1.35; }
+.t20g-coz-efeitos li::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0.5em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--coz-cobre);
+}
+.t20g-coz-selos { display: flex; flex-wrap: wrap; gap: 6px; }
+.t20g-coz-selos span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 1px solid rgba(91, 71, 43, 0.32);
+  border-radius: 12px;
+  background: rgba(91, 71, 43, 0.12);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.t20g-coz-selos i { color: var(--coz-cobre); }
+.t20g-cozinha-teste {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.t20g-cozinha-teste.ok { border: 1px solid rgba(46, 125, 50, 0.5); background: rgba(46, 125, 50, 0.14); color: #1f5a24; }
+.t20g-cozinha-teste.falha { border: 1px solid rgba(176, 58, 46, 0.5); background: rgba(176, 58, 46, 0.12); color: #8a2a20; }
+
+/* ── Criador ────────────────────────────────────────────────── */
+.t20g-coz-criador-topo { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.t20g-coz-criador-topo .t20g-coz-campos { flex: 1; }
+.t20g-coz-icone { flex: none; cursor: pointer; }
+.t20g-coz-icone img {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(91, 71, 43, 0.65);
+  border-radius: 6px;
+  background: var(--coz-escuro);
+  object-fit: cover;
+  transition: box-shadow 120ms ease;
+}
+.t20g-coz-icone:hover img { box-shadow: 0 0 0 2px var(--coz-cobre); }
+.t20g-cozinha-numeros { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 6px; }
+.t20g-cozinha-numeros label { display: flex; align-items: center; gap: 6px; }
+.t20g-cozinha-criador-linha { display: flex; align-items: center; gap: 5px; margin: 5px 0; }
+.t20g-cozinha-criador-linha input[type="text"] { flex: 1; }
+.t20g-cozinha-criador-linha input[type="number"] { width: 4.5em; }
+.t20g-cozinha-criador-linha a { padding: 0 4px; color: var(--coz-tinta-fraca); cursor: pointer; }
+.t20g-cozinha-criador-linha a:hover { color: #8a2a20; }
+.t20g-cozinha-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.t20g-cozinha-botoes button { flex: 1 1 140px; }
+
+/* ── Botões: madeira escura; o de servir é de cobre ─────────── */
+.t20g-cozinha .window-content button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 31px;
+  padding: 0 12px;
+  border: 1px solid var(--coz-escuro);
+  border-radius: 4px;
+  background: linear-gradient(#6a4422, #4a2e16);
+  color: var(--coz-creme);
+  font-weight: 600;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 3px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.t20g-cozinha .window-content button:hover { border-color: var(--coz-latao); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 5px rgba(0, 0, 0, 0.5); }
+.t20g-cozinha .window-content button:active { transform: translateY(1px); }
+.t20g-cozinha .window-content button:focus-visible { outline: 2px solid #e8c45f; outline-offset: 2px; }
+.t20g-cozinha .window-content button.t20g-coz-servir {
+  border-color: #4a2410;
+  background: linear-gradient(#b4652c, #7c3f17);
+  color: #fff6e8;
+}
+
+/* ── Balcão de carvalho ─────────────────────────────────────── */
+.t20g-coz-balcao {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 15px 14px 12px;
+  border: 1px solid var(--coz-escuro);
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--coz-bancada) 0 0 / 320px 96px repeat;
+  box-shadow: inset 0 -8px 12px -8px rgba(0, 0, 0, 0.55), 0 -3px 10px rgba(0, 0, 0, 0.4);
+}
+/* Tampo da bancada, um pouco mais largo que a frente. */
+.t20g-coz-balcao::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: -9px;
+  height: 11px;
+  border-radius: 3px;
+  background: linear-gradient(#c89a63, #a5753f 55%, #6e4a24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 4px rgba(0, 0, 0, 0.5);
+}
+.t20g-coz-cozinheiro { display: flex; align-items: center; gap: 8px; flex: 1 1 210px; min-width: 0; }
+.t20g-coz-cozinheiro span { color: var(--coz-creme); font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
+.t20g-coz-cozinheiro select { flex: 1; }
+.t20g-coz-balcao .t20g-cozinha-botoes { flex: 2 1 300px; margin-top: 0; }
+.t20g-cozinha .t20g-coz-balcao button { min-height: 34px; }
+
+/* ════ Cartão do prato no chat ═════════════════════════════════ */
+.t20g-prato-chat {
+  padding: 9px 10px;
+  border: 1px solid rgba(91, 71, 43, 0.55);
+  border-radius: 4px;
+  background: url("../assets/cozinha/pergaminho.svg") 0 0 / 400px 400px repeat;
+  color: #33261a;
+}
+.t20g-prato-chat > header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(51, 38, 26, 0.38);
+}
+.t20g-prato-chat > header img {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 2px solid #8a6a22;
+  border-radius: 50%;
+  background: #1f140a;
+  object-fit: cover;
+}
+.t20g-prato-chat h3 { margin: 0; padding: 0; border: 0; color: #33261a; font-size: 1.1em; line-height: 1.25; }
+.t20g-prato-chat ul { margin: 0 0 6px; padding-left: 18px; }
+.t20g-prato-meta { margin-bottom: 7px; color: #5b472b; font-size: 0.88em; }
+.t20g-prato-chat .t20g-prato-comer {
+  width: 100%;
+  border: 1px solid #4a2410;
+  border-radius: 4px;
+  background: linear-gradient(#b4652c, #7c3f17);
+  color: #fff6e8;
+  font-weight: 600;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+}
+.t20g-prato-chat .t20g-prato-comer:hover { border-color: #c6a04a; }
+
+/* ════ Animações ═══════════════════════════════════════════════ */
+/* --esp é 1 ou -1: espelha a chama sem precisar de um segundo keyframe. */
+@keyframes t20g-coz-lamber {
+  0%   { transform: translateX(0) scale(var(--esp), 1) skewX(0deg); }
+  20%  { transform: translateX(-1px) scale(calc(var(--esp) * 0.95), 1.08) skewX(-4deg); }
+  45%  { transform: translateX(1px) scale(calc(var(--esp) * 1.04), 0.9) skewX(3deg); }
+  70%  { transform: translateX(-1px) scale(calc(var(--esp) * 0.97), 1.12) skewX(-2deg); }
+  100% { transform: translateX(1px) scale(calc(var(--esp) * 1.02), 0.95) skewX(4deg); }
+}
+@keyframes t20g-coz-tremer {
+  0%   { opacity: 0.82; }
+  50%  { opacity: 1; }
+  100% { opacity: 0.88; }
+}
+@keyframes t20g-coz-pulsar {
+  0%, 100% { opacity: 0.85; transform: scale(1, 1); }
+  30% { opacity: 1; transform: scale(1.04, 1.1); }
+  60% { opacity: 0.78; transform: scale(0.97, 0.94); }
+}
+@keyframes t20g-coz-fagulha {
+  0%   { opacity: 0; transform: translate(0, 0); }
+  12%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx, 6px), -78px); }
+}
+@keyframes t20g-coz-vapor {
+  0%   { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  22%  { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(7px, -46px) scale(1.6, 2.1); }
+}
+@keyframes t20g-coz-brilho {
+  0%, 100% { opacity: 0.85; }
+  18% { opacity: 1; }
+  34% { opacity: 0.78; }
+  52% { opacity: 0.96; }
+  71% { opacity: 0.82; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t20g-cozinha :is(.t20g-coz-chama, .t20g-coz-nucleo, .t20g-coz-brasas, .t20g-coz-fagulha, .t20g-coz-vapor),
+  .t20g-cozinha .t20g-coz-fogao::before { animation: none; }
+  .t20g-cozinha :is(.t20g-coz-fagulha, .t20g-coz-vapor) { display: none; }
+}

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { INGREDIENTES, PRATOS } from '../scripts/culinaria/dados.mjs';
 import {
-  aplicarMelhorias, cdECusto, poderesUsados, pratosPermitidos, consolidarTemporarios, diasDeDuracao, juntarEfeitos, mudancasDoEfeito, subirDado, textoDoEfeito
+  aplicarEscolhas, aplicarMelhorias, cdECusto, escolhasPendentes, poderesUsados, pratosPermitidos, consolidarTemporarios, diasDeDuracao, juntarEfeitos, mudancasDoEfeito, subirDado, textoDoEfeito
 } from '../scripts/culinaria/regras.mjs';
 
 const prato = (id) => PRATOS.find((p) => p.id === id);
@@ -66,4 +66,29 @@ test('poderes de juntar pratos se acumulam: um prato a mais por poder', () => {
   // Três pratos precisam dos dois poderes: o Ás entra e soma +5.
   assert.equal(cdECusto({ pratos: tres, combinacoes: ['as', 'abadia'] }).cd, Math.max(...tres.map((p) => p.cd)) + 5);
   assert.equal(cdECusto({ pratos: tres, combinacoes: ['as', 'abadia'] }).custo, tres.reduce((s, p) => s + p.custo, 0));
+});
+
+test('escolhas na hora de comer: atributo do Banquete e habilidade do Bolo do Panteão', () => {
+  const efeitos = [...prato('banquete').efeitos, ...prato('boloPanteao').efeitos];
+  assert.deepEqual(escolhasPendentes(efeitos), [{ indice: 0, tipo: 'atributo' }, { indice: 1, tipo: 'habilidade' }]);
+  assert.deepEqual(mudancasDoEfeito(efeitos), []);
+  const escolhidos = aplicarEscolhas(efeitos, { 0: 'sab', 1: 'Bola de Fogo' });
+  assert.deepEqual(escolhasPendentes(escolhidos), []);
+  assert.deepEqual(mudancasDoEfeito(escolhidos), [{ key: 'system.atributos.sab.bonus', mode: 2, value: '1', priority: 20 }]);
+  assert.match(textoDoEfeito(escolhidos[0]), /Sabedoria/);
+  assert.match(textoDoEfeito(escolhidos[1]), /Habilidade: Bola de Fogo\./);
+});
+
+test('Manjar e Pavão: o dado entra nas perícias dos três atributos, com o extra das melhorias', () => {
+  const ef = aplicarMelhorias(prato('manjar').efeitos, ['mestreCuca']);
+  assert.deepEqual(mudancasDoEfeito(ef).map((m) => [m.key, m.value]), [
+    ['system.modificadores.pericias.atr.for', '1d4+1'],
+    ['system.modificadores.pericias.atr.des', '1d4+1'],
+    ['system.modificadores.pericias.atr.con', '1d4+1']
+  ]);
+  assert.equal(mudancasDoEfeito(prato('batata').efeitos).length, 0);
+});
+
+test('todo prato tem ícone de comida do Foundry', () => {
+  for (const p of PRATOS) assert.match(p.icone, /^icons\/consumables\/.+\.webp$/, p.nome);
 });
