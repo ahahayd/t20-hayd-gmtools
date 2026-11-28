@@ -47,3 +47,7 @@ select.t20g-manobra-tipo { width: auto; height: 22px; margin-left: 6px; font-wei
 .t20g-cena-terrenos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 12px; }
 .t20g-cena-terreno { display: flex; align-items: center; gap: 6px; }
 .t20g-descanso-tormenta { margin: 0 0 8px; padding: 4px 8px; border: 1px solid #8e2b5b; border-radius: 4px; }
+
+/* Morte e lesões no chat. */
+.t20g-morte-chat p { margin: 0 0 6px; }
+.t20g-morte-chat button.t20g-morte-teste { width: 100%; }
