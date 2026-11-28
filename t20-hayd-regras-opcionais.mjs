@@ -1,7 +1,8 @@
 /**
  * T20 Hayd GMTools | Submenu "Combate e regras opcionais"
  *
- * As regras opcionais dos livros (combate, críticos, morte, cena, mesa) são
+ * As regras opcionais dos livros (combate, críticos, morte, cena, mesa) e as
+ * automações de combate da janela de uso (manobra, flanco, penalidade) são
  * muitas para a lista principal de configurações. Elas continuam registradas
  * onde nasceram, cada uma no seu arquivo; aqui saem da lista (config: false)
  * e vão para uma janela própria, aberta por um botão só. Salvar grava pelo
@@ -15,7 +16,7 @@ const MENU = 'regrasOpcionaisMenu';
 
 /** Grupos da janela. `depende`: a opção só vale com a outra ligada (fica recuada). */
 const GRUPOS = [
-  { rotulo: 'RegrasGrupoCombate', icone: 'fa-swords', chaves: ['investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'chancesModo', 'limitePm', 'ataquesMirados'] },
+  { rotulo: 'RegrasGrupoCombate', icone: 'fa-swords', chaves: ['manobraUso', 'flanqueamento', 'investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'chancesModo', 'limitePm', 'ataquesMirados', 'penalidadeArmaduraUso'] },
   {
     rotulo: 'RegrasGrupoCriticos', icone: 'fa-burst', chaves: ['efeitosCriticos', 'falhasCriticas', 'falhasCriticasTabela'],
     depende: { falhasCriticasTabela: 'falhasCriticas' }
