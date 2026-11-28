@@ -169,7 +169,7 @@ Hooks.once('init', () => {
     scope: 'world',
     config: true,
     type: Boolean,
-    default: true
+    default: false
   });
   game.settings.register(MODULE_ID, SETTING_DESCANSO, {
     name: 'T20HaydGMTools.SettingCenaDescansoName',
@@ -177,6 +177,6 @@ Hooks.once('init', () => {
     scope: 'world',
     config: true,
     type: Boolean,
-    default: true
+    default: false
   });
 });
