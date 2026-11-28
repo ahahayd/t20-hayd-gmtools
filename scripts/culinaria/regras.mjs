@@ -83,12 +83,32 @@ export function consolidarTemporarios(efeitos) {
   return [...outros, ...(pv ? [{ tipo: 'pvTemp', valor: pv }] : []), ...(pm ? [{ tipo: 'pmTemp', valor: pm }] : [])];
 }
 
-/** CD e custo do preparo. */
-export function cdECusto({ pratos, combinacao = '', melhorias = [] }) {
+/** Quantos pratos cabem num preparo: um, mais um por poder de juntar pratos. */
+export function pratosPermitidos(combinacoes = []) {
+  return 1 + COMBINACOES.filter((c) => combinacoes.includes(c.id)).length;
+}
+
+/**
+ * Poderes gastos para juntar `quantos` pratos: um por prato além do primeiro,
+ * preferindo os que não aumentam a CD (o Ás da Cozinha, +5, fica por último).
+ */
+export function poderesUsados(combinacoes = [], quantos = 1) {
+  return COMBINACOES.filter((c) => combinacoes.includes(c.id))
+    .sort((a, b) => (a.cdExtra ?? 0) - (b.cdExtra ?? 0))
+    .slice(0, Math.max(0, quantos - 1));
+}
+
+/**
+ * CD e custo do preparo: a CD do prato mais difícil (+5 se o Ás da Cozinha
+ * entrou na junção) e o custo de todos os pratos. `combinacao` (um id só) é
+ * o formato antigo, aceito ainda.
+ */
+export function cdECusto({ pratos, combinacoes = [], combinacao = '', melhorias = [] }) {
   const escolhidas = MELHORIAS.filter((m) => melhorias.includes(m.id));
-  const extraCombinacao = COMBINACOES.find((c) => c.id === combinacao)?.cdExtra ?? 0;
+  const poderes = poderesUsados(combinacao ? [combinacao] : combinacoes, pratos.length);
+  const extraCombinacao = Math.max(0, ...poderes.map((c) => c.cdExtra ?? 0));
   const cdBase = Math.max(...pratos.map((p) => p.cd));
-  const cd = cdBase + (pratos.length > 1 ? extraCombinacao : 0) + escolhidas.reduce((s, m) => s + (m.cd ?? 0), 0);
+  const cd = cdBase + extraCombinacao + escolhidas.reduce((s, m) => s + (m.cd ?? 0), 0);
   const custo = pratos.reduce((s, p) => s + p.custo, 0) + escolhidas.reduce((s, m) => s + (m.custo ?? 0), 0);
   return { cd, custo };
 }

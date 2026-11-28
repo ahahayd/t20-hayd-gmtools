@@ -4,7 +4,8 @@
  * Painel (botão "Cozinha" nos controles de token, para todos) com os pratos
  * especiais dos livros, as melhorias do cozinheiro (Tempero especial, Mestre
  * Cuca, Chef Hynne, cobertura de gorad, ingredientes monstruosos), as formas
- * de juntar dois pratos (Ás da Cozinha, À Moda da Casa, Cozinheiro da Abadia)
+ * de juntar pratos (Ás da Cozinha, À Moda da Casa, Cozinheiro da Abadia, que
+ * se acumulam: cada poder marcado permite um prato a mais)
  * e um criador de pratos. "Postar no chat" manda o prato pronto; cada jogador
  * clica em "Comer" e o efeito de 1 dia vai para o personagem dele, com os PV e
  * PM temporários. Só um prato por dia, ou dois com Bom de Garfo.
@@ -14,7 +15,8 @@
 
 import { COMBINACOES, MELHORIAS, PRATOS } from './scripts/culinaria/dados.mjs';
 import {
-  aplicarMelhorias, cdECusto, consolidarTemporarios, diasDeDuracao, juntarEfeitos, mudancasDoEfeito, textoDoEfeito
+  aplicarMelhorias, cdECusto, consolidarTemporarios, diasDeDuracao, juntarEfeitos, mudancasDoEfeito, pratosPermitidos,
+  textoDoEfeito
 } from './scripts/culinaria/regras.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
@@ -68,7 +70,7 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
   };
 
   estado = {
-    busca: '', prato1: 'sashimi', prato2: '', combinacao: '', melhorias: [], poderes: 1, patamar: 1,
+    busca: '', pratos: ['sashimi'], combinacoes: [], melhorias: [], poderes: 1, patamar: 1,
     cozinheiro: '', teste: null, criador: { nome: '', cd: 20, custo: 0, efeitos: [{ tipo: 'pericia', chave: 'perc', valor: 2 }] }
   };
 
@@ -82,11 +84,21 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
     return { id: '__criador', nome: c.nome || t('CozinhaPratoNovo'), efeitos: c.efeitos, cd: Number(c.cd) || 15, custo: Number(c.custo) || 0, fonte: 'custom' };
   }
 
+  /** Espaços de prato: o primeiro sempre; um a mais por poder de juntar marcado. */
+  espacos() {
+    return pratosPermitidos(this.estado.combinacoes);
+  }
+
+  /** Corta os pratos que não cabem mais (desmarcou um poder). */
+  ajustarPratos() {
+    const e = this.estado;
+    e.pratos = e.pratos.slice(0, this.espacos());
+    if (!e.pratos[0]) e.pratos[0] = PRATOS[0].id;
+  }
+
   resultado() {
-    const pratos = [this.pratoPorId(this.estado.prato1), this.pratoPorId(this.estado.prato2)].filter(Boolean);
-    if (!pratos.length) return null;
-    const combinar = pratos.length > 1 && this.estado.combinacao;
-    const usados = combinar ? pratos : pratos.slice(0, 1);
+    const usados = this.estado.pratos.slice(0, this.espacos()).filter(Boolean).map((id) => this.pratoPorId(id)).filter(Boolean);
+    if (!usados.length) return null;
     const efeitos = consolidarTemporarios(aplicarMelhorias(juntarEfeitos(...usados.map((p) => p.efeitos)), this.estado.melhorias, {
       poderesDistincao: this.estado.poderes, patamar: this.estado.patamar
     }));
@@ -94,7 +106,7 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
       nome: usados.map((p) => p.nome).join(' + '),
       efeitos,
       dias: diasDeDuracao(this.estado.melhorias),
-      ...cdECusto({ pratos: usados, combinacao: combinar ? this.estado.combinacao : '', melhorias: this.estado.melhorias })
+      ...cdECusto({ pratos: usados, combinacoes: this.estado.combinacoes, melhorias: this.estado.melhorias })
     };
   }
 
@@ -125,7 +137,7 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
     div.innerHTML = `
       <section class="t20g-cozinha-lista">
         <input type="search" data-campo-estado="busca" value="${esc(e.busca)}" placeholder="${esc(t('CozinhaBuscar'))}">
-        <ul>${lista.map((p) => `<li data-prato="${p.id}" class="${p.id === e.prato1 ? 'ativo' : ''}">
+        <ul>${lista.map((p) => `<li data-prato="${p.id}" class="${e.pratos.includes(p.id) ? 'ativo' : ''}">
             <div class="t20g-cozinha-nome">${esc(p.nome)}${p.fonte === 'custom' ? ' <i class="fa-solid fa-pen-ruler" data-tooltip="' + esc(t('CozinhaPersonalizado')) + '"></i>' : ''}</div>
             <div class="t20g-cozinha-beneficio">${esc(p.efeitos.map((ef) => textoDoEfeito(ef, nomes)).join('; '))}</div>
             <div class="t20g-cozinha-meta">CD ${p.cd} · T$ ${p.custo}${p.preco ? ` · ${esc(t('CozinhaPrecoPronto', { preco: p.preco }))}` : ''}
@@ -134,10 +146,13 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
           </li>`).join('')}</ul>
       </section>
       <section class="t20g-cozinha-preparo">
-        <div class="form-group"><label>${esc(t('CozinhaPrato1'))}</label><select data-campo-estado="prato1">${opcoesPrato(e.prato1, false)}</select></div>
-        <div class="form-group"><label>${esc(t('CozinhaPrato2'))}</label><select data-campo-estado="prato2">${opcoesPrato(e.prato2, true)}</select></div>
-        <div class="form-group"><label>${esc(t('CozinhaCombinar'))}</label><select data-campo-estado="combinacao">
-          ${COMBINACOES.map((c) => `<option value="${c.id}" ${c.id === e.combinacao ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
+        <fieldset><legend>${esc(t('CozinhaCombinar'))}</legend>
+          ${COMBINACOES.map((c) => `<label class="t20g-cozinha-melhoria">
+            <input type="checkbox" data-combinacao="${c.id}" ${e.combinacoes.includes(c.id) ? 'checked' : ''}> ${esc(c.nome)}</label>`).join('')}
+          <p class="hint">${esc(t('CozinhaCombinarDica'))}</p>
+        </fieldset>
+        ${Array.from({ length: this.espacos() }, (_, i) => `<div class="form-group"><label>${esc(i ? t('CozinhaPratoN', { n: i + 1 }) : t('CozinhaPrato1'))}</label>
+          <select data-espaco="${i}">${opcoesPrato(e.pratos[i] ?? '', i > 0)}</select></div>`).join('')}
         <fieldset><legend>${esc(t('CozinhaMelhorias'))}</legend>
           ${MELHORIAS.map((m) => `<label class="t20g-cozinha-melhoria" data-tooltip="${esc(`${m.dica} (${m.fonte})`)}">
             <input type="checkbox" data-melhoria="${m.id}" ${e.melhorias.includes(m.id) ? 'checked' : ''}> ${esc(m.nome)}</label>`).join('')}
@@ -158,7 +173,7 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
           <button type="button" data-acao="rolar"><i class="fa-solid fa-dice-d20"></i> ${esc(t('CozinhaRolar'))}</button>
           <button type="button" data-acao="postar"><i class="fa-solid fa-bell-concierge"></i> ${esc(t('CozinhaPostar'))}</button>
         </div>
-        <details class="t20g-cozinha-criador" ${e.prato1 === '__criador' ? 'open' : ''}><summary>${esc(t('CozinhaCriador'))}</summary>
+        <details class="t20g-cozinha-criador" ${e.pratos.includes('__criador') ? 'open' : ''}><summary>${esc(t('CozinhaCriador'))}</summary>
           <div class="form-group"><label>${esc(t('CozinhaNome'))}</label><input type="text" data-criador="nome" value="${esc(e.criador.nome)}"></div>
           <div class="t20g-cozinha-numeros">
             <label>CD <input type="number" data-criador="cd" value="${Number(e.criador.cd) || 15}"></label>
@@ -190,6 +205,18 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
       busca?.focus();
       busca?.setSelectionRange(busca.value.length, busca.value.length);
     }
+    conteudo.querySelectorAll('[data-combinacao]').forEach((el) => el.addEventListener('change', () => {
+      const id = el.dataset.combinacao;
+      e.combinacoes = el.checked ? [...new Set([...e.combinacoes, id])] : e.combinacoes.filter((c) => c !== id);
+      this.ajustarPratos();
+      e.teste = null;
+      this.render();
+    }));
+    conteudo.querySelectorAll('[data-espaco]').forEach((el) => el.addEventListener('change', () => {
+      e.pratos[Number(el.dataset.espaco)] = el.value;
+      e.teste = null;
+      this.render();
+    }));
     conteudo.querySelectorAll('[data-melhoria]').forEach((el) => el.addEventListener('change', () => {
       e.melhorias = el.checked ? [...new Set([...e.melhorias, el.dataset.melhoria])] : e.melhorias.filter((m) => m !== el.dataset.melhoria);
       e.teste = null;
@@ -197,7 +224,7 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
     }));
     conteudo.querySelectorAll('li[data-prato]').forEach((el) => el.addEventListener('click', (ev) => {
       if (ev.target.closest('[data-acao]')) return;
-      e.prato1 = el.dataset.prato;
+      e.pratos[0] = el.dataset.prato;
       e.teste = null;
       this.render();
     }));
@@ -222,19 +249,25 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
   async agir({ acao, prato, i }) {
     const e = this.estado;
     switch (acao) {
-      case 'segundo': e.prato2 = prato; if (!e.combinacao) e.combinacao = 'abadia'; break;
+      case 'segundo': {
+        // Próximo espaço livre; sem espaço, falta marcar um poder de juntar.
+        const livre = Array.from({ length: this.espacos() }, (_, j) => j).find((j) => j > 0 && !e.pratos[j]);
+        if (livre === undefined) return ui.notifications.warn(t('CozinhaSemEspaco'));
+        e.pratos[livre] = prato;
+        break;
+      }
       case 'novoEfeito': e.criador.efeitos.push({ tipo: 'pericia', chave: 'perc', valor: 2 }); break;
       case 'removerEfeito': e.criador.efeitos.splice(Number(i), 1); break;
-      case 'usarCriador': e.prato1 = '__criador'; break;
+      case 'usarCriador': e.pratos[0] = '__criador'; break;
       case 'apagar':
         await game.settings.set(MODULE_ID, SETTING_PRATOS, pratosPersonalizados().filter((p) => p.id !== prato));
-        if (e.prato1 === prato) e.prato1 = PRATOS[0].id;
-        if (e.prato2 === prato) e.prato2 = '';
+        e.pratos = e.pratos.map((id) => (id === prato ? '' : id));
+        this.ajustarPratos();
         break;
       case 'salvarCriador': {
         const novo = { ...this.pratoDoCriador(), id: `custom-${foundry.utils.randomID(8)}` };
         await game.settings.set(MODULE_ID, SETTING_PRATOS, [...pratosPersonalizados(), novo]);
-        e.prato1 = novo.id;
+        e.pratos[0] = novo.id;
         ui.notifications.info(t('CozinhaSalvo', { nome: novo.nome }));
         break;
       }

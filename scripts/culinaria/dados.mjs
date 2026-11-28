@@ -72,8 +72,11 @@ export const MELHORIAS = [
 ];
 
 /** Formas de juntar dois pratos num só. */
+/**
+ * Poderes que juntam pratos. Cada um permite um prato a mais no mesmo preparo,
+ * e eles se acumulam (três poderes: até quatro pratos).
+ */
 export const COMBINACOES = [
-  { id: '', nome: 'Um prato só' },
   { id: 'as', nome: 'Ás da Cozinha (poder geral, HdA p. 309)', cdExtra: 5 },
   { id: 'modaDaCasa', nome: 'À Moda da Casa (Mestre Cozinheiro, HdA p. 188)', cdExtra: 0 },
   { id: 'abadia', nome: 'Cozinheiro da Abadia (frade, DdA p. 40)', cdExtra: 0 }

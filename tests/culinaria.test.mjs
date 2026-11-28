@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { INGREDIENTES, PRATOS } from '../scripts/culinaria/dados.mjs';
 import {
-  aplicarMelhorias, cdECusto, consolidarTemporarios, diasDeDuracao, juntarEfeitos, mudancasDoEfeito, subirDado, textoDoEfeito
+  aplicarMelhorias, cdECusto, poderesUsados, pratosPermitidos, consolidarTemporarios, diasDeDuracao, juntarEfeitos, mudancasDoEfeito, subirDado, textoDoEfeito
 } from '../scripts/culinaria/regras.mjs';
 
 const prato = (id) => PRATOS.find((p) => p.id === id);
@@ -54,4 +54,16 @@ test('mudanças de efeito ativo', () => {
     { key: 'system.pericias.perc.bonus', mode: 2, value: '2', priority: 20 }
   ]);
   assert.equal(subirDado('1d10', 3), '1d12');
+});
+
+test('poderes de juntar pratos se acumulam: um prato a mais por poder', () => {
+  assert.equal(pratosPermitidos([]), 1);
+  assert.equal(pratosPermitidos(['as', 'modaDaCasa', 'abadia']), 4);
+  // Dois pratos com Ás e Abadia: gasta a Abadia, sem o +5.
+  assert.deepEqual(poderesUsados(['as', 'abadia'], 2).map((c) => c.id), ['abadia']);
+  const tres = [prato('sashimi'), prato('saladaElfica'), prato('ensopado')];
+  assert.equal(cdECusto({ pratos: tres.slice(0, 2), combinacoes: ['as', 'abadia'] }).cd, 25);
+  // Três pratos precisam dos dois poderes: o Ás entra e soma +5.
+  assert.equal(cdECusto({ pratos: tres, combinacoes: ['as', 'abadia'] }).cd, Math.max(...tres.map((p) => p.cd)) + 5);
+  assert.equal(cdECusto({ pratos: tres, combinacoes: ['as', 'abadia'] }).custo, tres.reduce((s, p) => s + p.custo, 0));
 });
