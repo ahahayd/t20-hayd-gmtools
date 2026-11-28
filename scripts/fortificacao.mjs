@@ -9,7 +9,6 @@
  */
 
 export const FLAG_FORTIFICACAO = 'fortificacao';
-export const FLAG_RESULTADO = 'fortificacaoCritico';
 const ENCANTO = 'ortification'; // chave do sistema (com o erro de digitação dele)
 
 function encantos(item) {

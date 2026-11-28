@@ -15,7 +15,7 @@ const MENU = 'regrasOpcionaisMenu';
 
 /** Grupos da janela. `depende`: a opção só vale com a outra ligada (fica recuada). */
 const GRUPOS = [
-  { rotulo: 'RegrasGrupoCombate', icone: 'fa-swords', chaves: ['investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'limitePm', 'ataquesMirados'] },
+  { rotulo: 'RegrasGrupoCombate', icone: 'fa-swords', chaves: ['investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'chancesModo', 'limitePm', 'ataquesMirados'] },
   {
     rotulo: 'RegrasGrupoCriticos', icone: 'fa-burst', chaves: ['efeitosCriticos', 'falhasCriticas', 'falhasCriticasTabela'],
     depende: { falhasCriticasTabela: 'falhasCriticas' }

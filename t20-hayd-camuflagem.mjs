@@ -5,16 +5,16 @@
  * (sem camuflagem, leve, total): arrasta o pino, clica num rótulo ou usa as
  * setas do teclado. Botão direito no HUD limpa. Quando alguém ataca um alvo
  * camuflado (ou invisível, ou o atacante está cego), sai no chat um aviso
- * logo depois do ataque, com um botão por alvo para rolar o d10 da chance de
- * falha. A regra está em
+ * logo depois do ataque para rolar o d10 da chance de falha (quem rola e o
+ * modo automático ficam em t20-hayd-chances.mjs). A regra está em
  * scripts/camuflagem.mjs.
  */
 
-import { ESTADOS_CAMUFLAGEM, FLAG_CAMUFLAGEM, chanceDeFalha, falhou } from './scripts/camuflagem.mjs';
+import { ESTADOS_CAMUFLAGEM, FLAG_CAMUFLAGEM, chanceDeFalha } from './scripts/camuflagem.mjs';
+import { postarAviso } from './t20-hayd-chances.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const SETTING = 'camuflagem';
-const FLAG_ALERTA = 'alertaCamuflagem';
 
 const esc = (valor) => foundry.utils.escapeHTML(String(valor ?? ''));
 const t = (chave, dados) => (dados
@@ -214,83 +214,9 @@ Hooks.on('createChatMessage', async (message, _opcoes, userId) => {
     const camuflagem = estadoDe(alvo.document);
     const alvoInvisivel = !!alvo.actor?.statuses?.has('invisivel');
     const { chance, motivo } = chanceDeFalha({ camuflagem, alvoInvisivel, atacanteCego, faro });
-    if (chance) linhas.push({ nome: alvo.document.name, chance, motivo, d10: null, falhou: null });
+    if (chance) linhas.push({ nome: alvo.document.name, tokenUuid: alvo.document.uuid, chance, motivo });
   }
-  if (!linhas.length) return;
-
-  const resumo = linhas.map((l) => t('CamuflagemLinha', { nome: l.nome, origem: t(`CamuflagemMotivo.${l.motivo}`), chance: l.chance })).join('; ');
-  await ChatMessage.create({
-    speaker: message.speaker,
-    whisper: message.whisper ?? [],
-    blind: message.blind ?? false,
-    content: `<p>${esc(t('CamuflagemAlertaTitulo'))}: ${esc(resumo)}</p>`,
-    flags: { [MODULE_ID]: { [FLAG_ALERTA]: { ataque: message.id, linhas } } }
-  });
-});
-
-function faixaDoD10(chance) {
-  const ate = Math.round(chance / 10);
-  return ate === 1 ? '1' : `1–${ate}`;
-}
-
-function linhaDoAlerta(linha, indice, podeRolar) {
-  const origem = t(`CamuflagemMotivo.${linha.motivo}`);
-  const rolado = Number.isFinite(linha.d10);
-  const estado = !rolado ? 'pendente' : (linha.falhou ? 'erra' : 'passa');
-  let acao;
-  if (rolado) {
-    acao = `<span class="t20g-camuflagem-dado">d10: ${Number(linha.d10)}</span>
-      <strong>${esc(linha.falhou ? t('CamuflagemErra') : t('CamuflagemPassa'))}</strong>`;
-  } else if (podeRolar) {
-    acao = `<button type="button" class="t20g-camuflagem-rolar" data-indice="${indice}">
-        <i class="fa-solid fa-dice"></i> ${esc(t('CamuflagemRolar'))}</button>`;
-  } else {
-    acao = `<em>${esc(t('CamuflagemAguardando'))}</em>`;
-  }
-  return `<div class="t20g-camuflagem-linha t20g-camuflagem-${estado}">
-      <div class="t20g-camuflagem-alvo">
-        <i class="fa-solid ${rolado ? (linha.falhou ? 'fa-cloud-bolt' : 'fa-crosshairs') : (ICONES[linha.motivo] ?? 'fa-eye-low-vision')}"></i>
-        <span><b>${esc(linha.nome)}</b> · ${esc(origem)}</span>
-        <small>${esc(t('CamuflagemRegra', { chance: linha.chance, faixa: faixaDoD10(linha.chance) }))}</small>
-      </div>
-      <div class="t20g-camuflagem-acao">${acao}</div>
-    </div>`;
-}
-
-async function rolarFalha(message, indice) {
-  const dados = foundry.utils.deepClone(message.getFlag(MODULE_ID, FLAG_ALERTA));
-  const linha = dados?.linhas?.[indice];
-  if (!linha || Number.isFinite(linha.d10)) return;
-  const rolagem = await new Roll('1d10').evaluate();
-  if (game.dice3d) {
-    await game.dice3d.showForRoll(rolagem, game.user, true, message.whisper?.length ? message.whisper : null, message.blind);
-  }
-  linha.d10 = rolagem.total;
-  linha.falhou = falhou(rolagem.total, linha.chance);
-  await message.setFlag(MODULE_ID, FLAG_ALERTA, dados);
-}
-
-Hooks.on('renderChatMessageHTML', (message, html) => {
-  const dados = message.getFlag?.(MODULE_ID, FLAG_ALERTA);
-  if (!dados?.linhas?.length) return;
-  const raiz = html?.querySelector ? html : html?.[0];
-  const conteudo = raiz?.querySelector?.('.message-content');
-  if (!conteudo) return;
-
-  const podeRolar = message.isOwner;
-  conteudo.innerHTML = `<div class="t20g-camuflagem-alerta">
-      <header><i class="fa-solid fa-smog"></i> ${esc(t('CamuflagemAlertaTitulo'))}</header>
-      ${dados.linhas.map((linha, i) => linhaDoAlerta(linha, i, podeRolar)).join('')}
-    </div>`;
-  conteudo.querySelectorAll('.t20g-camuflagem-rolar').forEach((botao) => botao.addEventListener('click', async (ev) => {
-    ev.preventDefault();
-    botao.disabled = true;
-    try { await rolarFalha(message, Number(botao.dataset.indice)); }
-    catch (err) {
-      console.error(`${MODULE_ID} | Falha ao rolar a chance de falha`, err);
-      botao.disabled = false;
-    }
-  }));
+  await postarAviso('camuflagem', message, linhas);
 });
 
 Hooks.once('init', () => {
