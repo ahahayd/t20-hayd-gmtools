@@ -67,24 +67,56 @@ select.t20g-manobra-tipo[hidden] { display: none; }
 .t20g-perigo-previa { margin-top: 6px; padding: 6px 8px; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 4px; max-height: 30vh; overflow-y: auto; }
 .t20g-perigo-acoes-previa { margin: 4px 0 0; padding-left: 18px; }
 .t20g-perigo-aviso { opacity: 0.8; }
-.t20g-perigo-corpo { display: flex; flex-direction: column; gap: 8px; }
-.t20g-perigo-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.t20g-perigo-rodada { display: flex; align-items: center; gap: 8px; font-weight: 700; }
-.t20g-perigo-tabela { overflow-x: auto; }
-.t20g-perigo-tabela table { width: 100%; border-collapse: collapse; }
-.t20g-perigo-tabela th, .t20g-perigo-tabela td { padding: 4px; border-bottom: 1px solid rgba(127, 127, 127, 0.25); text-align: center; vertical-align: middle; }
-.t20g-perigo-tabela th { font-weight: 400; font-size: 0.9em; }
-.t20g-perigo-acao-nome { font-weight: 700; }
-.t20g-perigo-acao-teste, .t20g-perigo-meta { opacity: 0.8; }
-.t20g-perigo-cd input { width: 3.2em; height: 20px; text-align: center; }
-.t20g-perigo-quem { text-align: left !important; white-space: nowrap; }
-.t20g-perigo-quem img { width: 24px; height: 24px; border: none; vertical-align: middle; object-fit: cover; }
-.t20g-perigo-celula { white-space: nowrap; }
-.t20g-perigo-celula a, .t20g-perigo-quem a, .t20g-perigo-rodada a { cursor: pointer; margin: 0 2px; }
-.t20g-perigo-n { display: inline-block; min-width: 1.4em; font-weight: 700; }
-.t20g-perigo-rodape { display: flex; flex-wrap: wrap; gap: 6px; }
-.t20g-perigo-rodape button { flex: 1 1 160px; }
-.t20g-perigo-log { margin: 0; padding-left: 18px; font-size: 0.9em; opacity: 0.85; max-height: 140px; overflow-y: auto; }
+/* Monitor de perigo complexo (base visual t20g-ui). */
+.t20g-pg { display: flex; flex-direction: column; gap: var(--t20g-e4); }
+.t20g-pg-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--t20g-e4); }
+.t20g-pg-titulo { display: flex; align-items: center; gap: var(--t20g-e3); min-width: 0; }
+.t20g-pg-titulo .t20g-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; }
+.t20g-pg-rodada {
+  display: flex; align-items: center; gap: var(--t20g-e2); flex: none;
+  padding: var(--t20g-e1) var(--t20g-e2); background: var(--t20g-s1);
+  border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2);
+}
+.t20g-pg-rodada-valor { display: flex; flex-direction: column; align-items: center; min-width: 64px; gap: 2px; }
+.t20g-pg-rodada-valor small { font-size: 0.75rem; color: var(--t20g-ink-3); font-weight: 500; }
+.t20g-pg-detalhes { padding: var(--t20g-e2) var(--t20g-e3); background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2); }
+.t20g-pg-detalhes summary { cursor: pointer; font-size: 0.8125rem; color: var(--t20g-ink-2); }
+.t20g-pg-detalhes p { margin: var(--t20g-e2) 0 0; font-size: 0.8125rem; line-height: 1.45; }
+.t20g-pg-detalhes .t20g-rotulo { display: inline; margin-right: var(--t20g-e1); }
+.t20g-pg-tabela { overflow-x: auto; }
+.t20g-pg-tabela table { width: 100%; margin: 0; border-collapse: collapse; background: none; border: 0; }
+.t20g-pg-tabela th, .t20g-pg-tabela td { padding: var(--t20g-e2) var(--t20g-e3); border: 0; border-bottom: 1px solid var(--t20g-line); background: none; vertical-align: middle; }
+.t20g-pg-tabela thead th { background: var(--t20g-s2); text-align: center; font-weight: 400; }
+.t20g-pg-tabela tbody tr:last-child td { border-bottom: 0; }
+.t20g-pg-tabela tbody tr:hover td { background: color-mix(in oklab, var(--t20g-s3) 45%, transparent); }
+.t20g-pg-tabela th.t20g-pg-quem { text-align: left; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--t20g-ink-3); }
+.t20g-pg-acao-nome { font-size: 0.8125rem; font-weight: 600; color: var(--t20g-ink); white-space: nowrap; }
+.t20g-pg-acao-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--t20g-e1); margin-top: var(--t20g-e1); }
+.t20g-pg-cd input {
+  width: 2.6em; height: 16px; padding: 0; margin: 0; border: 0; background: none; box-shadow: none;
+  color: var(--t20g-ink); font: inherit; text-align: center;
+}
+.t20g-pg-cd input:focus { outline: none; }
+.t20g-pg-cd:focus-within { border-color: var(--t20g-accent-linha); }
+.t20g-pg-quem-dentro { display: flex; align-items: center; gap: var(--t20g-e2); min-width: 140px; }
+.t20g-pg-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 0.8125rem; }
+.t20g-pg-remover { opacity: 0; transition: opacity var(--t20g-transicao); }
+.t20g-pg-tabela tr:hover .t20g-pg-remover, .t20g-pg-remover:focus-visible { opacity: 1; }
+.t20g-pg-celula-dentro { display: flex; align-items: center; justify-content: center; gap: var(--t20g-e1); }
+.t20g-pg-contador { height: 24px; }
+.t20g-pg-contador .t20g-stepper__valor { min-width: 30px; }
+.t20g-pg-contador.com-valor .t20g-stepper__valor { color: var(--t20g-accent-forte); }
+.t20g-pg-contador.completo { border-color: color-mix(in oklab, var(--t20g-sucesso) 55%, transparent); }
+.t20g-pg-contador.completo .t20g-stepper__valor { color: var(--t20g-sucesso); background: color-mix(in oklab, var(--t20g-sucesso) 14%, transparent); }
+.t20g-pg-contador.falhou { border-color: color-mix(in oklab, var(--t20g-perigo) 55%, transparent); }
+.t20g-pg-contador.falhou .t20g-stepper__valor { color: var(--t20g-perigo); background: color-mix(in oklab, var(--t20g-perigo) 14%, transparent); }
+.t20g-pg-rolar { width: 24px; min-width: 24px; }
+.t20g-pg-vazio { padding: var(--t20g-e5) !important; text-align: center; color: var(--t20g-ink-2); font-size: 0.8125rem; }
+.t20g-pg-rodape { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20g-e2); }
+.t20g-pg-log {
+  margin: 0; padding: var(--t20g-e2) var(--t20g-e3) var(--t20g-e2) var(--t20g-e6); max-height: 120px; overflow-y: auto;
+  font-size: 0.75rem; color: var(--t20g-ink-2); background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2);
+}
 
 /* Camuflagem: janela da régua (HUD do token).
    Três colunas de rótulo; a régua vai do centro da primeira ao centro da

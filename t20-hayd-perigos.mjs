@@ -142,9 +142,9 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
   }
 
   static DEFAULT_OPTIONS = {
-    classes: ['t20g-perigo-monitor'],
+    classes: ['t20g-perigo-monitor', 't20g-ui'],
     window: { icon: 'fa-solid fa-triangle-exclamation', resizable: true },
-    position: { width: 760, height: 'auto' }
+    position: { width: 820, height: 'auto' }
   };
 
   get title() {
@@ -168,62 +168,84 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     const atores = (await Promise.all(estado.participantes.map((uuid) => fromUuid(uuid).catch(() => null)))).filter(Boolean);
     const total = estado.estrutura.rodadas;
 
-    const cabecalhoAcoes = acoes.map((a, i) => `<th>
-        <div class="t20g-perigo-acao-nome" data-tooltip="${esc(a.texto)}">${esc(a.nome)}</div>
-        <div class="t20g-perigo-acao-teste">${esc(a.pericias.join(' / ') || a.testeTexto)}</div>
-        ${a.semTeste ? '' : `<label class="t20g-perigo-cd">CD <input type="number" data-cd="${i}" value="${a.cd ?? ''}" min="0"></label>`}
-        ${a.sucessosExigidos ? `<div class="t20g-perigo-meta">${esc(t('PerigoExige', { n: a.sucessosExigidos }))}</div>` : ''}
+    const nd = this.ator.system?.attributes?.nd;
+    const stepper = (menos, mais, uuid, i, valor, classe = '') => `<span class="t20g-stepper t20g-pg-contador ${classe}">
+        <button type="button" data-acao="${menos}" data-ator="${uuid}" ${i === null ? '' : `data-i="${i}"`} aria-label="−1"><i class="fa-solid fa-minus"></i></button>
+        <span class="t20g-stepper__valor">${valor}</span>
+        <button type="button" data-acao="${mais}" data-ator="${uuid}" ${i === null ? '' : `data-i="${i}"`} aria-label="+1"><i class="fa-solid fa-plus"></i></button>
+      </span>`;
+
+    const cabecalhoAcoes = acoes.map((a, i) => `<th class="t20g-pg-acao">
+        <div class="t20g-pg-acao-nome" data-tooltip="${esc(a.texto)}">${esc(a.nome)}</div>
+        <div class="t20g-pg-acao-chips">
+          ${a.semTeste ? `<span class="t20g-chip">${esc(a.testeTexto || t('PerigoSemTeste'))}</span>`
+            : `<span class="t20g-chip">${esc(a.pericias.join(' / ') || a.testeTexto)}</span>
+               <label class="t20g-chip t20g-pg-cd">CD <input type="number" data-cd="${i}" value="${a.cd ?? ''}" min="0" placeholder="—"></label>`}
+          ${a.sucessosExigidos ? `<span class="t20g-chip t20g-chip--accent" data-tooltip="${esc(t('PerigoExige', { n: a.sucessosExigidos }))}"><i class="fa-solid fa-flag-checkered"></i> ${a.sucessosExigidos}</span>` : ''}
+        </div>
       </th>`).join('');
 
     const linhas = atores.map((ator) => {
       const sucessos = estado.sucessos[ator.uuid] ?? {};
       const celulas = acoes.map((a, i) => {
+        const n = Number(sucessos[i]) || 0;
         const podeRolar = !a.semTeste && a.pericias.some((p) => chaveDoTeste(p, tabelas()));
-        return `<td class="t20g-perigo-celula">
-            <a data-acao="menos" data-ator="${ator.uuid}" data-i="${i}"><i class="fa-solid fa-minus"></i></a>
-            <span class="t20g-perigo-n">${Number(sucessos[i]) || 0}</span>
-            <a data-acao="mais" data-ator="${ator.uuid}" data-i="${i}"><i class="fa-solid fa-plus"></i></a>
-            ${podeRolar ? `<a data-acao="rolar" data-ator="${ator.uuid}" data-i="${i}" data-tooltip="${esc(t('PerigoRolar'))}"><i class="fa-solid fa-dice-d20"></i></a>` : ''}
+        const completo = a.sucessosExigidos && n >= a.sucessosExigidos;
+        return `<td class="t20g-pg-celula">
+            <div class="t20g-pg-celula-dentro">
+              ${stepper('menos', 'mais', ator.uuid, i, n, completo ? 'completo' : (n ? 'com-valor' : ''))}
+              ${podeRolar ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno t20g-pg-rolar" data-acao="rolar" data-ator="${ator.uuid}" data-i="${i}" data-tooltip="${esc(t('PerigoRolar'))}"><i class="fa-solid fa-dice-d20"></i></button>` : ''}
+            </div>
           </td>`;
       }).join('');
+      const falhas = Number(estado.falhas[ator.uuid]) || 0;
       return `<tr>
-          <td class="t20g-perigo-quem"><img src="${esc(ator.img)}" alt=""> <span>${esc(ator.name)}</span>
-            <a data-acao="remover" data-ator="${ator.uuid}" data-tooltip="${esc(t('PerigoRemover'))}"><i class="fa-solid fa-xmark"></i></a></td>
+          <td class="t20g-pg-quem">
+            <div class="t20g-pg-quem-dentro">
+              <img class="t20g-miniatura" src="${esc(ator.img)}" alt="">
+              <span class="t20g-pg-nome">${esc(ator.name)}</span>
+              <button type="button" class="t20g-btn t20g-btn--icone t20g-btn--fantasma t20g-btn--pequeno t20g-pg-remover" data-acao="remover" data-ator="${ator.uuid}" data-tooltip="${esc(t('PerigoRemover'))}"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+          </td>
           ${celulas}
-          <td class="t20g-perigo-celula">
-            <a data-acao="falhaMenos" data-ator="${ator.uuid}"><i class="fa-solid fa-minus"></i></a>
-            <span class="t20g-perigo-n">${Number(estado.falhas[ator.uuid]) || 0}</span>
-            <a data-acao="falhaMais" data-ator="${ator.uuid}"><i class="fa-solid fa-plus"></i></a>
-          </td></tr>`;
+          <td class="t20g-pg-celula"><div class="t20g-pg-celula-dentro">${stepper('falhaMenos', 'falhaMais', ator.uuid, null, falhas, falhas ? 'falhou' : '')}</div></td>
+        </tr>`;
     }).join('');
 
     const log = (estado.log ?? []).slice().reverse().map((l) => `<li>${esc(l)}</li>`).join('');
+    const objetivo = htmlParaTexto(this.ator.system?.detalhes?.goal);
+    const efeito = htmlParaTexto(this.ator.system?.detalhes?.effects);
     const div = document.createElement('div');
-    div.className = 't20g-perigo-corpo';
+    div.className = 't20g-pg';
     div.innerHTML = `
-      <header class="t20g-perigo-topo">
-        <div><strong>${esc(this.ator.name)}</strong>${this.ator.system?.attributes?.nd ? ` · ND ${esc(this.ator.system.attributes.nd)}` : ''}</div>
-        <div class="t20g-perigo-rodada">
-          <a data-acao="rodadaMenos"><i class="fa-solid fa-backward-step"></i></a>
-          ${esc(t('PerigoRodada', { n: estado.rodada }))}${total ? ` / ${total}` : ''}
-          <a data-acao="rodadaMais"><i class="fa-solid fa-forward-step"></i></a>
+      <header class="t20g-pg-topo">
+        <div class="t20g-pg-titulo">
+          <h2 class="t20g-titulo">${esc(this.ator.name)}</h2>
+          ${nd ? `<span class="t20g-chip">ND ${esc(nd)}</span>` : ''}
+        </div>
+        <div class="t20g-pg-rodada">
+          <button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMenos" aria-label="−1"><i class="fa-solid fa-chevron-left"></i></button>
+          <div class="t20g-pg-rodada-valor"><span class="t20g-rotulo">${esc(t('PerigoRodadaRotulo'))}</span>
+            <span class="t20g-valor">${estado.rodada}${total ? `<small> / ${total}</small>` : ''}</span></div>
+          <button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMais" aria-label="+1"><i class="fa-solid fa-chevron-right"></i></button>
         </div>
       </header>
-      <details class="t20g-perigo-detalhes"><summary>${esc(t('PerigoObjetivoEfeito'))}</summary>
-        <div><em>${esc(t('PerigoObjetivo'))}:</em> ${htmlParaTexto(this.ator.system?.detalhes?.goal) ? esc(htmlParaTexto(this.ator.system.detalhes.goal)) : '-'}</div>
-        <div><em>${esc(t('PerigoEfeito'))}:</em> ${esc(htmlParaTexto(this.ator.system?.detalhes?.effects))}</div>
-      </details>
-      ${acoes.length ? `<div class="t20g-perigo-tabela"><table>
-        <thead><tr><th>${esc(t('PerigoParticipante'))}</th>${cabecalhoAcoes}<th>${esc(t('PerigoFalhas'))}</th></tr></thead>
-        <tbody>${linhas || `<tr><td colspan="${acoes.length + 2}">${esc(t('PerigoSemParticipantes'))}</td></tr>`}</tbody>
-      </table></div>` : `<p>${esc(t('PerigoSemAcoesMonitor'))}</p>`}
-      <footer class="t20g-perigo-rodape">
-        <button type="button" data-acao="adicionar"><i class="fa-solid fa-user-plus"></i> ${esc(t('PerigoAdicionar'))}</button>
-        <button type="button" data-acao="importar"><i class="fa-solid fa-paste"></i> ${esc(t('PerigoImportar'))}</button>
-        <button type="button" data-acao="chat"><i class="fa-solid fa-comment"></i> ${esc(t('PerigoChat'))}</button>
-        <button type="button" data-acao="zerar"><i class="fa-solid fa-rotate-left"></i> ${esc(t('PerigoZerar'))}</button>
+      ${objetivo || efeito ? `<details class="t20g-pg-detalhes"><summary>${esc(t('PerigoObjetivoEfeito'))}</summary>
+        ${objetivo ? `<p><span class="t20g-rotulo">${esc(t('PerigoObjetivo'))}</span> ${esc(objetivo)}</p>` : ''}
+        ${efeito ? `<p><span class="t20g-rotulo">${esc(t('PerigoEfeito'))}</span> ${esc(efeito)}</p>` : ''}
+      </details>` : ''}
+      ${acoes.length ? `<div class="t20g-painel t20g-pg-tabela"><table>
+        <thead><tr><th class="t20g-pg-quem">${esc(t('PerigoParticipante'))}</th>${cabecalhoAcoes}<th class="t20g-pg-acao"><div class="t20g-pg-acao-nome">${esc(t('PerigoFalhas'))}</div></th></tr></thead>
+        <tbody>${linhas || `<tr><td class="t20g-pg-vazio" colspan="${acoes.length + 2}">${esc(t('PerigoSemParticipantes'))}</td></tr>`}</tbody>
+      </table></div>` : `<p class="t20g-apoio">${esc(t('PerigoSemAcoesMonitor'))}</p>`}
+      <footer class="t20g-pg-rodape">
+        <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="adicionar"><i class="fa-solid fa-user-plus"></i> ${esc(t('PerigoAdicionar'))}</button>
+        <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="importar"><i class="fa-solid fa-paste"></i> ${esc(t('PerigoImportar'))}</button>
+        <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="chat"><i class="fa-solid fa-comment"></i> ${esc(t('PerigoChat'))}</button>
+        <span class="t20g-cresce"></span>
+        <button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--fantasma" data-acao="zerar"><i class="fa-solid fa-rotate-left"></i> ${esc(t('PerigoZerar'))}</button>
       </footer>
-      ${log ? `<ul class="t20g-perigo-log">${log}</ul>` : ''}`;
+      ${log ? `<ul class="t20g-pg-log">${log}</ul>` : ''}`;
     return div;
   }
 
