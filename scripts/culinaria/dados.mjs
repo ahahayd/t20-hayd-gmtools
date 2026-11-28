@@ -34,7 +34,7 @@ export const PRATOS = [
   P('batata', 'Batata valkariana', [{ tipo: 'dado', dado: '1d6', texto: 'em um teste à escolha até o fim do dia' }], ['Óleo', 'Legume'], 4, 15, 2),
   P('boloCenoura', 'Bolo de cenoura', [{ tipo: 'pericia', chave: 'perc', valor: 2 }], ['Farinha', 'Fruta', 'Óleo'], 7, 20, 4),
   P('boloPanteao', 'Bolo do Panteão', [{ tipo: 'texto', texto: 'O custo de uma habilidade à escolha diminui em −1 PM (mínimo 1).', escolha: 'habilidade' }], ['Açúcar das fadas', 'Avelã de Norba', 'Farinha', 'Gorad'], 121, 30, 200),
-  P('ensopado', 'Ensopado reforçado', [{ tipo: 'pvTemp', valor: 20 }, { tipo: 'deslocamento', valor: -1.5 }], ['Fruta', 'Porco', 'Verdura'], 12, 20, 12),
+  P('ensopado', 'Ensopado reforçado', [{ tipo: 'pvTemp', valor: 20 }, { tipo: 'deslocamento', valor: -3 }], ['Fruta', 'Porco', 'Verdura'], 12, 20, 12),
   P('estrogonofe', 'Estrogonofe', [{ tipo: 'pericia', chave: 'vont', valor: 2 }], ['Carne', 'Cogumelo', 'Leite'], 22, 20, 18),
   P('futomaki', 'Futomaki', [{ tipo: 'pericia', chave: 'dipl', valor: 2 }], ['Cereal', 'Peixe'], 8, 20, 12),
   P('goradQuente', 'Gorad quente', [{ tipo: 'pmTemp', valor: 2 }], ['Gorad', 'Leite'], 31, 25, 18),
