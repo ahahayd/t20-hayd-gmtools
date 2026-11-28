@@ -1,9 +1,8 @@
 /**
  * T20 Hayd GMTools | Categorias na janela de uso
  *
- * Com muitos aprimoramentos a lista vira uma sopa. Quando há efeitos da
- * própria arma (melhorias e encantos) e também de outras fontes (poderes,
- * habilidades), a lista ganha dois títulos discretos:
+ * Com muitos aprimoramentos a lista vira uma sopa. A lista ganha títulos
+ * discretos, cada um só quando o grupo dele tem alguma linha:
  *
  *   Manobra / Flanqueando / Investida / Posição elevada  ← sempre no topo, sem título
  *   Melhorias e encantos      ← efeitos cujo dono é o próprio item
@@ -55,7 +54,6 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
     if (id === ID_EFEITO_FLANCO) continue;
     (ehDoItem(efeitos.get(id), item) ? melhorias : outros).push(linha);
   }
-  if (!melhorias.length || !outros.length) return;
-
-  lista.append(titulo(t(rotulo)), ...melhorias, titulo(t('CategoriaOutros')), ...outros);
+  if (melhorias.length) lista.append(titulo(t(rotulo)), ...melhorias);
+  if (outros.length) lista.append(titulo(t('CategoriaOutros')), ...outros);
 });
