@@ -61,13 +61,9 @@ export function modoAutomatico() {
   catch { return false; }
 }
 
-function sortear(faces) {
-  return Math.ceil(CONFIG.Dice.randomUniform() * faces) || 1;
-}
-
-/** Linha já resolvida (o dado rolou, ou não precisa: 100% de chance). */
-function resolver(tipo, linha, valor) {
-  return { ...linha, valor, defendeu: TIPOS[tipo].defendeu(valor, linha) };
+/** Linha já resolvida (o dado rolou, ou não precisa: 100% de chance). `rolagem`: a Roll em JSON, para registro. */
+function resolver(tipo, linha, valor, rolagem = null) {
+  return { ...linha, valor, defendeu: TIPOS[tipo].defendeu(valor, linha), ...(rolagem ? { rolagem } : {}) };
 }
 
 /**
@@ -78,17 +74,26 @@ export async function postarAviso(tipo, ataque, linhas) {
   const def = TIPOS[tipo];
   if (!def || !linhas.length) return null;
   const auto = modoAutomatico();
-  const prontas = linhas.map((l) => {
+  // No modo automático os dados são rolagens de verdade, guardadas na mensagem:
+  // o Dice So Nice anima e o som de dados toca quando ela aparece.
+  const rolagens = [];
+  const prontas = [];
+  for (const l of linhas) {
     const base = { ...l, valor: null, defendeu: null };
-    if (l.chance >= 100) return resolver(tipo, base, 1);
-    return auto ? resolver(tipo, base, sortear(def.faces)) : base;
-  });
+    if (l.chance >= 100) { prontas.push(resolver(tipo, base, 1)); continue; }
+    if (!auto) { prontas.push(base); continue; }
+    const rolagem = await new Roll(`1d${def.faces}`).evaluate({ allowInteractive: false });
+    rolagens.push(rolagem);
+    prontas.push(resolver(tipo, base, rolagem.total, rolagem.toJSON()));
+  }
   const resumo = prontas.map((l) => `${l.nome}: ${def.descricao(l)}`).join('; ');
   return ChatMessage.create({
     speaker: ataque.speaker,
     whisper: ataque.whisper ?? [],
     blind: ataque.blind ?? false,
     content: `<p>${esc(t(def.titulo))}: ${esc(resumo)}</p>`,
+    rolls: rolagens,
+    ...(rolagens.length ? { sound: CONFIG.sounds.dice } : {}),
     flags: { [MODULE_ID]: { [FLAG]: { tipo, ataque: ataque.id, linhas: prontas } } }
   });
 }
@@ -109,11 +114,11 @@ function podeRolarJa(linha, message) {
   return message.author?.id === game.user.id;
 }
 
-async function gravarResultado(message, indice, valor) {
+async function gravarResultado(message, indice, valor, rolagem = null) {
   const dados = foundry.utils.deepClone(message.getFlag(MODULE_ID, FLAG));
   const linha = dados?.linhas?.[indice];
   if (!linha || Number.isFinite(linha.valor)) return;
-  dados.linhas[indice] = resolver(dados.tipo, linha, valor);
+  dados.linhas[indice] = resolver(dados.tipo, linha, valor, rolagem);
   await message.setFlag(MODULE_ID, FLAG, dados);
 }
 
@@ -127,9 +132,9 @@ async function rolar(message, indice) {
   if (game.dice3d) {
     await game.dice3d.showForRoll(rolagem, game.user, true, message.whisper?.length ? message.whisper : null, message.blind);
   }
-  if (message.isOwner) return gravarResultado(message, indice, rolagem.total);
+  if (message.isOwner) return gravarResultado(message, indice, rolagem.total, rolagem.toJSON());
   if (!game.users.activeGM) return ui.notifications.warn(t('ChanceSemMestre'));
-  game.socket.emit(SOCKET, { tipo: TIPO_SOCKET, messageId: message.id, indice, valor: rolagem.total, userId: game.user.id });
+  game.socket.emit(SOCKET, { tipo: TIPO_SOCKET, messageId: message.id, indice, valor: rolagem.total, rolagem: rolagem.toJSON(), userId: game.user.id });
 }
 
 function htmlDaLinha(def, linha, indice, message) {
@@ -186,10 +191,15 @@ Hooks.once('ready', () => {
     const usuario = game.users.get(pedido.userId);
     const linha = message?.getFlag(MODULE_ID, FLAG)?.linhas?.[pedido.indice];
     const faces = TIPOS[message?.getFlag(MODULE_ID, FLAG)?.tipo]?.faces;
-    const valor = Math.floor(Number(pedido.valor));
+    // A Roll que veio junto é a fonte do valor; sem ela (versão antiga), vale o número.
+    let rolagem = null;
+    try { rolagem = pedido.rolagem ? Roll.fromData(pedido.rolagem) : null; }
+    catch { rolagem = null; }
+    const valor = Math.floor(Number(rolagem?.total ?? pedido.valor));
     if (!linha || !usuario || !faces || !(valor >= 1 && valor <= faces)) return;
+    if (rolagem && rolagem.formula.replace(/s/g, '') !== `1d${faces}`) return;
     if (!(await podeRolar(linha, usuario, message))) return;
-    await gravarResultado(message, pedido.indice, valor);
+    await gravarResultado(message, pedido.indice, valor, rolagem?.toJSON() ?? null);
   });
 });
 
