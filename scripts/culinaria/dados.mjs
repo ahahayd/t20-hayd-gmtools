@@ -1,6 +1,7 @@
 /**
- * Pratos especiais (Heróis de Arton, Tabela 4-8, pp. 306-309; os do Livro
- * Básico, p. 162, também estão aqui). Cada prato traz o benefício em efeitos
+ * Pratos especiais: Livro Básico (p. 162), Heróis de Arton (Tabela 4-8 da
+ * Culinária Avançada, pp. 306-309, e os do equipamento, p. 235), Ameaças de
+ * Arton (p. 397) e os pratos divinos do Deuses de Arton (pp. 52-53). Cada prato traz o benefício em efeitos
  * estruturados, para o módulo montar o efeito ativo e aplicar as melhorias.
  *
  * Tipos de efeito:
@@ -17,6 +18,8 @@
  *  - dado { dado, texto, alvos? }    (bônus em dado num tipo de teste; com
  *                                     `alvos`, entra nas perícias desses
  *                                     atributos; sem, o módulo só descreve)
+ *  - pericias { valor }             (todos os testes de perícia)
+ *  - periciasAtr { chave, valor }    (perícias de um atributo: 'sab'...)
  *  - texto { texto, escolha? }       (efeito que o módulo só descreve;
  *                                     `escolha: 'habilidade'` pergunta qual
  *                                     habilidade na hora de comer)
@@ -54,6 +57,68 @@ export const PRATOS = [
   P('tortaMaca', 'Torta de maçã', [{ tipo: 'texto', texto: 'Resistência a veneno +5.' }], ['Farinha', 'Fruta'], 4, 20, 2)
 ];
 
+/**
+ * Fonte de cada prato. Os da Tabela 4-8 (Heróis de Arton, pp. 306-307) são
+ * da regra opcional de Culinária Avançada, menos os cinco que também estão
+ * no Livro Básico (p. 162): estes existem nas duas regras. Na regra básica,
+ * vale o preço do Livro Básico.
+ */
+const DO_LIVRO_BASICO = { batata: 2, goradQuente: 18, macarrao: 6, pratoAventureiro: 1, sopaPeixe: 1 };
+for (const prato of PRATOS) {
+  if (prato.id in DO_LIVRO_BASICO) {
+    prato.fonte = 'LB';
+    prato.precoBasico = DO_LIVRO_BASICO[prato.id];
+  } else {
+    prato.avancada = true;
+  }
+}
+
+/** Pratos fora da Tabela 4-8: sem receita própria, usam a regra básica (CD 15). */
+const N = (id, nome, efeitos, preco, fonte, extra = {}) => ({ id, nome, efeitos, ingredientes: [], preco, fonte, ...extra });
+const divino = (id, nome, texto, preco, deus) => N(id, nome, [{ tipo: 'texto', texto }], preco, 'DdA', { deus });
+
+PRATOS.push(
+  // Heróis de Arton, p. 235 (equipamento, fora da regra opcional).
+  N('bagaCeleste', 'Baga celeste cozida', [{ tipo: 'texto', texto: 'Todo dano de queda que você sofre é reduzido em −1d6.' }], 15, 'HdA'),
+  N('cozidoPimenta', 'Cozido de pimenta', [{ tipo: 'pericia', chave: 'fort', valor: 1 }], 10, 'HdA'),
+  N('manjarSombras', 'Manjar de sombras', [{ tipo: 'texto', texto: 'Você ignora os próximos 10 pontos de dano de trevas que sofrer.' }], 20, 'HdA'),
+
+  // Ameaças de Arton, p. 397.
+  N('banqueteCanceronte', 'Banquete de canceronte', [{ tipo: 'texto', texto: '1d4+1 dados de auxílio (d4; d6 se preparado por alguém com Mestre Cuca). Ao fazer um teste de perícia, gaste um e some o resultado.' }], 36, 'AdA'),
+  N('cocAuTriz', 'Coc-au-triz', [{ tipo: 'texto', texto: 'O custo de uma habilidade à escolha diminui em −1 PM.', escolha: 'habilidade' }], 54, 'AdA'),
+  N('cozidoSerpe', 'Cozido de serpe', [{ tipo: 'pericias', valor: 1 }], 12, 'AdA', {
+    nota: 'Preparo é um teste estendido de Ofício (cozinheiro) CD 20: 3 sucessos antes de 3 falhas. Na falha, quem cozinha é envenenado (1d12 PV por rodada por 3 rodadas; Fortitude CD 20 reduz para 1 rodada).',
+    cdBasica: 20
+  }),
+  N('gorloggEnsopado', 'Gorlogg ensopado', [{ tipo: 'texto', texto: 'Na próxima noite de sono, +1 PV e +1 PM recuperados por nível.' }], 6, 'AdA'),
+  N('omeleteMonstruosa', 'Omelete monstruosa', [{ tipo: 'dano', alvo: 'geral', valor: 2 }, { tipo: 'periciasAtr', chave: 'sab', valor: -2 }], 3, 'AdA', {
+    nota: 'Feita com ovos de dragão, vira +5 e −5 (e uma dragoa furiosa vem atrás).'
+  }),
+  N('sashimiKraken', 'Sashimi de kraken', [{ tipo: 'pericia', chave: 'dipl', valor: 2 }, { tipo: 'pmTemp', valor: 5 }], 60, 'AdA'),
+
+  // Deuses de Arton, pp. 52-53: pratos divinos, só devotos do deus preparam.
+  divino('abracoNoite', 'Abraço da noite', 'Até o fim do dia, pode usar Carícia Sombria uma vez (se já tem o poder, uma vez causando 4d6 de trevas em vez de 2d6). Mortos-vivos também recebem o benefício.', 3, 'Tenebra'),
+  divino('assadoEntranhas', 'Assado de entranhas', 'Uma vez até o fim do dia, +1 nas rolagens de dano com armas corpo a corpo por uma cena. Pode ser fabricado com Sobrevivência.', 2, 'Megalokk'),
+  divino('bencaoMares', 'Bênção dos mares', 'Uma vez até o fim do dia, deslocamento de natação igual ao seu deslocamento por uma cena (se já tem, +3m nele).', 4, 'Oceano'),
+  divino('bolinhoJade', 'Bolinho de jade', 'Até o fim do dia, pode usar Kiai Divino uma vez (se já tem o poder, uma vez sem pagar PM).', 4, 'Lin-Wu'),
+  divino('bombasSaber', 'Bombas de saber', 'Uma vez até o fim do dia, ao fazer um teste de perícia, recebe os benefícios de ser treinado nela.', 4, 'Tanna-Toh'),
+  divino('caldoLena', 'Caldo de Lena', 'Quando recebe cura mágica de luz, recupera +2 PV.', 3, 'Lena'),
+  divino('coragemSangue', 'Coragem de sangue', 'Uma vez até o fim do dia, ao fazer a ação agredir, pode executar um ataque extra.', 4, 'Arsenal'),
+  divino('deleiteMagico', 'Deleite mágico', 'Escolha uma magia de 1º círculo: até o fim do dia, pode lançá-la uma vez, sem aprimoramentos, por 2 PM (atributo-chave Sabedoria).', 18, 'Wynna'),
+  divino('frescorNimb', 'Frescor de Nimb', 'Sorteie um deus: você recebe o benefício do prato divino dele (se sair Nimb, role de novo duas vezes, repetindo sempre que sair Nimb).', 1, 'Nimb'),
+  divino('joiaDeserto', 'Joia do deserto', 'Uma vez até o fim do dia, uma arma corpo a corpo de corte empunhada se cobre de chamas: +1d6 de fogo (+2d6 contra mortos-vivos) até acertar três ataques ou o fim da cena.', 5, 'Azgher'),
+  divino('justosKhalmyr', 'Justos de Khalmyr', 'Até o fim do dia, ao fazer um teste de perícia, pode gastar o efeito para escolher 10 nele.', 2, 'Khalmyr'),
+  divino('justosVirtuosos', 'Justos virtuosos', 'Uma vez no dia, quando um inimigo em alcance curto usa uma habilidade, você pode ser afetado por ela como se fosse aliado dele (se aplicável).', 6, 'Sszzaas'),
+  divino('manjarPaz', 'Manjar da paz', 'Uma vez no dia, quando uma criatura em alcance curto faz um ataque, ela rola dois dados e usa o pior.', 7, 'Marah'),
+  divino('ouroDragao', 'Ouro de dragão', 'Uma vez até o fim do dia, +1 em testes de ataque por uma cena.', 6, 'Kallyadranoch'),
+  divino('ovosRaposa', 'Ovos de raposa', 'Uma vez no dia, pode rolar de novo um teste de Enganação ou Ladinagem recém-feito.', 3, 'Hyninn'),
+  divino('paoThwor', 'Pão de Thwor', 'Uma vez até o fim do dia, ao fazer um teste de Fortitude ou de perícia baseada em Força, pode rolá-lo de novo.', 1, 'Thwor'),
+  divino('presenteTerra', 'Presente da terra', 'Uma vez até o fim do dia, pode rolar de novo um teste de Adestramento ou Sobrevivência recém-feito. Pode ser fabricado com Sobrevivência.', 3, 'Allihanna'),
+  divino('renascerGentil', 'Renascer gentil', 'A primeira vez até o fim do dia em que seus PV cairiam a 0 ou menos por dano, ficam em 1.', 30, 'Thyatis'),
+  divino('sufleRubro', 'Suflê rubro', 'No início de cada cena de ação, role 1d6: ímpar, fica fascinado na primeira rodada; par, +5 num teste de perícia à escolha até o fim do seu próximo turno.', 3, 'Aharadak'),
+  divino('tesouroValkaria', 'Tesouro de Valkaria', 'Uma vez no dia, +5 em um teste de resistência contra efeitos de movimento.', 2, 'Valkaria')
+);
+
 /** Ícones de comida que vêm com o Foundry (public/icons/consumables). */
 export const ICONE_PADRAO = 'icons/consumables/food/pot-soup-white.webp';
 const ICONES = {
@@ -83,7 +148,36 @@ const ICONES = {
   sashimi: 'meat/salmon-fish-fillet-pink-gray.webp',
   sopaCogumelos: 'food/bowl-stew-tofu-potato-brown.webp',
   sopaPeixe: 'food/plate-fish-bowl-bones-brown.webp',
-  tortaMaca: 'fruit/apple-ripe-red.webp'
+  tortaMaca: 'fruit/apple-ripe-red.webp',
+  bagaCeleste: 'fruit/blueberry-cluster-blue.webp',
+  cozidoPimenta: 'fruit/chili-fresno-pepper-red.webp',
+  manjarSombras: 'food/preserves-jam-jelly-jar-brown-red.webp',
+  banqueteCanceronte: 'food/plate-lobster-red.webp',
+  cocAuTriz: 'eggs/egg-nest-pink.webp',
+  cozidoSerpe: 'food/soup-broth-bowl-wooden-yellow.webp',
+  gorloggEnsopado: 'food/bowl-stew-tofu-potato-red.webp',
+  omeleteMonstruosa: 'eggs/egg-spiked-brown.webp',
+  sashimiKraken: 'food/soup-tentacle-blue-yellow.webp',
+  abracoNoite: 'food/candy-pattie-pink-white.webp',
+  assadoEntranhas: 'food/cooked-ribs-rack-glazed-bones-brown-white.webp',
+  bencaoMares: 'food/plate-fish-grilled-brown.webp',
+  bolinhoJade: 'food/bowl-salad-green.webp',
+  bombasSaber: 'food/bread-toast-tan.webp',
+  caldoLena: 'food/soup-broth-bowl-wooden-yellow.webp',
+  coragemSangue: 'food/cooked-kebab-meat-skewer-red.webp',
+  deleiteMagico: 'food/cheese-round-glowing-yellow.webp',
+  frescorNimb: 'food/candy-taffy-blue-white.webp',
+  joiaDeserto: 'fruit/date-ripe-red-green.webp',
+  justosKhalmyr: 'food/cheese-cube-gold.webp',
+  justosVirtuosos: 'food/cheese-cube-orange.webp',
+  manjarPaz: 'food/berries-ration-round-red.webp',
+  ouroDragao: 'food/honey-beehive-brown.webp',
+  ovosRaposa: 'eggs/egg-speckled-tan.webp',
+  paoThwor: 'food/bread-toast-tan.webp',
+  presenteTerra: 'food/dried-fruit-candy-brown.webp',
+  renascerGentil: 'food/salt-seasoning-spice-pink.webp',
+  sufleRubro: 'fruit/dragonfruit-cut-red-white.webp',
+  tesouroValkaria: 'food/bowl-ribs-meat-rice-mash-brown-white.webp'
 };
 for (const prato of PRATOS) prato.icone = ICONES[prato.id] ? `icons/consumables/${ICONES[prato.id]}` : ICONE_PADRAO;
 
@@ -99,7 +193,7 @@ export const INGREDIENTES = {
  * `temporarios` multiplica PV/PM temporários, `cd` soma à CD, `custo` ao custo.
  */
 export const MELHORIAS = [
-  { id: 'tempero', nome: 'Tempero especial', fonte: 'HdA p. 308', numerico: 1, temporarios: 1.5, cd: 5, custo: 100, dica: 'Uma porção de especiarias: +1 nos bônus numéricos (e em dados) e +50% nos PV/PM temporários. CD +5.' },
+  { id: 'tempero', avancada: true, nome: 'Tempero especial', fonte: 'HdA p. 308', numerico: 1, temporarios: 1.5, cd: 5, custo: 100, dica: 'Uma porção de especiarias: +1 nos bônus numéricos (e em dados) e +50% nos PV/PM temporários. CD +5.' },
   { id: 'mestreCuca', nome: 'Mestre Cuca (inventor)', fonte: 'LB p. 69', numerico: 1, dica: 'As comidas que você cozinha têm o bônus numérico aumentado em +1.' },
   { id: 'nucleo', grupo: 'monstruoso', nome: 'Núcleo de Temperatura (ingrediente monstruoso)', fonte: 'HdA p. 188', numerico: 1, dica: 'Os bônus numéricos e em dados do prato aumentam em +1.' },
   { id: 'chefHynne', nome: 'Chef Hynne (origem)', fonte: 'HdA p. 48', diasExtras: 1, dica: 'O benefício dura mais 1 dia.' },

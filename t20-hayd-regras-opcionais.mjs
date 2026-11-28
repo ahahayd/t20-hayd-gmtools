@@ -28,7 +28,8 @@ const GRUPOS = [
     rotulo: 'RegrasGrupoCena', icone: 'fa-mountain-sun', chaves: ['cenaTormenta20', 'cenaTormentaDescanso'],
     depende: { cenaTormentaDescanso: 'cenaTormenta20' }
   },
-  { rotulo: 'RegrasGrupoMesa', icone: 'fa-dungeon', chaves: ['perigosComplexos', 'extrairRecursos', 'culinaria'] }
+  { rotulo: 'RegrasGrupoMesa', icone: 'fa-dungeon', chaves: ['perigosComplexos', 'extrairRecursos', 'culinaria', 'culinariaAvancada'],
+    depende: { culinariaAvancada: 'culinaria' } }
 ];
 
 const TODAS = GRUPOS.flatMap((g) => g.chaves);

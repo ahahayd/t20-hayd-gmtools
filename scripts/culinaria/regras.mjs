@@ -18,6 +18,7 @@ export function subirDado(dado, passos) {
 function chaveDoEfeito(e) {
   switch (e.tipo) {
     case 'dano': case 'ataque': return `${e.tipo}:${e.alvo}`;
+    case 'periciasAtr': return `periciasAtr:${e.chave}`;
     case 'pericia': return `pericia:${e.chave}`;
     case 'atributo': return `atributo:${e.chave ?? ''}`;
     case 'dado': return `dado:${e.texto}`;
@@ -100,6 +101,24 @@ export function poderesUsados(combinacoes = [], quantos = 1) {
 }
 
 /**
+ * Valores do prato na regra em uso. Com a Culinária Avançada, os pratos da
+ * Tabela 4-8 usam a receita dela; o resto (e todos, na regra básica) usa a
+ * regra do Livro Básico: CD 15 e matéria-prima a 1/3 do preço (p. 162 e a
+ * regra geral de fabricação). Pratos do Mestre ficam como foram cadastrados.
+ */
+export function valoresDoPrato(prato, avancada = false) {
+  if (prato.fonte === 'custom') return prato;
+  if (avancada && prato.ingredientes?.length) return prato;
+  const preco = prato.precoBasico ?? prato.preco ?? 0;
+  return { ...prato, cd: prato.cdBasica ?? 15, custo: Math.round((preco / 3) * 10) / 10, preco, ingredientes: [] };
+}
+
+/** Pratos que existem na regra em uso, já com os valores dela. */
+export function pratosDisponiveis(pratos, avancada = false) {
+  return pratos.filter((p) => avancada || !p.avancada).map((p) => valoresDoPrato(p, avancada));
+}
+
+/**
  * CD e custo do preparo: a CD do prato mais difícil (+5 se o Ás da Cozinha
  * entrou na junção) e o custo de todos os pratos. `combinacao` (um id só) é
  * o formato antigo, aceito ainda.
@@ -153,6 +172,8 @@ export function mudancasDoEfeito(efeitos) {
     if (e.tipo === 'atributo') { if (e.chave) add(`system.atributos.${e.chave}.bonus`, e.valor); continue; }
     if (e.tipo === 'dado') { for (const a of e.alvos ?? []) add(`system.modificadores.pericias.atr.${a}`, formulaDoDado(e)); continue; }
     if (e.tipo === 'dano') add(`system.modificadores.dano.${e.alvo}`, e.valor);
+    else if (e.tipo === 'pericias') add('system.modificadores.pericias.geral', e.valor);
+    else if (e.tipo === 'periciasAtr') add(`system.modificadores.pericias.atr.${e.chave}`, e.valor);
     else if (e.tipo === 'pericia') add(`system.pericias.${e.chave}.bonus`, e.valor);
     else if (e.tipo === 'ataque') add(`system.pericias.${e.alvo === 'ad' ? 'pont' : 'luta'}.bonus`, e.valor);
     else if (e.tipo === 'resistencia') add('system.modificadores.pericias.resistencia', e.valor);
@@ -173,7 +194,9 @@ export function textoDoEfeito(e, nomesPericia = NOMES_PERICIA, nomesAtributo = N
     case 'atributo': return e.chave
       ? `${sinal(e.valor)} em ${nomesAtributo[e.chave] ?? e.chave} (sem PV ou PM a mais)`
       : `${sinal(e.valor)} em um atributo à escolha, sem PV, PM ou perícias a mais (escolhido ao comer)`;
-    case 'dano': return `${sinal(e.valor)} em rolagens de dano ${NOMES_ALVO[e.alvo]}`;
+    case 'dano': return `${sinal(e.valor)} em rolagens de dano${NOMES_ALVO[e.alvo] ? ` ${NOMES_ALVO[e.alvo]}` : ''}`;
+    case 'pericias': return `${sinal(e.valor)} em todos os testes de perícia`;
+    case 'periciasAtr': return `${sinal(e.valor)} em testes de perícias de ${nomesAtributo[e.chave] ?? e.chave}`;
     case 'ataque': return `${sinal(e.valor)} em ataques ${NOMES_ALVO[e.alvo]}`;
     case 'pericia': return `${sinal(e.valor)} em ${nomesPericia[e.chave] ?? e.chave}`;
     case 'resistencia': return `${sinal(e.valor)} em testes de resistência`;

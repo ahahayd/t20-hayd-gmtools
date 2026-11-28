@@ -862,3 +862,11 @@
   .t20g-cozinha .t20g-coz-fogao::before { animation: none; }
   .t20g-cozinha :is(.t20g-coz-fagulha, .t20g-coz-vapor) { display: none; }
 }
+
+/* Fonte do prato, deus (pratos divinos) e nota. */
+.t20g-cozinha-meta .t20g-coz-fonte {
+  padding: 0 4px; border-radius: 3px; font-size: 0.85em; font-weight: 700; letter-spacing: 0.03em;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+.t20g-cozinha-meta .t20g-coz-deus { display: inline-flex; align-items: center; gap: 3px; }
+.t20g-cozinha-meta .t20g-coz-nota { cursor: help; }

@@ -24,12 +24,13 @@
 import { COMBINACOES, ICONE_PADRAO, MELHORIAS, PRATOS } from './scripts/culinaria/dados.mjs';
 import {
   aplicarEscolhas, aplicarMelhorias, cdECusto, consolidarTemporarios, diasDeDuracao, escolhasPendentes, juntarEfeitos,
-  mudancasDoEfeito, pratosPermitidos, textoDoEfeito
+  mudancasDoEfeito, pratosDisponiveis, pratosPermitidos, textoDoEfeito
 } from './scripts/culinaria/regras.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const SETTING = 'culinaria';
 const SETTING_PRATOS = 'culinariaPratos';
+const SETTING_AVANCADA = 'culinariaAvancada';
 const FLAG_PRATO = 'prato';
 
 const esc = (valor) => foundry.utils.escapeHTML(String(valor ?? ''));
@@ -47,7 +48,26 @@ function pratosPersonalizados() {
   catch { return []; }
 }
 
-const todosOsPratos = () => [...PRATOS, ...pratosPersonalizados().map((p) => ({ ...p, fonte: 'custom' }))];
+/** Regra opcional de Culinária Avançada (HdA pp. 306-309) ligada? */
+function avancada() {
+  try { return !!game.settings.get(MODULE_ID, SETTING_AVANCADA); }
+  catch { return false; }
+}
+
+/**
+ * Pratos da regra em uso: sem a Culinária Avançada, os da Tabela 4-8 que só
+ * existem nela somem e os outros usam a regra básica (CD 15). Os pratos que o
+ * Mestre cadastrou aparecem sempre.
+ */
+const todosOsPratos = () => [
+  ...pratosDisponiveis(PRATOS, avancada()),
+  ...pratosPersonalizados().map((p) => ({ ...p, fonte: 'custom' }))
+];
+
+/** Melhorias da regra em uso (o Tempero especial é da Culinária Avançada). */
+const melhoriasDisponiveis = () => MELHORIAS.filter((m) => avancada() || !m.avancada);
+
+const NOMES_FONTE = { LB: 'Livro Básico', HdA: 'Heróis de Arton', AdA: 'Ameaças de Arton', DdA: 'Deuses de Arton' };
 
 const TIPOS_CRIADOR = ['pericia', 'dano', 'ataque', 'resistencia', 'defesa', 'pvTemp', 'pmTemp', 'deslocamento', 'dado', 'texto'];
 
@@ -91,7 +111,7 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
   static PISO = { width: 760, height: 560 };
 
   estado = {
-    busca: '', pratos: ['sashimi'], combinacoes: [], melhorias: [], poderes: 1, patamar: 1,
+    busca: '', pratos: ['batata'], combinacoes: [], melhorias: [], poderes: 1, patamar: 1,
     cozinheiro: '', teste: null, verMonstruosos: null, verCriador: false,
     criador: { nome: '', cd: 20, custo: 0, icone: ICONE_PADRAO, efeitos: [{ tipo: 'pericia', chave: 'perc', valor: 2 }] }
   };
@@ -124,11 +144,16 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
   /** Corta os pratos que não cabem mais (desmarcou um poder). */
   ajustarPratos() {
     const e = this.estado;
-    e.pratos = e.pratos.slice(0, this.espacos());
-    if (!e.pratos[0]) e.pratos[0] = PRATOS[0].id;
+    // Também tira pratos que deixaram de existir (regra opcional desligada, prato apagado).
+    const existentes = new Set([...todosOsPratos().map((p) => p.id), '__criador']);
+    e.pratos = e.pratos.slice(0, this.espacos()).map((id) => (existentes.has(id) ? id : ''));
+    if (!e.pratos[0]) e.pratos[0] = todosOsPratos()[0]?.id ?? '';
+    const validas = new Set(melhoriasDisponiveis().map((m) => m.id));
+    e.melhorias = e.melhorias.filter((m) => validas.has(m));
   }
 
   resultado() {
+    this.ajustarPratos();
     const usados = this.estado.pratos.slice(0, this.espacos()).filter(Boolean).map((id) => this.pratoPorId(id)).filter(Boolean);
     if (!usados.length) return null;
     const efeitos = consolidarTemporarios(aplicarMelhorias(juntarEfeitos(...usados.map((p) => p.efeitos)), this.estado.melhorias, {
@@ -180,10 +205,14 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
         <div class="t20g-coz-item">
           <div class="t20g-cozinha-nome">${esc(p.nome)}${p.fonte === 'custom' ? ` <i class="fa-solid fa-pen-ruler" data-tooltip="${esc(t('CozinhaPersonalizado'))}"></i>` : ''}</div>
           <div class="t20g-cozinha-beneficio">${esc(p.efeitos.map(texto).join('; '))}</div>
-          <div class="t20g-cozinha-meta"><span>CD ${p.cd}</span><span>T$ ${p.custo}</span>${p.preco ? `<span>${esc(t('CozinhaPrecoPronto', { preco: p.preco }))}</span>` : ''}</div>
+          <div class="t20g-cozinha-meta"><span>CD ${p.cd}</span><span>T$ ${p.custo}</span>${p.preco ? `<span>${esc(t('CozinhaPrecoPronto', { preco: p.preco }))}</span>` : ''}
+            ${NOMES_FONTE[p.fonte] ? `<span class="t20g-coz-fonte" data-tooltip="${esc(NOMES_FONTE[p.fonte])}">${esc(p.fonte)}</span>` : ''}
+            ${p.deus ? `<span class="t20g-coz-deus" data-tooltip="${esc(t('CozinhaSoDevotos', { deus: p.deus }))}"><i class="fa-solid fa-hands-praying"></i> ${esc(p.deus)}</span>` : ''}
+            ${p.nota ? `<span class="t20g-coz-nota" data-tooltip="${esc(p.nota)}"><i class="fa-solid fa-circle-info"></i></span>` : ''}</div>
         </div>
         <div class="t20g-coz-item-acoes">
           <a data-acao="segundo" data-prato="${esc(p.id)}" data-tooltip="${esc(t('CozinhaSegundo'))}"><i class="fa-solid fa-plus"></i></a>
+          ${p.fonte === 'custom' && game.user.isGM ? `<a data-acao="editar" data-prato="${esc(p.id)}" data-tooltip="${esc(t('CozinhaEditar'))}"><i class="fa-solid fa-pen"></i></a>` : ''}
           ${p.fonte === 'custom' && game.user.isGM ? `<a data-acao="apagar" data-prato="${esc(p.id)}" data-tooltip="${esc(t('CozinhaApagar'))}"><i class="fa-solid fa-trash"></i></a>` : ''}
         </div>
       </li>`).join('');
@@ -207,8 +236,8 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
       ${todosOsPratos().map((p) => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}
       <option value="__criador" ${sel === '__criador' ? 'selected' : ''}>${esc(t('CozinhaDoCriador'))}</option>`;
 
-    const comuns = MELHORIAS.filter((m) => !ehMonstruoso(m));
-    const monstruosos = MELHORIAS.filter(ehMonstruoso);
+    const comuns = melhoriasDisponiveis().filter((m) => !ehMonstruoso(m));
+    const monstruosos = melhoriasDisponiveis().filter(ehMonstruoso);
     const qtdMonstruosos = monstruosos.filter((m) => e.melhorias.includes(m.id)).length;
     const abrirMonstruosos = e.verMonstruosos ?? qtdMonstruosos > 0;
 
@@ -419,11 +448,28 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
         e.pratos = e.pratos.map((id) => (id === prato ? '' : id));
         this.ajustarPratos();
         break;
+      case 'editar': {
+        const salvo = pratosPersonalizados().find((p) => p.id === prato);
+        if (!salvo) return;
+        e.criador = {
+          nome: salvo.nome, cd: salvo.cd, custo: salvo.custo, icone: salvo.icone || ICONE_PADRAO,
+          efeitos: foundry.utils.deepClone(salvo.efeitos ?? []), editando: salvo.id
+        };
+        e.pratos[0] = '__criador';
+        e.verCriador = true;
+        break;
+      }
       case 'salvarCriador': {
-        const novo = { ...this.pratoDoCriador(), id: `custom-${foundry.utils.randomID(8)}` };
-        await game.settings.set(MODULE_ID, SETTING_PRATOS, [...pratosPersonalizados(), novo]);
+        const editando = e.criador.editando && pratosPersonalizados().some((p) => p.id === e.criador.editando);
+        const novo = { ...this.pratoDoCriador(), id: editando ? e.criador.editando : `custom-${foundry.utils.randomID(8)}` };
+        delete novo.fonte;
+        const lista = editando
+          ? pratosPersonalizados().map((p) => (p.id === novo.id ? novo : p))
+          : [...pratosPersonalizados(), novo];
+        await game.settings.set(MODULE_ID, SETTING_PRATOS, lista);
+        e.criador.editando = novo.id;
         e.pratos[0] = novo.id;
-        ui.notifications.info(t('CozinhaSalvo', { nome: novo.nome }));
+        ui.notifications.info(t(editando ? 'CozinhaAtualizado' : 'CozinhaSalvo', { nome: novo.nome }));
         break;
       }
       case 'rolar': {
@@ -580,5 +626,17 @@ Hooks.once('init', () => {
     default: true,
     onChange: () => ui.controls?.render?.()
   });
-  game.settings.register(MODULE_ID, SETTING_PRATOS, { scope: 'world', config: false, type: Array, default: [] });
+  game.settings.register(MODULE_ID, SETTING_PRATOS, {
+    scope: 'world', config: false, type: Array, default: [],
+    onChange: () => foundry.applications.instances?.get('t20g-cozinha')?.render()
+  });
+  game.settings.register(MODULE_ID, SETTING_AVANCADA, {
+    name: 'T20HaydGMTools.SettingCulinariaAvancadaName',
+    hint: 'T20HaydGMTools.SettingCulinariaAvancadaHint',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: () => foundry.applications.instances?.get('t20g-cozinha')?.render()
+  });
 });

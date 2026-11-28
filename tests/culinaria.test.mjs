@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { INGREDIENTES, PRATOS } from '../scripts/culinaria/dados.mjs';
-import {
-  aplicarEscolhas, aplicarMelhorias, cdECusto, escolhasPendentes, poderesUsados, pratosPermitidos, consolidarTemporarios, diasDeDuracao, juntarEfeitos, mudancasDoEfeito, subirDado, textoDoEfeito
+import {  aplicarEscolhas, aplicarMelhorias, cdECusto, escolhasPendentes, poderesUsados, pratosPermitidos, consolidarTemporarios, diasDeDuracao, juntarEfeitos, mudancasDoEfeito, subirDado, textoDoEfeito, pratosDisponiveis, valoresDoPrato
 } from '../scripts/culinaria/regras.mjs';
 
 const prato = (id) => PRATOS.find((p) => p.id === id);
 
-test('27 pratos, cada um com o custo igual à soma dos ingredientes (menos o Banquete)', () => {
-  assert.equal(PRATOS.length, 27);
-  for (const p of PRATOS) {
+test('Tabela 4-8: 27 pratos, cada um com o custo igual à soma dos ingredientes (menos o Banquete)', () => {
+  const tabela = PRATOS.filter((p) => p.ingredientes.length);
+  assert.equal(tabela.length, 27);
+  assert.equal(PRATOS.length, 56);
+  for (const p of tabela) {
     if (p.id === 'banquete') continue; // o livro lista T$ 82 para T$ 122 de ingredientes
     const soma = p.ingredientes.reduce((s, i) => s + INGREDIENTES[i], 0);
     assert.equal(soma, p.custo, p.nome);
@@ -91,4 +92,25 @@ test('Manjar e Pavão: o dado entra nas perícias dos três atributos, com o ext
 
 test('todo prato tem ícone de comida do Foundry', () => {
   for (const p of PRATOS) assert.match(p.icone, /^icons\/consumables\/.+\.webp$/, p.nome);
+});
+
+test('Culinária Avançada: sem ela, só os pratos que existem fora da Tabela 4-8, com CD 15', () => {
+  const basicos = pratosDisponiveis(PRATOS, false);
+  const avancados = pratosDisponiveis(PRATOS, true);
+  assert.equal(avancados.length, PRATOS.length);
+  assert.ok(!basicos.some((p) => p.id === 'sashimi'));
+  assert.ok(basicos.some((p) => p.id === 'batata') && basicos.some((p) => p.id === 'joiaDeserto'));
+  assert.ok(basicos.every((p) => p.cd === 15 || p.id === 'cozidoSerpe'));
+  // Prato do aventureiro: T$ 1 no Livro Básico; ingredientes a 1/3 do preço.
+  assert.equal(valoresDoPrato(prato('pratoAventureiro'), false).custo, 0.3);
+  assert.deepEqual(valoresDoPrato(prato('sashimi'), true), prato('sashimi'));
+});
+
+test('efeitos novos: todas as perícias, perícias de um atributo e dano geral', () => {
+  const omelete = prato('omeleteMonstruosa');
+  assert.deepEqual(mudancasDoEfeito(omelete.efeitos).map((m) => `${m.key}=${m.value}`),
+    ['system.modificadores.dano.geral=2', 'system.modificadores.pericias.atr.sab=-2']);
+  assert.equal(textoDoEfeito(omelete.efeitos[0]), '+2 em rolagens de dano');
+  assert.deepEqual(mudancasDoEfeito(prato('cozidoSerpe').efeitos).map((m) => m.key), ['system.modificadores.pericias.geral']);
+  assert.equal(new Set(PRATOS.map((p) => p.id)).size, PRATOS.length);
 });
