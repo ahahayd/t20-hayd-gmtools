@@ -5,7 +5,7 @@
  * própria arma (melhorias e encantos) e também de outras fontes (poderes,
  * habilidades), a lista ganha dois títulos discretos:
  *
- *   Manobra / Flanqueando     ← sempre no topo, sem título
+ *   Manobra / Flanqueando / Investida / Posição elevada  ← sempre no topo, sem título
  *   Melhorias e encantos      ← efeitos cujo dono é o próprio item
  *   Outros                    ← o resto
  *
@@ -49,7 +49,8 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   const melhorias = [];
   const outros = [];
   for (const linha of lista.children) {
-    if (linha.matches('.items-header, .t20g-manobra, .t20g-manobra-filha')) continue;
+    // Manobra, Flanqueando e as situações de combate (Investida, Posição elevada) ficam no topo.
+    if (linha.matches('.items-header, .t20g-manobra, .t20g-manobra-filha, .t20g-situacional, .t20g-mirado')) continue;
     const id = idDaLinha(linha);
     if (id === ID_EFEITO_FLANCO) continue;
     (ehDoItem(efeitos.get(id), item) ? melhorias : outros).push(linha);
