@@ -84,3 +84,36 @@ select.t20g-manobra-tipo { width: auto; height: 22px; margin-left: 6px; font-wei
 .t20g-perigo-rodape { display: flex; flex-wrap: wrap; gap: 6px; }
 .t20g-perigo-rodape button { flex: 1 1 160px; }
 .t20g-perigo-log { margin: 0; padding-left: 18px; font-size: 0.9em; opacity: 0.85; max-height: 140px; overflow-y: auto; }
+
+/* Cozinha. */
+.t20g-cozinha .window-content { padding: 0; }
+.t20g-cozinha-corpo { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.2fr); gap: 10px; height: 100%; padding: 8px; box-sizing: border-box; }
+.t20g-cozinha-lista { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.t20g-cozinha-lista ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.t20g-cozinha-lista li { padding: 5px 6px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+.t20g-cozinha-lista li:hover { border-color: rgba(127, 127, 127, 0.4); }
+.t20g-cozinha-lista li.ativo { border-color: var(--t20a-cor-destaque, #c0392b); }
+.t20g-cozinha-nome { font-weight: 700; }
+.t20g-cozinha-beneficio { font-size: 0.92em; }
+.t20g-cozinha-meta { font-size: 0.85em; opacity: 0.8; display: flex; gap: 6px; align-items: center; }
+.t20g-cozinha-meta a { margin-left: auto; cursor: pointer; }
+.t20g-cozinha-meta a + a { margin-left: 4px; }
+.t20g-cozinha-preparo { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.t20g-cozinha-melhoria { display: flex; align-items: center; gap: 4px; font-size: 0.92em; }
+.t20g-cozinha-numeros { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.t20g-cozinha-numeros input { width: 4em; }
+.t20g-cozinha-resultado { padding: 6px 8px; border: 1px solid rgba(127, 127, 127, 0.4); border-radius: 4px; }
+.t20g-cozinha-resultado ul { margin: 4px 0; padding-left: 18px; }
+.t20g-cozinha-teste.ok { color: #2e8b57; }
+.t20g-cozinha-teste.falha { color: #b03a2e; }
+.t20g-cozinha-botoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.t20g-cozinha-botoes button { flex: 1 1 140px; }
+.t20g-cozinha-criador-linha { display: flex; gap: 4px; align-items: center; margin: 4px 0; }
+.t20g-cozinha-criador-linha input[type=text] { flex: 1; min-width: 0; }
+.t20g-cozinha-criador-linha input[type=number] { width: 4.5em; }
+.t20g-cozinha-criador-linha a { cursor: pointer; }
+.t20g-prato-chat h3 { margin: 0 0 4px; }
+.t20g-prato-chat ul { margin: 0 0 4px; padding-left: 18px; }
+.t20g-prato-meta { font-size: 0.9em; opacity: 0.85; margin-bottom: 4px; }
+.t20g-prato-comer { width: 100%; }
+@media (max-width: 700px) { .t20g-cozinha-corpo { grid-template-columns: 1fr; } }

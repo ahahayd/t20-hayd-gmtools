@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { INGREDIENTES, PRATOS } from '../scripts/culinaria/dados.mjs';
+import {
+  aplicarMelhorias, cdECusto, consolidarTemporarios, diasDeDuracao, juntarEfeitos, mudancasDoEfeito, subirDado, textoDoEfeito
+} from '../scripts/culinaria/regras.mjs';
+
+const prato = (id) => PRATOS.find((p) => p.id === id);
+
+test('27 pratos, cada um com o custo igual à soma dos ingredientes (menos o Banquete)', () => {
+  assert.equal(PRATOS.length, 27);
+  for (const p of PRATOS) {
+    if (p.id === 'banquete') continue; // o livro lista T$ 82 para T$ 122 de ingredientes
+    const soma = p.ingredientes.reduce((s, i) => s + INGREDIENTES[i], 0);
+    assert.equal(soma, p.custo, p.nome);
+  }
+});
+
+test('Tempero especial: +1 no numérico, +50% nos temporários, CD +5 e especiarias', () => {
+  const ef = aplicarMelhorias(prato('sashimi').efeitos, ['tempero']);
+  assert.equal(ef[0].valor, 3);
+  const pv = aplicarMelhorias(prato('ovoFrito').efeitos, ['tempero']);
+  assert.equal(pv[0].valor, 15);
+  assert.deepEqual(cdECusto({ pratos: [prato('sashimi')], melhorias: ['tempero'] }), { cd: 30, custo: 137 });
+});
+
+test('Mestre Cuca e Núcleo somam ao numérico e ao dado', () => {
+  const ef = aplicarMelhorias(prato('batata').efeitos, ['mestreCuca', 'nucleo']);
+  assert.equal(textoDoEfeito(ef[0]), '+1d6+2 em um teste à escolha até o fim do dia');
+});
+
+test('dois pratos: bônus iguais não se acumulam, CD do Ás da Cozinha é a maior +5', () => {
+  const ef = juntarEfeitos(prato('sashimi').efeitos, prato('saladaElfica').efeitos, prato('sashimi').efeitos);
+  assert.equal(ef.length, 2);
+  assert.deepEqual(cdECusto({ pratos: [prato('sashimi'), prato('saladaElfica')], combinacao: 'as' }), { cd: 30, custo: 42 });
+  assert.equal(cdECusto({ pratos: [prato('sashimi'), prato('saladaElfica')], combinacao: 'abadia' }).cd, 25);
+});
+
+test('ingredientes monstruosos e cobertura de gorad', () => {
+  const ef = consolidarTemporarios(aplicarMelhorias(prato('macarrao').efeitos, ['carneMonstruosa', 'gorad'], { poderesDistincao: 2, patamar: 2 }));
+  assert.deepEqual(ef.map(textoDoEfeito), ['+15 PV temporários', '+4 PM temporários']);
+  const ervas = aplicarMelhorias([], ['ervas'], { poderesDistincao: 3 });
+  assert.equal(ervas[0].dado, '1d8');
+});
+
+test('duração com Chef Hynne', () => {
+  assert.equal(diasDeDuracao([]), 1);
+  assert.equal(diasDeDuracao(['chefHynne']), 2);
+});
+
+test('mudanças de efeito ativo', () => {
+  assert.deepEqual(mudancasDoEfeito([{ tipo: 'ataque', alvo: 'ad', valor: 1 }, { tipo: 'pericia', chave: 'perc', valor: 2 }]), [
+    { key: 'system.pericias.pont.bonus', mode: 2, value: '1', priority: 20 },
+    { key: 'system.pericias.perc.bonus', mode: 2, value: '2', priority: 20 }
+  ]);
+  assert.equal(subirDado('1d10', 3), '1d12');
+});
