@@ -60,6 +60,7 @@ select.t20g-manobra-tipo[hidden] { display: none; }
 .t20g-critico-anteriores { opacity: 0.8; font-size: 0.95em; }
 .t20g-critico-aplicar { margin-top: 4px; width: 100%; }
 .t20g-falha-critica { border-color: #b03a2e; }
+.t20g-falha-critica .t20g-falha-rolar { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 4px 0 0; }
 .t20g-mirado select { width: auto; height: 22px; margin-left: 6px; font-weight: 400; }
 
 /* Perigos complexos: importador e monitor. */

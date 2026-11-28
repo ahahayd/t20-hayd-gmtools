@@ -171,17 +171,9 @@ Hooks.on('preCreateChatMessage', (message) => {
   } else if (parteMirada) {
     dados.mirado = { parte: parteMirada, critico };
   }
-  if (um && config('falhasCriticas')) dados.falha = { d100: aleatorio(100) };
+  if (um && config('falhasCriticas')) dados.falha = { d100: null };
   if (dados.critico || dados.mirado || dados.falha) message.updateSource({ [`flags.${MODULE_ID}.${FLAG}`]: dados });
 });
-
-/** Rolagem de 1d100 já resolvida com o valor do cartão (o RollTable.roll do Foundry sempre rerola). */
-function d100Fixo(valor) {
-  const termo = new foundry.dice.terms.Die({ number: 1, faces: 100 });
-  termo.results = [{ result: valor, active: true }];
-  termo._evaluated = true;
-  return Roll.fromTerms([termo]);
-}
 
 /**
  * Resultados da tabela para o d100 do cartão. Resultado que aponta para outra
@@ -204,30 +196,64 @@ function modoDaMensagem(message) {
   return message.whisper?.length ? 'gmroll' : 'publicroll';
 }
 
-/**
- * Com uma Tabela de Rolagem escolhida, o resultado sai no chat com o cartão do
- * próprio Foundry. Quem sorteia é o Mestre conectado: a tabela pode ficar
- * privada, sem os jogadores verem os resultados no diretório.
- */
-Hooks.on('createChatMessage', async (message) => {
-  const falha = message.getFlag?.(MODULE_ID, FLAG)?.falha;
-  if (!falha || !game.user.isActiveGM) return;
+/** A Tabela de Rolagem escolhida nas configurações, se houver. */
+async function tabelaDeFalhas() {
   const referencia = String(config('falhasCriticasTabela') ?? '').trim();
-  if (!referencia) return;
-  const tabela = (referencia.includes('.') ? await fromUuid(referencia).catch(() => null) : null)
-    ?? game.tables?.getName(referencia);
-  if (!tabela) return;
+  if (!referencia) return null;
+  return (referencia.includes('.') ? await fromUuid(referencia).catch(() => null) : null)
+    ?? game.tables?.getName(referencia) ?? null;
+}
+
+/** Sorteia na tabela com a rolagem dada e publica com o cartão do Foundry (que leva a rolagem: Dice So Nice anima). */
+async function sortearEPostar(tabela, rolagem, message) {
+  const resultados = await resultadosDaFalha(tabela, rolagem.total);
+  if (!resultados.length) return false;
+  await tabela.toMessage(resultados, {
+    roll: rolagem,
+    messageData: { speaker: message.speaker },
+    messageOptions: { rollMode: modoDaMensagem(message) }
+  });
+  return true;
+}
+
+/**
+ * Botão "Rolar falha crítica": quem atacou (ou o Mestre) rola o d100 de
+ * verdade. Com a tabela visível para quem rola, o sorteio sai na hora; se ela
+ * é privada, o Mestre conectado sorteia com o mesmo d100. Sem tabela, sai só
+ * a rolagem com a página do livro.
+ */
+async function rolarFalha(message) {
+  const dados = message.getFlag(MODULE_ID, FLAG);
+  if (!dados?.falha || Number.isFinite(dados.falha.d100) || !message.isOwner) return;
+  const rolagem = await new Roll('1d100').evaluate();
+  const tabela = await tabelaDeFalhas();
+  let pendente = false;
+  if (tabela && (game.user.isGM || tabela.testUserPermission?.(game.user, 'OBSERVER'))) {
+    await sortearEPostar(tabela, rolagem, message);
+  } else if (tabela && game.users.activeGM) {
+    pendente = true;
+  } else {
+    await rolagem.toMessage({
+      speaker: message.speaker,
+      flavor: `${t('FalhaCriticaTitulo', { d100: rolagem.total })} ${t('FalhaCriticaReferencia')}`
+    }, { rollMode: modoDaMensagem(message) });
+  }
+  await message.setFlag(MODULE_ID, FLAG, { ...dados, falha: { d100: rolagem.total, rolagem: rolagem.toJSON(), pendente } });
+}
+
+// Tabela privada: o Mestre conectado sorteia com o d100 que o jogador rolou.
+Hooks.on('updateChatMessage', async (message, mudancas) => {
+  if (!game.user.isActiveGM) return;
+  const falha = foundry.utils.getProperty(mudancas, `flags.${MODULE_ID}.${FLAG}.falha`);
+  if (!falha?.pendente || !falha.rolagem) return;
   try {
-    const resultados = await resultadosDaFalha(tabela, falha.d100);
-    if (!resultados.length) return;
-    await tabela.toMessage(resultados, {
-      roll: d100Fixo(falha.d100),
-      messageData: { speaker: message.speaker },
-      messageOptions: { rollMode: modoDaMensagem(message) }
-    });
+    const tabela = await tabelaDeFalhas();
+    if (tabela) await sortearEPostar(tabela, Roll.fromData(falha.rolagem), message);
   } catch (err) {
     console.error(`${MODULE_ID} | Falha ao sortear na tabela de falhas críticas`, err);
   }
+  const atual = message.getFlag(MODULE_ID, FLAG);
+  await message.setFlag(MODULE_ID, FLAG, { ...atual, falha: { ...atual.falha, pendente: false } });
 });
 
 function celulaHtml(celula, rotulo) {
@@ -274,8 +300,18 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
         ${botaoAplicar(efeito?.principal, dados.alvos)}</div>`);
   }
   if (dados.falha) {
-    partes.push(`<div class="t20g-critico-linha t20g-falha-critica"><i class="fa-solid fa-skull-crossbones"></i>
-        <strong>${esc(t('FalhaCriticaTitulo', { d100: dados.falha.d100 }))}</strong> ${esc(t('FalhaCriticaReferencia'))}</div>`);
+    const rolou = Number.isFinite(dados.falha.d100);
+    let corpo;
+    if (rolou) {
+      corpo = `<strong>${esc(t('FalhaCriticaTitulo', { d100: dados.falha.d100 }))}</strong>
+        ${config('falhasCriticasTabela') ? esc(t('FalhaCriticaNoChat')) : esc(t('FalhaCriticaReferencia'))}`;
+    } else if (message.isOwner) {
+      corpo = `<strong>${esc(t('FalhaCriticaPendente'))}</strong>
+        <button type="button" class="t20g-falha-rolar"><i class="fa-solid fa-dice-d20"></i> ${esc(t('FalhaCriticaRolar'))}</button>`;
+    } else {
+      corpo = `<strong>${esc(t('FalhaCriticaPendente'))}</strong> <em>${esc(t('FalhaCriticaAguardando'))}</em>`;
+    }
+    partes.push(`<div class="t20g-critico-linha t20g-falha-critica"><i class="fa-solid fa-skull-crossbones"></i> ${corpo}</div>`);
   }
   if (!partes.length) return;
   const bloco = document.createElement('div');
@@ -289,6 +325,16 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
     }
     botao.disabled = true;
   }));
+  bloco.querySelector('.t20g-falha-rolar')?.addEventListener('click', async (evento) => {
+    evento.preventDefault();
+    const botao = evento.currentTarget;
+    botao.disabled = true;
+    try { await rolarFalha(message); }
+    catch (err) {
+      console.error(`${MODULE_ID} | Falha ao rolar a falha crítica`, err);
+      botao.disabled = false;
+    }
+  });
   const primeiraRolagem = card.querySelector('.roll, .dice-roll');
   if (primeiraRolagem) primeiraRolagem.before(bloco);
   else card.appendChild(bloco);
