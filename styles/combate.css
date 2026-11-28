@@ -197,8 +197,17 @@ select.t20g-manobra-tipo[hidden] { display: none; }
 .t20g-regras-lista { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px; }
 .t20g-regras-lista fieldset { margin: 0 0 10px; padding: 4px 10px 6px; }
 .t20g-regras-lista legend { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-weight: 700; }
-.t20g-regras-lista .form-group { margin: 6px 0; }
-.t20g-regras-lista .form-group .hint { margin-top: 2px; }
+/* Nome à esquerda e controle à direita na mesma linha; a explicação embaixo, na largura toda. */
+.t20g-regras-lista .form-group {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+  margin: 8px 0;
+}
+.t20g-regras-lista .form-group > label { grid-column: 1; margin: 0; line-height: 1.3; }
+.t20g-regras-lista .form-group > .form-fields { grid-column: 2; justify-self: end; flex: none; margin: 0; }
+.t20g-regras-lista .form-group > .form-fields input[type=checkbox] { margin: 0; }
+.t20g-regras-lista .form-group > .form-fields select { min-width: 210px; width: auto; }
+.t20g-regras-lista .form-group > .hint { grid-column: 1 / -1; margin: 2px 0 0; }
+.t20g-regras-lista .t20g-regras-filha.form-group { padding-left: 18px; }
 .t20g-regras-filha { padding-left: 18px; border-left: 2px solid color-mix(in srgb, currentColor 20%, transparent); }
 .t20g-regras-inativa { opacity: 0.5; }
 .t20g-regras-corpo > .form-footer { flex: none; margin: 0; padding: 8px 12px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
