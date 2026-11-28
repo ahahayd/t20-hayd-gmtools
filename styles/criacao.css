@@ -2008,3 +2008,10 @@ a.header-button.t20g-cc-header { animation: t20g-atr-pulso 1.6s ease-in-out infi
   cursor: pointer;
 }
 .t20g-criacao.t20g-ui .t20g-cc .t20g-nv-obtido-selo-tirar:hover { background: var(--t20g-s3); color: var(--t20g-ink); }
+
+/* Idades Variadas na etapa Complicação. */
+.t20g-cc-idade-campos { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.t20g-cc-idade-campos input[type=number] { width: 5em; }
+.t20g-cc-idade-efeitos { margin: 6px 0; padding-left: 18px; }
+.t20g-cc-idade-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 10px; }
+.t20g-cc-idade-lista label { display: flex; align-items: center; gap: 4px; }

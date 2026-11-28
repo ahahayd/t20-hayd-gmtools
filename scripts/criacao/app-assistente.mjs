@@ -22,6 +22,7 @@ import {
 import { ehOficioNovo, nomeOficioNovo, chaveDoOficio, rotuloPericia } from './oficios.mjs';
 import { aplicarCriacao, anunciarPersonagem, FLAG_RASCUNHO, FLAG_CONCLUIDA, PROFICIENCIAS } from './aplicar.mjs';
 import { escolherAtributos, metodosDeAtributos } from '../../t20-hayd-atributos.mjs';
+import { FAIXAS_ETARIAS, COMPLICACOES_IDADE, faixa as faixaEtaria, faixaPorIdade, complicacoesExigidas, efeitosDaIdade } from './idade.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const TextEditorImpl = () => foundry.applications.ux.TextEditor.implementation;
@@ -40,7 +41,7 @@ const ETAPAS = [
   { id: 'raca', rotulo: 'Raça', icone: 'fa-person' },
   { id: 'classe', rotulo: 'Classe', icone: 'fa-shield-halved' },
   { id: 'origem', rotulo: 'Origem', icone: 'fa-scroll' },
-  { id: 'complicacao', rotulo: 'Complicação', icone: 'fa-skull', opcional: true },
+  { id: 'complicacao', rotulo: 'Idade e complicação', icone: 'fa-skull', opcional: true },
   { id: 'divindade', rotulo: 'Divindade', icone: 'fa-sun', opcional: true },
   { id: 'equipamento', rotulo: 'Equipamento', icone: 'fa-sack' },
   { id: 'resumo', rotulo: 'Resumo', icone: 'fa-flag-checkered' }
@@ -165,6 +166,7 @@ function estadoInicial(actor) {
     classe: { sel: null, poderes: [], magias: [], pericias: [] },
     origem: { nome: actor.system.detalhes?.origem ?? '', poderes: [], magias: [], pericias: [], itens: [], dinheiro: '' },
     complicacao: { poderes: [], troca: [] },
+    idade: { faixa: 'jovem', anos: '', jaViCoisas: false, complicacoes: [] },
     divindade: { nome: actor.system.detalhes?.divindade ?? '', poderes: [], magias: [] },
     equipamento: {
       itens: [], dinheiro: '', comprar: true,
@@ -489,6 +491,11 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
       p.push({ passo: 'complicacao', texto: 'Complicação: falta o poder geral que você ganha em troca.' });
     } else if (!e.complicacao.poderes.length && e.complicacao.troca.length) {
       p.push({ passo: 'complicacao', texto: 'Complicação: falta o poder de complicação (o poder geral só vem em troca dela).' });
+    }
+    const idade = this.#idade();
+    const exigidasIdade = complicacoesExigidas(idade.faixa, idade.jaViCoisas);
+    if (idade.complicacoes.length < exigidasIdade) {
+      p.push({ passo: 'complicacao', texto: `Idade: ${idade.complicacoes.length} de ${exigidasIdade} complicações de idade.` });
     }
     const iniciais = this.#magiasIniciais();
     if (iniciais && e.classe.magias.length < iniciais.total) {
@@ -1010,8 +1017,49 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
     };
   }
 
+  /** Idades Variadas (HdA pp. 288-291). Rascunhos antigos não têm o campo. */
+  #idade() {
+    const e = this.#estado;
+    e.idade ??= { faixa: 'jovem', anos: '', jaViCoisas: false, complicacoes: [] };
+    return e.idade;
+  }
+
+  #ctxIdade() {
+    const i = this.#idade();
+    const f = faixaEtaria(i.faixa);
+    const exigidas = complicacoesExigidas(i.faixa, i.jaViCoisas);
+    const atributos = Object.entries(f.atributos).map(([k, v]) => `${CONFIG.T20?.atributos?.[k] ?? k} ${v > 0 ? '+' : ''}${v}`.replace('-', '−'));
+    return {
+      faixas: FAIXAS_ETARIAS.map(x => ({ id: x.id, rotulo: `${x.rotulo} (${x.ate === Infinity ? `${x.de}+` : `${x.de}-${x.ate}`})`, sel: x.id === i.faixa })),
+      anos: i.anos,
+      efeitos: [...atributos, ...(f.niveis ? [`${f.niveis} nível(is) extra(s)`] : []), ...f.especiais],
+      adulto: f.id === 'adulto',
+      jaViCoisas: i.jaViCoisas,
+      exigidas,
+      marcadas: i.complicacoes.length,
+      complicacoes: exigidas || i.complicacoes.length
+        ? COMPLICACOES_IDADE.map(c => ({ ...c, sel: i.complicacoes.includes(c.id) }))
+        : []
+    };
+  }
+
+  /** Grava a faixa etária e as complicações de idade como efeitos na ficha. */
+  async #aplicarIdade() {
+    const i = this.#idade();
+    const efeitos = efeitosDaIdade({
+      faixaId: i.faixa,
+      complicacoes: i.complicacoes,
+      tamanho: this.actor.system?.tracos?.tamanho ?? 'med'
+    });
+    if (efeitos.length) await this.actor.createEmbeddedDocuments('ActiveEffect', efeitos);
+    const f = faixaEtaria(i.faixa);
+    if (f.niveis) ui.notifications.info(`${this.actor.name} é ${f.rotulo.toLowerCase()}: suba ${f.niveis} nível(is) extra(s) pelo Planejador de Níveis.`);
+    if (i.jaViCoisas) ui.notifications.info('Já Vi Coisas: adicione o poder geral extra na ficha.');
+  }
+
   async #ctxComplicacao() {
     return {
+      idade: this.#ctxIdade(),
       zona: this.#zona('complicacaoPoderes'),
       zonaTroca: this.#zona('complicacaoTroca'),
       sugestoes: this.#sugestoes('complicacao', [
@@ -1338,6 +1386,7 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
       e.classe.sel && { tom: 'classe', icone: 'fa-shield-halved', img: e.classe.sel.img, texto: `${e.classe.sel.nome} 1`, rotulo: 'Classe' },
       e.origem.nome?.trim() && { tom: 'origem', icone: 'fa-scroll', texto: e.origem.nome.trim(), rotulo: 'Origem' },
       e.complicacao.poderes.length && { tom: 'complicacao', icone: 'fa-skull', texto: e.complicacao.poderes.map(p => p.nome).join(', '), rotulo: 'Complicação' },
+      this.#idade().faixa !== 'jovem' && { tom: 'complicacao', icone: 'fa-hourglass-half', texto: faixaEtaria(this.#idade().faixa).rotulo, rotulo: 'Idade' },
       e.divindade.nome?.trim() && { tom: 'divindade', icone: 'fa-sun', texto: e.divindade.nome.trim(), rotulo: 'Devoto de' }
     ].filter(Boolean);
 
@@ -1636,6 +1685,22 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
       case 'dinheiro': e.equipamento.dinheiro = v === '' ? '' : Math.max(0, Math.floor(Number(v) || 0)); break;
       case 'origemDinheiro': e.origem.dinheiro = v === '' ? '' : Math.max(0, Math.floor(Number(v) || 0)); break;
       case 'nome': e.ficha.nome = v; break;
+      case 'idadeFaixa': this.#idade().faixa = v; break;
+      case 'idadeAnos': {
+        const idade = this.#idade();
+        idade.anos = v;
+        const sugerida = faixaPorIdade(v, e.raca.sel?.nome ?? '');
+        if (sugerida) idade.faixa = sugerida;
+        break;
+      }
+      case 'idadeJaVi': this.#idade().jaViCoisas = inp.checked; break;
+      case 'idadeComplicacao': {
+        const idade = this.#idade();
+        idade.complicacoes = inp.checked
+          ? [...new Set([...idade.complicacoes, inp.value])]
+          : idade.complicacoes.filter(c => c !== inp.value);
+        break;
+      }
       default: return;
     }
     // O `change` dispara no mousedown de um botão fora do campo: re-renderizar
@@ -2156,6 +2221,7 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
         dinheiro: this.#saldo().sobra
       });
       if (faltando.length) ui.notifications.warn(`Não foram achados (apagados das fontes?): ${faltando.join(', ')}.`);
+      await this.#aplicarIdade();
       await anunciarPersonagem(this.actor, e);
       this.#concluido = true;
       clearTimeout(this.#salvarDepois);
