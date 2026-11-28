@@ -13,6 +13,7 @@
  */
 
 import { FLAG_FORTIFICACAO, ehCritico, fortificacaoTotal } from './scripts/fortificacao.mjs';
+import { rolagemDeAtaque } from './scripts/ataque.mjs';
 import { postarAviso } from './t20-hayd-chances.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
@@ -65,7 +66,7 @@ Hooks.on('renderActorResistanceConfig', (app, html) => {
 // Só no cliente de quem atacou: é ele quem tem os alvos marcados.
 Hooks.on('createChatMessage', async (message, _opcoes, userId) => {
   if (userId !== game.user.id || !ativo() || !game.user.targets.size) return;
-  const ataque = (message.rolls ?? []).find((r) => r.options?.type === 'attack');
+  const ataque = rolagemDeAtaque(message);
   if (!ataque || !ehCritico(ataque.dice?.[0])) return;
 
   const linhas = [];

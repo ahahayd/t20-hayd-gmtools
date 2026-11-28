@@ -20,6 +20,7 @@ import {
   PENALIDADE_MIRADO, colunaDoDano, efeitoCritico, efeitoMirado, ehUmNatural, ladoDoD10, linhaDaSeveridade,
   modificadorDeSeveridade, parteDoD10
 } from './scripts/criticos.mjs';
+import { rolagemDeAtaque } from './scripts/ataque.mjs';
 import { ehCritico } from './scripts/fortificacao.mjs';
 import { garantirLista, montarLinhaVirtual, registrarEfeitoVirtual } from './t20-hayd-manobra.mjs';
 import { paraOSistema } from './scripts/versao.mjs';
@@ -145,7 +146,7 @@ function multiplicadorDoItem(message) {
 
 Hooks.on('preCreateChatMessage', (message) => {
   const rolls = message.rolls ?? [];
-  const ataque = rolls.find((r) => r.options?.type === 'attack');
+  const ataque = rolagemDeAtaque(message);
   if (!ataque) return;
   const dado = ataque.dice?.[0];
   const critico = ehCritico(dado);

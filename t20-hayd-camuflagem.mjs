@@ -11,6 +11,7 @@
  */
 
 import { ESTADOS_CAMUFLAGEM, FLAG_CAMUFLAGEM, chanceDeFalha } from './scripts/camuflagem.mjs';
+import { rolagemDeAtaque } from './scripts/ataque.mjs';
 import { postarAviso } from './t20-hayd-chances.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
@@ -198,7 +199,7 @@ function temFaro(ator) {
 }
 
 function ehAtaque(message) {
-  return (message.rolls ?? []).some((r) => r.options?.type === 'attack');
+  return !!rolagemDeAtaque(message);
 }
 
 // Só no cliente de quem atacou: é ele quem tem os alvos marcados.
