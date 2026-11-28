@@ -203,3 +203,17 @@ select.t20g-manobra-tipo[hidden] { display: none; }
 .t20g-regras-filha { padding-left: 18px; border-left: 2px solid color-mix(in srgb, currentColor 20%, transparent); }
 .t20g-regras-inativa { opacity: 0.5; }
 .t20g-regras-corpo > .form-footer { flex: none; margin: 0; padding: 8px 12px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+
+/* Extrair recursos: botão na linha Tesouro das fichas de ameaça e cartão do teste. */
+.t20g-recurso-com-botao { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.t20g-recurso-ficha {
+  display: inline-flex; align-items: center; gap: 5px; flex: none; width: auto; height: auto;
+  margin: 0 0 0 auto; padding: 2px 9px; line-height: 1.5; font-size: 0.85em; white-space: nowrap;
+}
+.t20g-recurso-ficha.feito { opacity: 0.6; }
+.t20g-recurso-cartao-resumo { display: flex; align-items: baseline; gap: 8px; }
+.t20g-recurso-cd { font-size: 0.85em; opacity: 0.7; }
+.t20g-recurso-cartao-acao { display: flex; gap: 6px; align-items: center; }
+.t20g-recurso-cartao-acao select { flex: 1; min-width: 0; }
+.t20g-recurso-cartao-acao button { flex: none; width: auto; margin: 0; }
+.t20g-recurso-cartao-dica { margin: 0; font-size: 0.85em; opacity: 0.75; }
