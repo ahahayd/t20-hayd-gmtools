@@ -23,6 +23,8 @@ import './t20-hayd-quebrar.mjs';
 import './t20-hayd-situacionais.mjs';
 // Camuflagem no HUD do token e d10 de falha nos cartões de ataque. Mesmo motivo acima.
 import './t20-hayd-camuflagem.mjs';
+// Submenu com as regras opcionais de combate, morte, cena e mesa.
+import './t20-hayd-regras-opcionais.mjs';
 // Fortificação: campo nas Resistências e d100 nos críticos. Mesmo motivo acima.
 import './t20-hayd-fortificacao.mjs';
 // Aviso de limite de PM na janela de uso. Mesmo motivo acima.
@@ -1578,7 +1580,8 @@ const CATEGORIAS_CONFIG = [
   { rotulo: 'CatParty',       icone: 'fa-users',          chaves: ['partyManager', 'partySheetEnabled', 'visibility', 'requireConfirmation', 'chatMode', 'lojaCompat', 'encontrosMetodoComposto'] },
   // Os atributos iniciais são a primeira etapa do assistente: uma categoria só.
   { rotulo: 'CatCriacao',     icone: 'fa-wand-magic-sparkles', chaves: ['criacaoAtivo', 'criacaoAoCriar', 'criacaoDinheiroInicial', 'criacaoFontesMenu', 'atributosMetodoPadrao', 'atributosPontos', 'atributosMultiNegativos', 'atributosCustosMenu', 'atributosConversaoMenu', 'niveisAtivo'] },
-  { rotulo: 'CatCombate',     icone: 'fa-swords',         chaves: ['investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'limitePm', 'cenaTormenta20', 'cenaTormentaDescanso', 'morteRegra', 'morteLesoes', 'morteFerimentoPermanente', 'morteDesafiando', 'morteDesafiandoCruel', 'morteMarcarMorto', 'ataquesMirados', 'efeitosCriticos', 'falhasCriticas', 'falhasCriticasTabela', 'perigosComplexos', 'extrairRecursos', 'culinaria'] },
+  // As regras opcionais ficam num submenu próprio (t20-hayd-regras-opcionais.mjs).
+  { rotulo: 'CatCombate',     icone: 'fa-swords',         chaves: ['regrasOpcionaisMenu'] },
   { rotulo: 'CatFerramentas', icone: 'fa-ruler-combined', chaves: ['reguaEfeitos', 'mensagensDano', 'previewDano', 'manobraUso', 'flanqueamento', 'penalidadeArmaduraUso'] },
   { rotulo: 'CatCorrecoes',   icone: 'fa-screwdriver-wrench', chaves: ['custoPmTotal', 'limparZeros'] }
 ];
