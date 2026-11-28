@@ -27,6 +27,8 @@ import './t20-hayd-camuflagem.mjs';
 import './t20-hayd-fortificacao.mjs';
 // Aviso de limite de PM na janela de uso. Mesmo motivo acima.
 import './t20-hayd-limite-pm.mjs';
+// Aba Tormenta 20 na configuração da cena (terrenos, Área de Tormenta). Mesmo motivo acima.
+import './t20-hayd-cena.mjs';
 // Penalidade de armadura na janela de perícias. Mesmo motivo acima.
 import './t20-hayd-penalidade.mjs';
 // Correção opcional do "Custo de Mana Total" do sistema. Mesmo motivo acima.
@@ -1566,7 +1568,7 @@ const CATEGORIAS_CONFIG = [
   { rotulo: 'CatParty',       icone: 'fa-users',          chaves: ['partyManager', 'partySheetEnabled', 'visibility', 'requireConfirmation', 'chatMode', 'lojaCompat'] },
   // Os atributos iniciais são a primeira etapa do assistente: uma categoria só.
   { rotulo: 'CatCriacao',     icone: 'fa-wand-magic-sparkles', chaves: ['criacaoAtivo', 'criacaoAoCriar', 'criacaoDinheiroInicial', 'criacaoFontesMenu', 'atributosMetodoPadrao', 'atributosPontos', 'atributosMultiNegativos', 'atributosCustosMenu', 'atributosConversaoMenu', 'niveisAtivo'] },
-  { rotulo: 'CatCombate',     icone: 'fa-swords',         chaves: ['investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'limitePm'] },
+  { rotulo: 'CatCombate',     icone: 'fa-swords',         chaves: ['investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'limitePm', 'cenaTormenta20', 'cenaTormentaDescanso'] },
   { rotulo: 'CatFerramentas', icone: 'fa-ruler-combined', chaves: ['reguaEfeitos', 'mensagensDano', 'previewDano', 'manobraUso', 'flanqueamento', 'penalidadeArmaduraUso'] },
   { rotulo: 'CatCorrecoes',   icone: 'fa-screwdriver-wrench', chaves: ['custoPmTotal', 'limparZeros'] }
 ];

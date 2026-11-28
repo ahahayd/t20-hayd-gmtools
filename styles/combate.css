@@ -42,3 +42,8 @@ select.t20g-manobra-tipo { width: auto; height: 22px; margin-left: 6px; font-wei
 .t20g-limite-pm span { flex: 1; }
 .t20g-limite-pm.t20g-limite-pm-acima { color: #c0392b; font-weight: 700; opacity: 1; }
 .t20g-limite-pm-config { cursor: pointer; }
+
+/* Aba Tormenta 20 da configuração da cena. */
+.t20g-cena-terrenos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 12px; }
+.t20g-cena-terreno { display: flex; align-items: center; gap: 6px; }
+.t20g-descanso-tormenta { margin: 0 0 8px; padding: 4px 8px; border: 1px solid #8e2b5b; border-radius: 4px; }
