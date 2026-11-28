@@ -2,10 +2,11 @@
  * T20 Hayd GMTools | Camuflagem leve e total
  *
  * O botão no HUD do token abre uma janelinha com uma régua de três posições
- * (sem camuflagem, leve, total): arrasta ou clica para marcar. Botão direito
- * no HUD limpa. Quando alguém ataca um alvo camuflado (ou invisível, ou o
- * atacante está cego), sai no chat um aviso logo depois do ataque, com um
- * botão por alvo para rolar o d10 da chance de falha. A regra está em
+ * (sem camuflagem, leve, total): arrasta o pino, clica num rótulo ou usa as
+ * setas do teclado. Botão direito no HUD limpa. Quando alguém ataca um alvo
+ * camuflado (ou invisível, ou o atacante está cego), sai no chat um aviso
+ * logo depois do ataque, com um botão por alvo para rolar o d10 da chance de
+ * falha. A regra está em
  * scripts/camuflagem.mjs.
  */
 
@@ -40,7 +41,7 @@ class JanelaCamuflagem extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     classes: ['t20g-camuflagem-janela'],
     window: { icon: 'fa-solid fa-smog', minimizable: false, resizable: false },
-    position: { width: 360, height: 'auto' }
+    position: { width: 420, height: 'auto' }
   };
 
   static abertas = new Map();
@@ -65,18 +66,24 @@ class JanelaCamuflagem extends foundry.applications.api.ApplicationV2 {
 
   async _renderHTML() {
     const indice = Math.max(0, ESTADOS_CAMUFLAGEM.indexOf(estadoDe(this.token)));
-    const marcas = ESTADOS_CAMUFLAGEM.map((estado, i) => `<button type="button" class="t20g-camuflagem-marca${i === indice ? ' ativa' : ''}" data-indice="${i}">
+    const ultimo = ESTADOS_CAMUFLAGEM.length - 1;
+    const pontos = ESTADOS_CAMUFLAGEM.map((_, i) => `<span class="t20g-cam-ponto" style="left: ${(i / ultimo) * 100}%"></span>`).join('');
+    const rotulos = ESTADOS_CAMUFLAGEM.map((estado, i) => `<div class="t20g-cam-rotulo" role="button" tabindex="-1" data-indice="${i}">
         <i class="fa-solid ${ICONES[estado]}"></i>
-        <span>${esc(t(`CamuflagemRegua.${estado || 'nenhuma'}`))}</span>
-        <small>${esc(t(`CamuflagemReguaChance.${estado || 'nenhuma'}`))}</small>
-      </button>`).join('');
+        <span class="t20g-cam-nome">${esc(t(`CamuflagemRegua.${estado || 'nenhuma'}`))}</span>
+        <span class="t20g-cam-chance">${esc(t(`CamuflagemReguaChance.${estado || 'nenhuma'}`))}</span>
+      </div>`).join('');
     const corpo = document.createElement('div');
-    corpo.className = 't20g-camuflagem-corpo';
-    corpo.innerHTML = `<div class="t20g-camuflagem-trilho" style="--t20g-pos: ${indice * 50}%">
-        <input type="range" min="0" max="2" step="1" value="${indice}" aria-label="${esc(t('CamuflagemTitulo'))}">
+    corpo.className = 't20g-cam-corpo';
+    corpo.innerHTML = `<div class="t20g-cam-regua">
+        <div class="t20g-cam-linha"><div class="t20g-cam-preenchido"></div></div>
+        ${pontos}
+        <div class="t20g-cam-pino" role="slider" tabindex="0" aria-label="${esc(t('CamuflagemTitulo'))}"
+          aria-valuemin="0" aria-valuemax="${ultimo}" aria-valuenow="${indice}"></div>
       </div>
-      <div class="t20g-camuflagem-marcas">${marcas}</div>
-      <p class="hint">${esc(t('CamuflagemReguaDica'))}</p>`;
+      <div class="t20g-cam-rotulos">${rotulos}</div>
+      <p class="t20g-cam-dica">${esc(t('CamuflagemReguaDica'))}</p>`;
+    this.#mostrar(corpo, indice / ultimo, indice);
     return corpo;
   }
 
@@ -84,24 +91,60 @@ class JanelaCamuflagem extends foundry.applications.api.ApplicationV2 {
     conteudo.replaceChildren(resultado);
   }
 
+  /** Põe o pino em `fracao` (0 a 1) e marca o rótulo `indice`. */
+  #mostrar(raiz, fracao, indice) {
+    raiz.style.setProperty('--t20g-cam-pos', `${fracao * 100}%`);
+    raiz.querySelector('.t20g-cam-pino')?.setAttribute('aria-valuenow', String(indice));
+    raiz.querySelectorAll('.t20g-cam-rotulo').forEach((r) => r.classList.toggle('ativo', Number(r.dataset.indice) === indice));
+  }
+
+  #escolher(indice) {
+    const ultimo = ESTADOS_CAMUFLAGEM.length - 1;
+    const i = Math.min(ultimo, Math.max(0, indice));
+    this.#mostrar(this.element.querySelector('.t20g-cam-corpo'), i / ultimo, i);
+    if (ESTADOS_CAMUFLAGEM[i] !== estadoDe(this.token)) gravarEstado(this.token, ESTADOS_CAMUFLAGEM[i]);
+  }
+
   _onRender() {
-    const raiz = this.element;
-    const regua = raiz.querySelector('input[type=range]');
-    const trilho = raiz.querySelector('.t20g-camuflagem-trilho');
-    const mostrar = (i) => {
-      trilho.style.setProperty('--t20g-pos', `${i * 50}%`);
-      raiz.querySelectorAll('.t20g-camuflagem-marca').forEach((b) => b.classList.toggle('ativa', Number(b.dataset.indice) === i));
+    const corpo = this.element.querySelector('.t20g-cam-corpo');
+    const regua = corpo.querySelector('.t20g-cam-regua');
+    const pino = corpo.querySelector('.t20g-cam-pino');
+    const ultimo = ESTADOS_CAMUFLAGEM.length - 1;
+    const fracaoDe = (ev) => {
+      const caixa = regua.getBoundingClientRect();
+      return Math.min(1, Math.max(0, (ev.clientX - caixa.left) / caixa.width));
     };
-    const escolher = (i) => {
-      mostrar(i);
-      if (ESTADOS_CAMUFLAGEM[i] !== estadoDe(this.token)) gravarEstado(this.token, ESTADOS_CAMUFLAGEM[i]);
-    };
-    regua.addEventListener('input', () => mostrar(Number(regua.value)));
-    regua.addEventListener('change', () => escolher(Number(regua.value)));
-    raiz.querySelectorAll('.t20g-camuflagem-marca').forEach((botao) => botao.addEventListener('click', () => {
-      regua.value = botao.dataset.indice;
-      escolher(Number(botao.dataset.indice));
-    }));
+
+    // Arrastar: o pino acompanha o mouse e, ao soltar, encaixa na posição mais próxima.
+    regua.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      regua.setPointerCapture(ev.pointerId);
+      corpo.classList.add('arrastando');
+      const mover = (e) => {
+        const f = fracaoDe(e);
+        this.#mostrar(corpo, f, Math.round(f * ultimo));
+      };
+      const soltar = (e) => {
+        regua.removeEventListener('pointermove', mover);
+        regua.removeEventListener('pointerup', soltar);
+        regua.removeEventListener('pointercancel', soltar);
+        corpo.classList.remove('arrastando');
+        this.#escolher(Math.round(fracaoDe(e) * ultimo));
+        pino.focus();
+      };
+      mover(ev);
+      regua.addEventListener('pointermove', mover);
+      regua.addEventListener('pointerup', soltar);
+      regua.addEventListener('pointercancel', soltar);
+    });
+    pino.addEventListener('keydown', (ev) => {
+      const atual = Number(pino.getAttribute('aria-valuenow')) || 0;
+      const passo = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[ev.key];
+      if (passo) { ev.preventDefault(); this.#escolher(atual + passo); }
+      else if (ev.key === 'Home') { ev.preventDefault(); this.#escolher(0); }
+      else if (ev.key === 'End') { ev.preventDefault(); this.#escolher(ultimo); }
+    });
+    corpo.querySelectorAll('.t20g-cam-rotulo').forEach((r) => r.addEventListener('click', () => this.#escolher(Number(r.dataset.indice))));
   }
 
   _onClose(opcoes) {
