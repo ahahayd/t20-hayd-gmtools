@@ -36,3 +36,9 @@ select.t20g-manobra-tipo { width: auto; height: 22px; margin-left: 6px; font-wei
 .t20g-falha-erra { border-color: #b03a2e; }
 .t20g-falha-erra strong { color: #b03a2e; }
 .t20g-falha-passa strong { color: #2e8b57; }
+
+/* Limite de PM na janela de uso. */
+.t20g-limite-pm { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: 0.92em; opacity: 0.85; }
+.t20g-limite-pm span { flex: 1; }
+.t20g-limite-pm.t20g-limite-pm-acima { color: #c0392b; font-weight: 700; opacity: 1; }
+.t20g-limite-pm-config { cursor: pointer; }
