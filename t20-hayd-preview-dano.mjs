@@ -40,8 +40,15 @@ const FLAG = 'danoMinMax';
 const ESPERA_MS = 150;
 const VALIDADE_MS = 5000;
 
-/** Silencia o carimbo de maximizado/minimizado enquanto a prévia roda. */
-let emPreview = false;
+/**
+ * Quantas prévias estão calculando agora. Enquanto for > 0, as rolagens saem
+ * sem a janela de dados manuais e o carimbo de maximizado/minimizado fica
+ * quieto. É um contador (não um liga/desliga) porque as prévias se sobrepõem.
+ */
+let emSilencio = 0;
+const emPreview = () => emSilencio > 0;
+/** Prévias em andamento: o uso de verdade espera elas acabarem antes de rolar. */
+const emAndamento = new Set();
 /** Último `rollDamage` de verdade com minmax, esperando virar carimbo. */
 let pendente = null;
 
@@ -114,16 +121,30 @@ async function configurarComOSistema(clone, form) {
  * dos dados numa janela.
  */
 async function rolarEmSilencio(tarefa) {
-  const originalEvaluate = Roll.prototype.evaluate;
+  instalarSilencio();
+  emSilencio += 1;
+  const execucao = (async () => {
+    try { return await tarefa(); }
+    finally { emSilencio -= 1; }
+  })();
+  emAndamento.add(execucao);
+  try { return await execucao; }
+  finally { emAndamento.delete(execucao); }
+}
+
+/**
+ * Um único embrulho no evaluate, ligado pelo contador. Trocar o método a cada
+ * prévia e devolver o "original" no fim vazava quando duas se sobrepunham: a
+ * segunda guardava a versão já trocada e a deixava no lugar para sempre, e a
+ * rolagem manual sumia de todas as rolagens até recarregar.
+ */
+function instalarSilencio() {
+  if (Roll.prototype._t20gSilencio) return;
+  const original = Roll.prototype.evaluate;
   Roll.prototype.evaluate = function (opcoes = {}) {
-    return originalEvaluate.call(this, { ...opcoes, allowInteractive: false });
+    return original.call(this, emSilencio > 0 ? { ...opcoes, allowInteractive: false } : opcoes);
   };
-  emPreview = true;
-  try { return await tarefa(); }
-  finally {
-    Roll.prototype.evaluate = originalEvaluate;
-    emPreview = false;
-  }
+  Roll.prototype._t20gSilencio = true;
 }
 
 function colherDano(clone) {
@@ -412,6 +433,9 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   let atrasado = null;
   let ultimo = 0;
   const atualizar = () => {
+    // Clicou em "Usar": a janela está fechando e a rolagem de verdade vem aí.
+    // Estados negativos (v1 e v2): fechando, fechada ou com erro.
+    if ((app.state ?? app._state ?? 0) < 0 || !painel.isConnected) return;
     const vez = ++ultimo;
     calcularPreview(item, form).then((dados) => {
       // Uma volta mais nova já chegou: esta virou resposta velha.
@@ -473,13 +497,30 @@ Hooks.once('init', () => {
 });
 
 Hooks.once('setup', () => {
+  instalarSilencio();
+  // O uso de verdade espera a prévia que ainda estiver rolando: senão o ataque
+  // sairia no meio dela, sem a janela de dados manuais.
+  const Dialogo = game.tormenta20?.applications?.AbilityUseDialog;
+  if (Dialogo && !Dialogo._t20gEsperaPrevia) {
+    const criar = Dialogo.create;
+    Dialogo.create = async function (item, ...resto) {
+      const configuracao = await criar.call(this, item, ...resto);
+      // A própria prévia passa por aqui (o clone): esperar por ela travaria.
+      if (!item?._t20gPreview) {
+        while (emAndamento.size) await Promise.allSettled([...emAndamento]);
+      }
+      return configuracao;
+    };
+    Dialogo._t20gEsperaPrevia = true;
+  }
+
   const proto = CONFIG.Item?.documentClass?.prototype;
   if (!proto || proto._t20gPreviewDano || typeof proto.rollDamage !== 'function') return;
   const original = proto.rollDamage;
   proto.rollDamage = async function (args = {}) {
     // Vale para o minmax vindo da caixa de seleção E para o de efeitos do
     // sistema que maximizam dano — os dois chegam pelo mesmo caminho.
-    if (!emPreview) {
+    if (!emPreview()) {
       const modo = args?.options?.minmax;
       pendente = ['max', 'min'].includes(modo) ? { modo, quando: Date.now() } : null;
     }
