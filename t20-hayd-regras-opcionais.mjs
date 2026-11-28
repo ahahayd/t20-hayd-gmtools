@@ -39,8 +39,21 @@ const t = (chave) => game.i18n.localize(`T20HaydGMTools.${chave}`);
 const loc = (texto) => (texto ? game.i18n.localize(texto) : '');
 const definicao = (chave) => game.settings.settings.get(`${MODULE_ID}.${chave}`);
 
+/** Campos que não são texto livre: escolher uma Tabela de Rolagem do mundo. */
+const CAMPOS_DE_TABELA = new Set(['falhasCriticasTabela']);
+
+function campoDeTabela(nome, valor) {
+  const atual = String(valor ?? '');
+  const tabelas = (game.tables?.contents ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
+  const conhecida = tabelas.some((tb) => tb.uuid === atual || tb.name === atual);
+  const opcoes = tabelas.map((tb) => `<option value="${esc(tb.uuid)}" ${tb.uuid === atual || tb.name === atual ? 'selected' : ''}>${esc(tb.name)}</option>`).join('');
+  return `<select name="${nome}"><option value="">${esc(t('RegrasNenhumaTabela'))}</option>${opcoes}
+    ${atual && !conhecida ? `<option value="${esc(atual)}" selected>${esc(atual)}</option>` : ''}</select>`;
+}
+
 function campo(chave, def, valor) {
   const nome = esc(chave);
+  if (CAMPOS_DE_TABELA.has(chave)) return campoDeTabela(nome, valor);
   if (def.choices) {
     const opcoes = Object.entries(def.choices)
       .map(([v, rotulo]) => `<option value="${esc(v)}" ${String(valor) === v ? 'selected' : ''}>${esc(loc(rotulo))}</option>`).join('');

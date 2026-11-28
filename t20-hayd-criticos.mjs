@@ -174,23 +174,59 @@ Hooks.on('preCreateChatMessage', (message) => {
   if (dados.critico || dados.mirado || dados.falha) message.updateSource({ [`flags.${MODULE_ID}.${FLAG}`]: dados });
 });
 
-/** Com uma Tabela de Rolagem configurada, o resultado da falha vai para o chat. */
+/** Rolagem de 1d100 já resolvida com o valor do cartão (o RollTable.roll do Foundry sempre rerola). */
+function d100Fixo(valor) {
+  const termo = new foundry.dice.terms.Die({ number: 1, faces: 100 });
+  termo.results = [{ result: valor, active: true }];
+  termo._evaluated = true;
+  return Roll.fromTerms([termo]);
+}
+
+/**
+ * Resultados da tabela para o d100 do cartão. Resultado que aponta para outra
+ * Tabela de Rolagem (inclusive a própria, como em "role duas vezes") é
+ * sorteado nela, do mesmo jeito que o Foundry faz num sorteio normal.
+ */
+async function resultadosDaFalha(tabela, d100) {
+  const finais = [];
+  for (const resultado of tabela.getResultsForRoll(d100)) {
+    const ehTabela = resultado.type === 'document' && foundry.utils.parseUuid(resultado.documentUuid ?? '')?.type === 'RollTable';
+    const interna = ehTabela ? await fromUuid(resultado.documentUuid).catch(() => null) : null;
+    if (interna) finais.push(...(await interna.roll({ _depth: 1 })).results);
+    else finais.push(resultado);
+  }
+  return finais;
+}
+
+function modoDaMensagem(message) {
+  if (message.blind) return 'blindroll';
+  return message.whisper?.length ? 'gmroll' : 'publicroll';
+}
+
+/**
+ * Com uma Tabela de Rolagem escolhida, o resultado sai no chat com o cartão do
+ * próprio Foundry. Quem sorteia é o Mestre conectado: a tabela pode ficar
+ * privada, sem os jogadores verem os resultados no diretório.
+ */
 Hooks.on('createChatMessage', async (message) => {
   const falha = message.getFlag?.(MODULE_ID, FLAG)?.falha;
-  if (!falha || !message.isAuthor) return;
+  if (!falha || !game.user.isActiveGM) return;
   const referencia = String(config('falhasCriticasTabela') ?? '').trim();
   if (!referencia) return;
   const tabela = (referencia.includes('.') ? await fromUuid(referencia).catch(() => null) : null)
     ?? game.tables?.getName(referencia);
   if (!tabela) return;
-  const resultados = tabela.getResultsForRoll?.(falha.d100) ?? [];
-  if (!resultados.length) return;
-  const texto = resultados.map((r) => r.description || r.text || r.name || '').join(' ');
-  await ChatMessage.create({
-    content: `<div class="t20g-falha-critica-texto"><strong>${esc(t('FalhaCriticaTitulo', { d100: falha.d100 }))}</strong>
-      <div>${await foundry.applications.ux.TextEditor.implementation.enrichHTML(texto)}</div></div>`,
-    speaker: message.speaker
-  });
+  try {
+    const resultados = await resultadosDaFalha(tabela, falha.d100);
+    if (!resultados.length) return;
+    await tabela.toMessage(resultados, {
+      roll: d100Fixo(falha.d100),
+      messageData: { speaker: message.speaker },
+      messageOptions: { rollMode: modoDaMensagem(message) }
+    });
+  } catch (err) {
+    console.error(`${MODULE_ID} | Falha ao sortear na tabela de falhas críticas`, err);
+  }
 });
 
 function celulaHtml(celula, rotulo) {
