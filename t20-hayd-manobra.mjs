@@ -16,7 +16,8 @@
 
 import {
   FLAG_TAMANHO, ID_EFEITO_TAMANHO, TAMANHOS, dadosDoEfeitoDeTamanho, ehEfeitoDeManobra, FLAG_MANOBRA,
-  modificadorDeManobra, unicosPorId
+  modificadorDeManobra, unicosPorId, TIPOS_MANOBRA, FLAG_TIPO, FLAG_RESPOSTA, tipoDoCampo, resultadoOposto,
+  empurraoDaManobra
 } from './scripts/manobra.mjs';
 import { ehV14, paraOSistema } from './scripts/versao.mjs';
 
@@ -138,7 +139,14 @@ Hooks.once('setup', () => {
     // Uso anterior que parou antes do cartão (sem PM, por exemplo) não conta.
     if (usoReal) manobraPendente = null;
     const configuracao = await original.call(this, item, ...resto);
-    if (configuracao?.t20gManobra && usoReal) manobraPendente = { quando: Date.now(), atorId: item?.actor?.id };
+    if (configuracao?.t20gManobra && usoReal) {
+      manobraPendente = {
+        quando: Date.now(),
+        atorId: item?.actor?.id,
+        tipo: tipoDoCampo(configuracao.t20gManobra),
+        respostaA: testeOpostoPendente?.respostaA ?? null
+      };
+    }
     return configuracao;
   };
   Dialogo._t20gManobra = true;
@@ -171,8 +179,12 @@ export function garantirLista(form, comFonte) {
 function montarMarcador(comFonte) {
   const linha = document.createElement('li');
   linha.className = 'item flexrow t20g-manobra';
+  const opcoes = TIPOS_MANOBRA.map((tipo) => `<option value="${tipo}">${esc(t(`ManobraTipo.${tipo}`))}</option>`).join('');
   linha.innerHTML = `<div class="item-cost flexrow"><input type="checkbox"> -</div>
-    <h4 class="item-name" style="flex: 2">${esc(t('Manobra'))}</h4>
+    <h4 class="item-name" style="flex: 2">${esc(t('Manobra'))}
+      <select class="t20g-manobra-tipo" data-tooltip="${esc(t('ManobraTipoDica'))}">
+        <option value="">${esc(t('ManobraTipoNenhum'))}</option>${opcoes}
+      </select></h4>
     ${comFonte ? '<small></small>' : ''}
     <input type="hidden" name="t20gManobra" value="">`;
   return linha;
@@ -270,10 +282,21 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   const comCusto = linhas.some((linha) => Number(linha.querySelector('input[type=hidden]')?.value));
   const recalcular = () => { if (comCusto) app._onInputChange?.(app.element); };
 
-  marcador.querySelector('input').addEventListener('change', (evento) => {
+  const caixaManobra = marcador.querySelector('input[type=checkbox]');
+  const seletorTipo = marcador.querySelector('select.t20g-manobra-tipo');
+  const oculto = marcador.querySelector('input[name=t20gManobra]');
+  const gravarTipo = () => { oculto.value = caixaManobra.checked ? (seletorTipo.value || '1') : ''; };
+  caixaManobra.addEventListener('change', (evento) => {
     mostrarLinhas(linhas, evento.target.checked);
-    marcador.querySelector('input[name=t20gManobra]').value = evento.target.checked ? '1' : '';
+    gravarTipo();
     recalcular();
+  });
+  // Escolher um tipo já liga a Manobra.
+  seletorTipo.addEventListener('change', () => {
+    if (seletorTipo.value && !caixaManobra.checked) {
+      caixaManobra.checked = true;
+      caixaManobra.dispatchEvent(new Event('change'));
+    } else gravarTipo();
   });
 
   mostrarLinhas(linhas, false);
@@ -282,9 +305,9 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   const pendente = testeOpostoPendente;
   // O clone que o sistema abre na janela pode vir sem id: casa pelo nome.
   if (pendente && pendente.atorId === item?.actor?.id && pendente.nome === item?.name) {
-    const caixa = marcador.querySelector('input[type=checkbox]');
-    caixa.checked = true;
-    caixa.dispatchEvent(new Event('change'));
+    if (pendente.tipo) seletorTipo.value = pendente.tipo;
+    caixaManobra.checked = true;
+    caixaManobra.dispatchEvent(new Event('change'));
   }
 });
 
@@ -292,11 +315,16 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
 
 Hooks.on('preCreateChatMessage', (message) => {
   if (!manobraPendente) return;
-  const { quando, atorId } = manobraPendente;
+  const { quando, atorId, tipo, respostaA } = manobraPendente;
   const conteudo = String(message.content ?? '');
   if (!conteudo.includes('chat-card item-card') || !conteudo.includes(`data-actor-id="${atorId}"`)) return;
   manobraPendente = null;
-  if (Date.now() - quando < VALIDADE_MS) message.updateSource({ [`flags.${MODULE_ID}.${FLAG_MANOBRA}`]: true });
+  if (Date.now() - quando >= VALIDADE_MS) return;
+  message.updateSource({
+    [`flags.${MODULE_ID}.${FLAG_MANOBRA}`]: true,
+    ...(tipo ? { [`flags.${MODULE_ID}.${FLAG_TIPO}`]: tipo } : {}),
+    ...(respostaA ? { [`flags.${MODULE_ID}.${FLAG_RESPOSTA}`]: respostaA } : {})
+  });
 });
 
 Hooks.on('renderChatMessageHTML', (message, html) => {
@@ -306,10 +334,20 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   if (!card || card.querySelector('.t20g-manobra-aviso')) return;
   const aviso = document.createElement('div');
   aviso.className = 't20g-manobra-aviso';
-  aviso.innerHTML = `<i class="fa-solid fa-hand-fist"></i> ${esc(t('Manobra'))}`;
+  const tipo = message.getFlag(MODULE_ID, FLAG_TIPO);
+  const titulo = tipo ? `${t('Manobra')}: ${t(`ManobraTipo.${tipo}`)}` : t('Manobra');
+  aviso.innerHTML = `<i class="fa-solid fa-hand-fist"></i> ${esc(titulo)}`;
   const primeiraRolagem = card.querySelector('.roll');
   if (primeiraRolagem) primeiraRolagem.before(aviso);
   else card.appendChild(aviso);
+
+  const original = game.messages.get(message.getFlag(MODULE_ID, FLAG_RESPOSTA));
+  if (original) {
+    const resultado = montarResultado(original, message);
+    if (resultado) aviso.after(resultado);
+    // A resposta não abre outro teste oposto.
+    return;
+  }
 
   // Mesmo formato do botão de teste de resistência das automações.
   const barra = document.createElement('footer');
@@ -319,10 +357,49 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
     </div>`;
   barra.querySelector('button').addEventListener('click', (evento) => {
     evento.preventDefault();
-    abrirTesteOposto();
+    abrirTesteOposto(message);
   });
   card.appendChild(barra);
 });
+
+/** Rolagem de ataque do cartão: total e bônus (total menos o d20). */
+function ataqueDoCartao(mensagem) {
+  const rolagem = mensagem?.rolls?.find((r) => r.options?.type === 'attack')
+    ?? mensagem?.rolls?.find((r) => r.dice?.[0]?.faces === 20);
+  if (!rolagem) return null;
+  const dado = rolagem.dice?.[0]?.total ?? 0;
+  return { total: rolagem.total, bonus: rolagem.total - dado };
+}
+
+/** Linha com quem venceu o teste oposto e, quando há, quantos quadrados o alvo vai. */
+function montarResultado(original, resposta) {
+  const a = ataqueDoCartao(original);
+  const d = ataqueDoCartao(resposta);
+  if (!a || !d) return null;
+  const { vencedor, diferenca } = resultadoOposto({
+    atacante: a.total, defensor: d.total, bonusAtacante: a.bonus, bonusDefensor: d.bonus
+  });
+  const tipo = original.getFlag(MODULE_ID, FLAG_TIPO);
+  const nomeA = original.speaker?.alias ?? '';
+  const nomeD = resposta.speaker?.alias ?? '';
+  let texto;
+  if (vencedor === 'repetir') texto = t('ManobraEmpateRepete');
+  else if (vencedor === 'defensor') texto = t('ManobraResiste', { nome: nomeD, diferenca: Math.abs(diferenca) });
+  else {
+    texto = t('ManobraVence', { nome: nomeA, diferenca });
+    const quadrados = empurraoDaManobra(tipo, diferenca);
+    if (quadrados) {
+      const metros = (quadrados * (canvas?.grid?.distance || 1.5)).toLocaleString(game.i18n.lang);
+      const chave = tipo === 'desarmar' ? 'ManobraEmpurraItem' : 'ManobraEmpurra';
+      texto += ` ${t(chave, { quadrados, metros })}`;
+    }
+  }
+  const linha = document.createElement('div');
+  linha.className = `t20g-manobra-resultado t20g-manobra-${vencedor}`;
+  const icone = vencedor === 'atacante' ? 'fa-arrow-right-to-bracket' : vencedor === 'defensor' ? 'fa-shield-halved' : 'fa-rotate';
+  linha.innerHTML = `<i class="fa-solid ${icone}"></i> ${esc(texto)}`;
+  return linha;
+}
 
 /** Ator sem arma ganha o Ataque Desarmado do compêndio do sistema. */
 async function ataqueDesarmado(ator) {
@@ -337,7 +414,7 @@ async function ataqueDesarmado(ator) {
 }
 
 /** Lista os ataques do token selecionado; o escolhido abre a janela com a Manobra ligada. */
-async function abrirTesteOposto() {
+async function abrirTesteOposto(mensagem) {
   const ator = canvas?.tokens?.controlled?.[0]?.actor;
   if (!ator) return ui.notifications.warn(t('TesteOpostoSemToken'));
   let ataques = ator.items.filter((item) => item.type === 'arma');
@@ -366,7 +443,7 @@ async function abrirTesteOposto() {
 
   const item = escolhido ? ator.items.get(escolhido) : null;
   if (!item) return;
-  testeOpostoPendente = { atorId: ator.id, nome: item.name };
+  testeOpostoPendente = { atorId: ator.id, nome: item.name, respostaA: mensagem?.id ?? null, tipo: null };
   // v14 lê o Shift do evento; sem ele o uso quebra. O v13 ignora.
   try { await item.roll({ configureDialog: true, event: new MouseEvent('click') }); }
   finally { testeOpostoPendente = null; }

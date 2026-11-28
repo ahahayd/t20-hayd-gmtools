@@ -17,6 +17,8 @@ import './t20-hayd-area.mjs';
 import './t20-hayd-manobra.mjs';
 // Flanqueamento automático e linha no mapa. Mesmo motivo acima.
 import './t20-hayd-flanco.mjs';
+// Manobra Quebrar: o dano vai para um item do alvo. Mesmo motivo acima.
+import './t20-hayd-quebrar.mjs';
 // Penalidade de armadura na janela de perícias. Mesmo motivo acima.
 import './t20-hayd-penalidade.mjs';
 // Correção opcional do "Custo de Mana Total" do sistema. Mesmo motivo acima.
