@@ -83,7 +83,7 @@ function linhaDoItem(item, marcado) {
   const { pv, max, rd } = estadoDoItem(item);
   return `<li class="t20g-quebrar-item" data-item-id="${item.id}">
       <label class="t20g-quebrar-escolha">
-        <input type="radio" name="item" value="${item.id}" ${marcado ? 'checked' : ''}>
+        <input type="radio" name="quebrarAlvo" value="${item.id}" ${marcado ? 'checked' : ''}>
         <img src="${esc(item.img)}" alt=""> <span>${esc(item.name)}</span>
       </label>
       <span class="t20g-quebrar-campos">
@@ -127,7 +127,8 @@ async function escolherItem(ator, dano) {
         default: true,
         callback: (_evento, botao) => {
           const form = botao.form;
-          const id = form.elements.item?.value;
+          // Não usar form.elements.item: é o método item() da coleção, não o campo.
+          const id = form.querySelector('input[name=quebrarAlvo]:checked')?.value;
           const item = id ? ator.items.get(id) : null;
           if (!item) return null;
           const numero = (nome) => Math.max(0, Math.floor(Number(form.elements[`${nome}-${id}`]?.value) || 0));

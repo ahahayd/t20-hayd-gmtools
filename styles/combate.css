@@ -1,6 +1,7 @@
 /* --- Combate: manobras, quebrar e modificadores situacionais ------------- */
 
 select.t20g-manobra-tipo { width: auto; height: 22px; margin-left: 6px; font-weight: 400; }
+select.t20g-manobra-tipo[hidden] { display: none; }
 
 .t20g-manobra-resultado {
   margin: 4px 0;

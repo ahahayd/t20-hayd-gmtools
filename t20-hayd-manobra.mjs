@@ -182,7 +182,7 @@ function montarMarcador(comFonte) {
   const opcoes = TIPOS_MANOBRA.map((tipo) => `<option value="${tipo}">${esc(t(`ManobraTipo.${tipo}`))}</option>`).join('');
   linha.innerHTML = `<div class="item-cost flexrow"><input type="checkbox"> -</div>
     <h4 class="item-name" style="flex: 2">${esc(t('Manobra'))}
-      <select class="t20g-manobra-tipo" data-tooltip="${esc(t('ManobraTipoDica'))}">
+      <select class="t20g-manobra-tipo" hidden>
         <option value="">${esc(t('ManobraTipoNenhum'))}</option>${opcoes}
       </select></h4>
     ${comFonte ? '<small></small>' : ''}
@@ -287,17 +287,12 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   const oculto = marcador.querySelector('input[name=t20gManobra]');
   const gravarTipo = () => { oculto.value = caixaManobra.checked ? (seletorTipo.value || '1') : ''; };
   caixaManobra.addEventListener('change', (evento) => {
+    seletorTipo.hidden = !evento.target.checked;
     mostrarLinhas(linhas, evento.target.checked);
     gravarTipo();
     recalcular();
   });
-  // Escolher um tipo já liga a Manobra.
-  seletorTipo.addEventListener('change', () => {
-    if (seletorTipo.value && !caixaManobra.checked) {
-      caixaManobra.checked = true;
-      caixaManobra.dispatchEvent(new Event('change'));
-    } else gravarTipo();
-  });
+  seletorTipo.addEventListener('change', gravarTipo);
 
   mostrarLinhas(linhas, false);
   recalcular();
