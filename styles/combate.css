@@ -24,3 +24,15 @@ select.t20g-manobra-tipo { width: auto; height: 22px; margin-left: 6px; font-wei
 .t20g-quebrar-chat { display: flex; gap: 8px; align-items: flex-start; }
 .t20g-quebrar-chat img { width: 36px; height: 36px; border: none; object-fit: cover; flex: none; }
 .t20g-quebrar-aviso { margin-top: 2px; font-weight: 700; color: #b03a2e; }
+
+/* Chance de falha (camuflagem) no cartão de ataque. */
+.t20g-falha { margin: 4px 0; display: flex; flex-direction: column; gap: 2px; }
+.t20g-falha-linha {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(127, 127, 127, 0.4); font-size: 0.92em;
+}
+.t20g-falha-linha span:first-of-type { flex: 1; min-width: 0; }
+.t20g-falha-dado { opacity: 0.8; }
+.t20g-falha-erra { border-color: #b03a2e; }
+.t20g-falha-erra strong { color: #b03a2e; }
+.t20g-falha-passa strong { color: #2e8b57; }
