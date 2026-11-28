@@ -60,3 +60,27 @@ select.t20g-manobra-tipo { width: auto; height: 22px; margin-left: 6px; font-wei
 .t20g-critico-aplicar { margin-top: 4px; width: 100%; }
 .t20g-falha-critica { border-color: #b03a2e; }
 .t20g-mirado select { width: auto; height: 22px; margin-left: 6px; font-weight: 400; }
+
+/* Perigos complexos: importador e monitor. */
+.t20g-perigo-importar textarea { width: 100%; min-height: 220px; font-family: inherit; }
+.t20g-perigo-previa { margin-top: 6px; padding: 6px 8px; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 4px; max-height: 30vh; overflow-y: auto; }
+.t20g-perigo-acoes-previa { margin: 4px 0 0; padding-left: 18px; }
+.t20g-perigo-aviso { opacity: 0.8; }
+.t20g-perigo-corpo { display: flex; flex-direction: column; gap: 8px; }
+.t20g-perigo-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.t20g-perigo-rodada { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.t20g-perigo-tabela { overflow-x: auto; }
+.t20g-perigo-tabela table { width: 100%; border-collapse: collapse; }
+.t20g-perigo-tabela th, .t20g-perigo-tabela td { padding: 4px; border-bottom: 1px solid rgba(127, 127, 127, 0.25); text-align: center; vertical-align: middle; }
+.t20g-perigo-tabela th { font-weight: 400; font-size: 0.9em; }
+.t20g-perigo-acao-nome { font-weight: 700; }
+.t20g-perigo-acao-teste, .t20g-perigo-meta { opacity: 0.8; }
+.t20g-perigo-cd input { width: 3.2em; height: 20px; text-align: center; }
+.t20g-perigo-quem { text-align: left !important; white-space: nowrap; }
+.t20g-perigo-quem img { width: 24px; height: 24px; border: none; vertical-align: middle; object-fit: cover; }
+.t20g-perigo-celula { white-space: nowrap; }
+.t20g-perigo-celula a, .t20g-perigo-quem a, .t20g-perigo-rodada a { cursor: pointer; margin: 0 2px; }
+.t20g-perigo-n { display: inline-block; min-width: 1.4em; font-weight: 700; }
+.t20g-perigo-rodape { display: flex; flex-wrap: wrap; gap: 6px; }
+.t20g-perigo-rodape button { flex: 1 1 160px; }
+.t20g-perigo-log { margin: 0; padding-left: 18px; font-size: 0.9em; opacity: 0.85; max-height: 140px; overflow-y: auto; }

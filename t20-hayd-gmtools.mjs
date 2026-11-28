@@ -33,6 +33,8 @@ import './t20-hayd-cena.mjs';
 import './t20-hayd-morte.mjs';
 // Efeitos críticos, ataques mirados e falhas críticas (regras opcionais). Depois da fortificação.
 import './t20-hayd-criticos.mjs';
+// Perigos complexos: importador de texto e monitor. Mesmo motivo acima.
+import './t20-hayd-perigos.mjs';
 // Penalidade de armadura na janela de perícias. Mesmo motivo acima.
 import './t20-hayd-penalidade.mjs';
 // Correção opcional do "Custo de Mana Total" do sistema. Mesmo motivo acima.
@@ -1572,7 +1574,7 @@ const CATEGORIAS_CONFIG = [
   { rotulo: 'CatParty',       icone: 'fa-users',          chaves: ['partyManager', 'partySheetEnabled', 'visibility', 'requireConfirmation', 'chatMode', 'lojaCompat'] },
   // Os atributos iniciais são a primeira etapa do assistente: uma categoria só.
   { rotulo: 'CatCriacao',     icone: 'fa-wand-magic-sparkles', chaves: ['criacaoAtivo', 'criacaoAoCriar', 'criacaoDinheiroInicial', 'criacaoFontesMenu', 'atributosMetodoPadrao', 'atributosPontos', 'atributosMultiNegativos', 'atributosCustosMenu', 'atributosConversaoMenu', 'niveisAtivo'] },
-  { rotulo: 'CatCombate',     icone: 'fa-swords',         chaves: ['investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'limitePm', 'cenaTormenta20', 'cenaTormentaDescanso', 'morteRegra', 'morteLesoes', 'morteFerimentoPermanente', 'morteDesafiando', 'morteDesafiandoCruel', 'morteMarcarMorto', 'ataquesMirados', 'efeitosCriticos', 'falhasCriticas', 'falhasCriticasTabela'] },
+  { rotulo: 'CatCombate',     icone: 'fa-swords',         chaves: ['investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'limitePm', 'cenaTormenta20', 'cenaTormentaDescanso', 'morteRegra', 'morteLesoes', 'morteFerimentoPermanente', 'morteDesafiando', 'morteDesafiandoCruel', 'morteMarcarMorto', 'ataquesMirados', 'efeitosCriticos', 'falhasCriticas', 'falhasCriticasTabela', 'perigosComplexos'] },
   { rotulo: 'CatFerramentas', icone: 'fa-ruler-combined', chaves: ['reguaEfeitos', 'mensagensDano', 'previewDano', 'manobraUso', 'flanqueamento', 'penalidadeArmaduraUso'] },
   { rotulo: 'CatCorrecoes',   icone: 'fa-screwdriver-wrench', chaves: ['custoPmTotal', 'limparZeros'] }
 ];
