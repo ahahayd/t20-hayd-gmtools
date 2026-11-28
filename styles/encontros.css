@@ -94,6 +94,8 @@
 .t20g-encontros .t20g-enc-regua__faixa--irrelevante { --faixa: var(--t20g-ink-3); }
 .t20g-encontros .t20g-enc-faixa--facil,
 .t20g-encontros .t20g-enc-regua__faixa--facil { --faixa: var(--t20g-info); }
+.t20g-encontros .t20g-enc-faixa--leve,
+.t20g-encontros .t20g-enc-regua__faixa--leve { --faixa: color-mix(in srgb, var(--t20g-info) 50%, var(--t20g-sucesso)); }
 .t20g-encontros .t20g-enc-faixa--justo,
 .t20g-encontros .t20g-enc-regua__faixa--justo { --faixa: var(--t20g-sucesso); }
 .t20g-encontros .t20g-enc-faixa--desafiador,

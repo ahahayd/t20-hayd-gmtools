@@ -44,20 +44,26 @@ test('lacaios do livro: grupo de 5º nível contra 4 lacaios ND 1 é ND 5', () =
 });
 
 test('ND do grupo com tamanho, ritmo e perfil', () => {
-  assert.deepEqual([2, 3, 4, 5, 6, 8].map(ajusteTamanhoGrupo), [-2, -1, 0, 1, 1, 2]);
+  // Bestiário de Arton, p. 16: ±1 por personagem além ou aquém de quatro.
+  assert.deepEqual([2, 3, 4, 5, 6, 8].map(ajusteTamanhoGrupo), [-2, -1, 0, 1, 2, 4]);
+  assert.equal(ndDoGrupo({ niveis: [5, 5, 5] }).nd, 4);
   assert.equal(ndDoGrupo({ niveis: [5, 5, 5, 5] }).nd, 5);
-  assert.equal(ndDoGrupo({ niveis: [5, 5, 5, 5, 5, 5] }).nd, 6);
+  assert.equal(ndDoGrupo({ niveis: [5, 5, 5, 5, 5, 5] }).nd, 7);
   assert.equal(ndDoGrupo({ niveis: [5, 5, 5, 5], ritmo: 'muitos' }).nd, 3);
   assert.equal(ndDoGrupo({ niveis: [1, 1] }).nd, 0.25);
 });
 
 test('faixas de dificuldade', () => {
+  // Bestiário de Arton, p. 16.
   assert.equal(classificar(5, 5).id, 'justo');
-  assert.equal(classificar(7, 5).id, 'desafiador');
+  assert.equal(classificar(4, 5).id, 'leve');
   assert.equal(classificar(3, 5).id, 'facil');
+  assert.equal(classificar(6, 5).id, 'desafiador');
+  assert.equal(classificar(7, 5).id, 'mortal');
   assert.equal(classificar(10, 15).id, 'irrelevante');
   assert.equal(classificar(10, 5).id, 'massacre');
-  assert.equal(ndAlvo(5, 'mortal'), 9);
+  assert.equal(ndAlvo(5, 'mortal'), 7);
+  assert.equal(ndAlvo(5, 'desafiador'), 6);
   assert.equal(ndAlvo(1, 'facil'), 0.25);
 });
 
@@ -233,4 +239,15 @@ test('temas disponíveis: subtipo raro some e cada subtipo fica no tipo mais com
     { id: 'tipo:mon', rotulo: 'Monstro' },
     { id: 'sub:dragao', rotulo: 'Monstro (dragão)' }
   ]);
+});
+
+test('desafios compostos do Bestiário: o exemplo dos necromantes dá ND 11', () => {
+  const lista = [{ id: 'v', nd: 7, qtd: 2 }, { id: 'n', nd: 4, qtd: 4 }, { id: 'e', nd: 2, qtd: 8 }, { id: 'a', nd: 5, qtd: 1 }];
+  assert.equal(calcularNDEncontro(lista, { metodo: 'bestiario' }).nd, 11);
+});
+
+test('desafios compostos: os dois métodos divergem quando há grupos empatados', () => {
+  const lista = [{ id: 'a', nd: 1, qtd: 2 }, { id: 'b', nd: 3, qtd: 1 }];
+  assert.equal(calcularNDEncontro(lista, { metodo: 'ameacas' }).nd, 5);
+  assert.equal(calcularNDEncontro(lista, { metodo: 'bestiario' }).nd, 4);
 });

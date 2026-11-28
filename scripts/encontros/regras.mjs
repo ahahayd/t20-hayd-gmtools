@@ -98,12 +98,35 @@ export function somaPorDiferenca(d) {
 }
 
 /**
+ * Método para encontros com ameaças de ND diferentes.
+ * - 'ameacas' (Ameaças de Arton, p. 9): grupos de mesmo ND resultante se
+ *   reagrupam; os demais somam +1, +½ ou +¼ pela distância até a base.
+ * - 'bestiario' (Bestiário de Arton, p. 17, "Desafios compostos"): cada grupo
+ *   até 1 ponto abaixo da base soma +1; 2 ou mais abaixo não somam. Sem
+ *   reagrupar e sem frações.
+ */
+export const METODOS_COMPOSTOS = ['ameacas', 'bestiario'];
+let metodoPadrao = 'ameacas';
+
+/** A calculadora define o método do mundo (configuração) uma vez por render. */
+export function definirMetodoComposto(metodo) {
+  if (METODOS_COMPOSTOS.includes(metodo)) metodoPadrao = metodo;
+}
+
+/** Bestiário: +1 por grupo até 1 ponto abaixo da base. */
+export function somaPorDiferencaBestiario(d) {
+  return d <= 1 + 1e-9 ? 1 : 0;
+}
+
+/**
  * ND do encontro, com o passo a passo.
  *
  * @param {{id?:string, nd:number, qtd?:number}[]} ameacas
+ * @param {{metodo?: 'ameacas'|'bestiario'}} [opcoes]
  * @returns {{nd:number, bruto:number, rotulo:string, grupos:object[], passos:string[], ignorados:Set<string>, base:object|null}}
  */
-export function calcularNDEncontro(ameacas) {
+export function calcularNDEncontro(ameacas, { metodo = metodoPadrao } = {}) {
+  const bestiario = metodo === 'bestiario';
   const validas = (ameacas ?? []).filter(a => a && a.nd > 0 && (a.qtd ?? 1) > 0);
   const passos = [];
   if (!validas.length) {
@@ -124,8 +147,9 @@ export function calcularNDEncontro(ameacas) {
     return { valor, membros: g.membros };
   });
 
-  // 2. Grupos que deram o mesmo ND se agrupam de novo, até não sobrar empate.
-  for (let volta = 0; volta < 20; volta++) {
+  // 2. Grupos que deram o mesmo ND se agrupam de novo, até não sobrar empate
+  //    (só no método do Ameaças de Arton).
+  for (let volta = 0; !bestiario && volta < 20; volta++) {
     const contagem = new Map();
     for (const g of grupos) {
       const k = chaveValor(g.valor);
@@ -153,7 +177,7 @@ export function calcularNDEncontro(ameacas) {
   for (const g of resto) {
     const d = base.valor - g.valor;
     g.diferenca = d;
-    g.soma = somaPorDiferenca(d);
+    g.soma = bestiario ? somaPorDiferencaBestiario(d) : somaPorDiferenca(d);
     g.papelNoCalculo = g.soma ? 'soma' : 'ignorado';
     if (!g.soma) g.membros.forEach(m => ignorados.add(m));
     total += g.soma;
@@ -181,13 +205,13 @@ function rotuloBruto(v) {
 /* ─── ND do grupo (alvo) ─────────────────────────────────────────────────── */
 
 /**
- * Ajuste pelo tamanho do grupo. O livro só diz "menos PJs ⇒ ND menor, mais
- * ⇒ maior". DECISÃO DO MÓDULO: a mesma escala do ND de encontro (dobrar o grupo
- * equivale a +2), arredondada: 2 PJs −2, 3 PJs −1, 5–6 PJs +1, 7–8 PJs +2.
+ * Ajuste pelo tamanho do grupo (Bestiário de Arton, p. 16): o desafio
+ * equilibrado tem ND igual ao nível médio, −1 por personagem abaixo de quatro e
+ * +1 por personagem acima.
  */
 export function ajusteTamanhoGrupo(nPJs) {
   if (!nPJs || nPJs < 1) return 0;
-  return Math.round(2 * Math.log2(nPJs / 4));
+  return nPJs - 4;
 }
 
 /** Quantidade de combates na aventura (AdA p. 9 / LB cap. 7). */
@@ -225,7 +249,7 @@ export function ndDoGrupo({ niveis = [], ritmo = 'normal', perfil = 'padrao', ma
   const base = Math.max(1, Math.round(media));
   const partes = [{ rotulo: `Nível médio (${n} PJ${n > 1 ? 's' : ''})`, valor: base }];
   const tam = ajusteTamanhoGrupo(n);
-  if (tam) partes.push({ rotulo: `Grupo de ${n} (o livro presume 4)`, valor: tam, convencao: true });
+  if (tam) partes.push({ rotulo: `Grupo de ${n} (±1 por personagem além ou aquém de 4)`, valor: tam });
   const r = RITMOS.find(x => x.id === ritmo)?.delta ?? 0;
   if (r) partes.push({ rotulo: 'Quantidade de combates', valor: r });
   const p = PERFIS_MESA.find(x => x.id === perfil)?.delta ?? 0;
@@ -238,24 +262,28 @@ export function ndDoGrupo({ niveis = [], ritmo = 'normal', perfil = 'padrao', ma
 /* ─── Dificuldade ────────────────────────────────────────────────────────── */
 
 /**
- * Faixas a partir do ND do grupo. O livro só fixa "ND do encontro = ND do
- * grupo ⇒ desafio justo" e "5+ abaixo do nível ⇒ irrelevante (sem XP)";
- * as demais fronteiras são DECISÃO DO MÓDULO.
+ * Faixas a partir do ND do grupo (Bestiário de Arton, p. 16, "Combates não
+ * equilibrados"): 2 abaixo é fácil, 1 abaixo levemente mais fácil, igual é
+ * equilibrado, 1 acima bastante difícil, 2 acima pode encerrar a campanha. O
+ * "irrelevante" vem do LB (cap. 8: 5 ou mais abaixo não rende XP); "massacre"
+ * (3 ou mais acima) é DECISÃO DO MÓDULO para o que passa da escala do livro.
  */
 export const FAIXAS = [
   { id: 'irrelevante', rotulo: 'Irrelevante', ate: -5, dica: 'ND 5 ou mais abaixo do nível do grupo: não rende XP (LB cap. 8).' },
-  { id: 'facil', rotulo: 'Fácil', ate: -2, dica: 'Bom para abrir a campanha ou encadear vários combates sem descanso.' },
-  { id: 'justo', rotulo: 'Desafio justo', ate: 0, dica: 'Gasta PV e PM, talvez derrube alguém, mas o grupo vence. O grupo aguenta 1 ou 2 destes antes de descansar.' },
-  { id: 'desafiador', rotulo: 'Desafiador', ate: 2, dica: 'Na faixa do "combate único" (+1/+2). Exige bom uso de recursos.' },
-  { id: 'mortal', rotulo: 'Mortal', ate: 4, dica: 'Chance real de baixas. Reserve para clímax ou para grupos muito otimizados.' },
-  { id: 'massacre', rotulo: 'Massacre', ate: Infinity, dica: 'Muito acima do grupo — vencer só com poder bruto é improvável.' }
+  { id: 'facil', rotulo: 'Fácil', ate: -2, dica: 'O grupo enfrenta de cinco a sete destes antes de descansar (Bestiário, p. 17).' },
+  { id: 'leve', rotulo: 'Levemente fácil', ate: -1, dica: 'O grupo enfrenta de três a quatro destes antes de descansar (Bestiário, p. 17).' },
+  { id: 'justo', rotulo: 'Equilibrado', ate: 0, dica: 'Gasta cerca de metade dos recursos do grupo. Ele aguenta um ou dois destes por dia.' },
+  { id: 'desafiador', rotulo: 'Bastante difícil', ate: 1, dica: 'Reserve para ocasiões especiais da história, ou para o combate único da aventura.' },
+  { id: 'mortal', rotulo: 'Mortal', ate: 2, dica: 'Pode encerrar a campanha. Só para o clímax, com o grupo descansado e preparado.' },
+  { id: 'massacre', rotulo: 'Massacre', ate: Infinity, dica: 'Acima da escala do livro: vencer só com poder bruto é improvável.' }
 ];
 
 export const ALVOS = [
   { id: 'facil', rotulo: 'Fácil', delta: -2 },
-  { id: 'justo', rotulo: 'Desafio justo', delta: 0 },
-  { id: 'desafiador', rotulo: 'Desafiador', delta: 2 },
-  { id: 'mortal', rotulo: 'Mortal', delta: 4 }
+  { id: 'leve', rotulo: 'Levemente fácil', delta: -1 },
+  { id: 'justo', rotulo: 'Equilibrado', delta: 0 },
+  { id: 'desafiador', rotulo: 'Bastante difícil', delta: 1 },
+  { id: 'mortal', rotulo: 'Mortal', delta: 2 }
 ];
 
 /** Diferença em "passos" de ND, tratando 1/4 e 1/2 como degraus abaixo do 1. */

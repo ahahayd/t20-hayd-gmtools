@@ -14,7 +14,7 @@ import { abrirBando, criarFichaBando, dadosDaBase, nomeDoBando } from './bando.m
 import { calcularBando, ESCALAS } from './dados-bando.mjs';
 import { abrirChefeFinal, aplicarChefeFinal, ehChefeFinal } from './chefe-final.mjs';
 import {
-  ORDEM_ND, ndNumero, ndRotulo, calcularNDEncontro, ndDoGrupo, classificar, ndAlvo,
+  ORDEM_ND, ndNumero, ndRotulo, calcularNDEncontro, ndDoGrupo, classificar, ndAlvo, definirMetodoComposto,
   FAIXAS, ALVOS, RITMOS, PERFIS_MESA, PAPEIS, parametros, validarFicha, calcularXP,
   encontrosAteSubir, ajustesChefeFinal, patamar, sugerir, avaliarCandidata, papelQueFalta,
   passosND, ESTRUTURAS, montarEstrutura, ndRecompensa, chanceDeAcerto, ajustesDeQuantidade,
@@ -1046,6 +1046,27 @@ async function abrirPelosControles() {
   });
   if (id) abrirCalculadoraEncontros({ folderId: id });
 }
+
+/**
+ * Método dos encontros com ameaças de ND diferentes: Ameaças de Arton (frações)
+ * ou Bestiário de Arton (desafios compostos). Vale para a calculadora e as sugestões.
+ */
+Hooks.once('init', () => {
+  game.settings.register(MODULE_ID, 'encontrosMetodoComposto', {
+    name: 'T20HaydGMTools.SettingMetodoCompostoName',
+    hint: 'T20HaydGMTools.SettingMetodoCompostoHint',
+    scope: 'world',
+    config: true,
+    type: String,
+    default: 'bestiario',
+    choices: {
+      bestiario: 'T20HaydGMTools.MetodoCompostoBestiario',
+      ameacas: 'T20HaydGMTools.MetodoCompostoAmeacas'
+    },
+    onChange: (valor) => definirMetodoComposto(valor)
+  });
+});
+Hooks.once('ready', () => definirMetodoComposto(game.settings.get(MODULE_ID, 'encontrosMetodoComposto')));
 
 /** Botão nos controles de token, ao lado do gerador de tesouros — só para o Mestre. */
 Hooks.on('getSceneControlButtons', controls => {

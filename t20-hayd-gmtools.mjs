@@ -1573,7 +1573,7 @@ const CATEGORIAS_CONFIG = [
   { rotulo: 'CatRolagens',    icone: 'fa-dice-d20',       chaves: ['jogadoresReroll', 'jogadoresManual', 'fontesRolagem'] },
   { rotulo: 'CatAutomacoes',  icone: 'fa-wand-sparkles',  chaves: ['automacoesEnabled', 'abrirDiarioAutomacoes'] },
   { rotulo: 'CatTesouros',    icone: 'fa-sack-dollar',    chaves: ['tesourosGeradorMenu', 'tesourosVinculosMenu', 'tesourosLivrosMenu', 'tesourosHomebrewMenu'] },
-  { rotulo: 'CatParty',       icone: 'fa-users',          chaves: ['partyManager', 'partySheetEnabled', 'visibility', 'requireConfirmation', 'chatMode', 'lojaCompat'] },
+  { rotulo: 'CatParty',       icone: 'fa-users',          chaves: ['partyManager', 'partySheetEnabled', 'visibility', 'requireConfirmation', 'chatMode', 'lojaCompat', 'encontrosMetodoComposto'] },
   // Os atributos iniciais são a primeira etapa do assistente: uma categoria só.
   { rotulo: 'CatCriacao',     icone: 'fa-wand-magic-sparkles', chaves: ['criacaoAtivo', 'criacaoAoCriar', 'criacaoDinheiroInicial', 'criacaoFontesMenu', 'atributosMetodoPadrao', 'atributosPontos', 'atributosMultiNegativos', 'atributosCustosMenu', 'atributosConversaoMenu', 'niveisAtivo'] },
   { rotulo: 'CatCombate',     icone: 'fa-swords',         chaves: ['investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'limitePm', 'cenaTormenta20', 'cenaTormentaDescanso', 'morteRegra', 'morteLesoes', 'morteFerimentoPermanente', 'morteDesafiando', 'morteDesafiandoCruel', 'morteMarcarMorto', 'ataquesMirados', 'efeitosCriticos', 'falhasCriticas', 'falhasCriticasTabela', 'perigosComplexos', 'extrairRecursos'] },
