@@ -200,3 +200,42 @@ export function ehUmNatural(dado) {
   const resultado = dado.results?.find((r) => r.active !== false)?.result ?? dado.total;
   return resultado === 1;
 }
+
+/**
+ * O que um ataque gera, pelas regras de Efeitos Críticos e Ataques Mirados
+ * (independentes ou juntas, HdA pp. 297-298):
+ *
+ *  - Efeitos Críticos ligado e acerto crítico: efeito crítico. Rola a
+ *    localização (1d10, Tabela 4-3) e a severidade (1d10 + mod). Se mirou, a
+ *    localização é a parte mirada e só a severidade rola.
+ *  - Mirou e não houve efeito crítico (regra desligada ou sem crítico): efeito
+ *    do ataque mirado, "se acertar e causar dano": a menor severidade da parte;
+ *    no crítico, a seguinte.
+ *  - 1 natural: erro automático, então nada de mirado; com Falhas Críticas
+ *    ligado, falha crítica.
+ *
+ * `anterior`: o que já existia (rerrolagem): efeito crítico ou falha já rolados
+ * continuam enquanto o ataque ainda for crítico / 1 natural.
+ */
+export function decidirEfeitos({ critico = false, umNatural = false, parteMirada = null, efeitosCriticos = false, falhasCriticas = false, mod = 0, anterior = {} }) {
+  const resultado = { parteMirada };
+  if (critico && efeitosCriticos) {
+    const ja = anterior.critico;
+    resultado.critico = ja && Number.isFinite(ja.d10Sev)
+      ? ja
+      : { parte: parteMirada, mirado: !!parteMirada, d10Local: null, lado: '', d10Sev: null, mod, linha: null };
+  } else if (parteMirada && !umNatural) {
+    resultado.mirado = { parte: parteMirada, critico: !!critico };
+  }
+  if (umNatural && falhasCriticas) {
+    resultado.falha = Number.isFinite(anterior.falha?.d100) ? anterior.falha : { d100: null };
+  }
+  return resultado;
+}
+
+/** Parte mirada guardada nos dados (inclusive no formato antigo). */
+export function parteMiradaDe(dados = {}) {
+  return dados.parteMirada ?? (dados.critico?.mirado ? dados.critico.parte : dados.mirado?.parte) ?? null;
+}
+
+export const temEfeitos = (dados = {}) => !!(dados.critico || dados.mirado || dados.falha);

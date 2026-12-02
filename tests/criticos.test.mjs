@@ -71,3 +71,37 @@ test('toda condição da tabela existe no sistema (ids corretos)', () => {
     }
   }
 });
+
+test('Efeitos Críticos e Ataques Mirados: sozinhos e juntos (HdA pp. 297-298)', async () => {
+  const { decidirEfeitos } = await import('../scripts/criticos.mjs');
+  // Só Efeitos Críticos, crítico: rola localização e severidade.
+  let r = decidirEfeitos({ critico: true, efeitosCriticos: true, mod: 2 });
+  assert.equal(r.critico.mirado, false);
+  assert.equal(r.critico.parte, null);
+  assert.equal(r.critico.mod, 2);
+  assert.equal(r.mirado, undefined);
+  // Só Efeitos Críticos, sem crítico: nada.
+  assert.deepEqual(decidirEfeitos({ critico: false, efeitosCriticos: true }), { parteMirada: null });
+  // Só Ataques Mirados, acerto normal: menor severidade.
+  r = decidirEfeitos({ critico: false, parteMirada: 'cabeca' });
+  assert.deepEqual(r.mirado, { parte: 'cabeca', critico: false });
+  // Só Ataques Mirados, crítico: severidade seguinte.
+  r = decidirEfeitos({ critico: true, parteMirada: 'perna', efeitosCriticos: false });
+  assert.deepEqual(r.mirado, { parte: 'perna', critico: true });
+  assert.equal(efeitoMirado({ coluna: 'corte', parte: 'perna', critico: true }).principal.texto, 'Caído');
+  // As duas, crítico: efeito crítico na parte mirada, rola só a severidade.
+  r = decidirEfeitos({ critico: true, parteMirada: 'braco', efeitosCriticos: true });
+  assert.equal(r.critico.mirado, true);
+  assert.equal(r.critico.parte, 'braco');
+  assert.equal(r.mirado, undefined);
+  // As duas, acerto sem crítico: o mirado continua valendo.
+  r = decidirEfeitos({ critico: false, parteMirada: 'braco', efeitosCriticos: true });
+  assert.deepEqual(r.mirado, { parte: 'braco', critico: false });
+  // 1 natural: erro automático, sem mirado; falha crítica se ligada.
+  r = decidirEfeitos({ umNatural: true, parteMirada: 'tronco', falhasCriticas: true });
+  assert.equal(r.mirado, undefined);
+  assert.deepEqual(r.falha, { d100: null });
+  // Rerrolagem: efeito crítico já rolado continua enquanto ainda for crítico.
+  const rolado = { parte: 'tronco', mirado: false, d10Local: 5, lado: '', d10Sev: 7, mod: 0, linha: 2 };
+  assert.equal(decidirEfeitos({ critico: true, efeitosCriticos: true, anterior: { critico: rolado } }).critico, rolado);
+});

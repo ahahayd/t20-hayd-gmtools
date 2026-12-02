@@ -18,7 +18,7 @@
 
 import {
   FERIMENTOS, GRAVIDADES, PENALIDADE_MIRADO, colunaDoDano, efeitoCritico, efeitoMirado, ladoDoD10,
-  linhaDaSeveridade, modificadorDeSeveridade, ordemDaGravidade, parteDoD10
+  decidirEfeitos, linhaDaSeveridade, modificadorDeSeveridade, ordemDaGravidade, parteDoD10, parteMiradaDe, temEfeitos
 } from './scripts/criticos.mjs';
 import { estadoDoAtaque } from './scripts/ataque.mjs';
 import { garantirLista, montarLinhaVirtual, registrarEfeitoVirtual } from './t20-hayd-manobra.mjs';
@@ -180,18 +180,17 @@ Hooks.on('preCreateChatMessage', (message) => {
   }
   miradoPendente = null;
 
-  const coluna = colunaDoDano(tipoDeDano(rolls));
-  const dados = { alvos: [...game.user.targets].map((alvo) => alvo.document.uuid), coluna };
-
-  if (critico && config('efeitosCriticos')) {
-    const mod = modificadorDeSeveridade(multiplicadorDoItem(message));
-    dados.critico = { parte: parteMirada, mirado: !!parteMirada, d10Local: null, lado: '', d10Sev: null, mod, linha: null };
-  } else if (parteMirada) {
-    dados.mirado = { parte: parteMirada, critico };
-  }
-  if (um && config('falhasCriticas')) dados.falha = { d100: null };
+  const dados = {
+    alvos: [...game.user.targets].map((alvo) => alvo.document.uuid),
+    coluna: colunaDoDano(tipoDeDano(rolls)),
+    ...decidirEfeitos({
+      critico, umNatural: um, parteMirada,
+      efeitosCriticos: !!config('efeitosCriticos'), falhasCriticas: !!config('falhasCriticas'),
+      mod: modificadorDeSeveridade(multiplicadorDoItem(message))
+    })
+  };
   // Vai para uma mensagem logo depois do ataque (o cartão de ataque fica limpo).
-  if (dados.critico || dados.mirado || dados.falha) message.updateSource({ [`flags.${MODULE_ID}.${FLAG_PENDENTE}`]: dados });
+  if (temEfeitos(dados)) message.updateSource({ [`flags.${MODULE_ID}.${FLAG_PENDENTE}`]: dados });
 });
 
 /** Quem rola os d10 do efeito crítico: quem atacou, pelo botão, ou o sistema sozinho. */
@@ -240,27 +239,18 @@ Hooks.on('updateChatMessage', async (message, mudancas, _opcoes, userId) => {
   // Cartões antigos guardavam no próprio ataque; os novos, na mensagem seguinte.
   const seguinte = message.getFlag(MODULE_ID, FLAG) ? message : mensagemSeguinte(message);
   const atuais = seguinte?.getFlag(MODULE_ID, FLAG) ?? message.getFlag(MODULE_ID, FLAG_PENDENTE) ?? {};
-  const novos = foundry.utils.deepClone(atuais);
-  novos.alvos ??= message.getFlag(MODULE_ID, 'alvosAtaque') ?? [];
-  novos.coluna ??= colunaDoDano(tipoDeDano(message.rolls ?? []));
-  const parteMirada = atuais.critico?.mirado ? atuais.critico.parte : atuais.mirado?.parte ?? null;
-  const critRolado = Number.isFinite(atuais.critico?.d10Sev);
-
-  if (estado.critico && config('efeitosCriticos') && !atuais.critico) {
-    novos.critico = { parte: parteMirada, mirado: !!parteMirada, d10Local: null, lado: '', d10Sev: null,
-      mod: modificadorDeSeveridade(multiplicadorDoItem(message)), linha: null };
-    delete novos.mirado;
-  } else if (!estado.critico && atuais.critico && !critRolado) {
-    delete novos.critico;
-    if (parteMirada) novos.mirado = { parte: parteMirada, critico: false };
-  } else if (novos.mirado) {
-    novos.mirado.critico = estado.critico;
-  }
-  if (estado.umNatural && config('falhasCriticas') && !atuais.falha) novos.falha = { d100: null };
-  else if (!estado.umNatural && atuais.falha && !Number.isFinite(atuais.falha.d100)) delete novos.falha;
-
+  // Mesma regra da criação, com o que já foi rolado preservado.
+  const novos = {
+    alvos: atuais.alvos ?? message.getFlag(MODULE_ID, 'alvosAtaque') ?? [],
+    coluna: atuais.coluna ?? colunaDoDano(tipoDeDano(message.rolls ?? [])),
+    ...decidirEfeitos({
+      critico: estado.critico, umNatural: estado.umNatural, parteMirada: parteMiradaDe(atuais),
+      efeitosCriticos: !!config('efeitosCriticos'), falhasCriticas: !!config('falhasCriticas'),
+      mod: modificadorDeSeveridade(multiplicadorDoItem(message)), anterior: atuais
+    })
+  };
   if (JSON.stringify(novos) === JSON.stringify(atuais) && seguinte) return;
-  const temAlgo = !!(novos.critico || novos.mirado || novos.falha);
+  const temAlgo = temEfeitos(novos);
   if (!seguinte) {
     if (temAlgo) await criarMensagemSeguinte(message, novos);
     return;
