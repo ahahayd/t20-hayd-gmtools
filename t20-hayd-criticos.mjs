@@ -17,8 +17,8 @@
  */
 
 import {
-  PENALIDADE_MIRADO, colunaDoDano, efeitoCritico, efeitoMirado, ehUmNatural, ladoDoD10, linhaDaSeveridade,
-  modificadorDeSeveridade, parteDoD10
+  FERIMENTOS, GRAVIDADES, PENALIDADE_MIRADO, colunaDoDano, efeitoCritico, efeitoMirado, ehUmNatural, ladoDoD10,
+  linhaDaSeveridade, modificadorDeSeveridade, ordemDaGravidade, parteDoD10
 } from './scripts/criticos.mjs';
 import { rolagemDeAtaque } from './scripts/ataque.mjs';
 import { ehCritico } from './scripts/fortificacao.mjs';
@@ -260,11 +260,100 @@ function celulaHtml(celula, rotulo) {
   return `<span class="t20g-critico-efeito">${esc(celula.texto)}</span>${rotulo ? ` <span class="t20g-critico-rotulo">${esc(rotulo)}</span>` : ''}`;
 }
 
-function botaoAplicar(celula, alvos) {
-  if (!game.user.isGM || !celula?.status || !alvos?.length) return '';
-  const nome = game.tormenta20?.conditions?.[celula.status]?.name ?? celula.texto;
-  return `<button type="button" class="t20g-critico-aplicar" data-status="${esc(celula.status)}">
-      <i class="fa-solid fa-person-falling-burst"></i> ${esc(t('CriticoAplicar', { condicao: game.i18n.localize(nome) }))}</button>`;
+/** O efeito da célula e, antes dele, os das severidades menores, que também valem. */
+function efeitosHtml(efeito) {
+  const anteriores = [...new Set(efeito.anteriores.map((c) => c.texto))].filter((tx) => tx !== efeito.principal.texto);
+  return `${celulaHtml(efeito.principal)}${anteriores.length
+    ? `<div class="t20g-critico-anteriores">${esc(t('CriticoCumulativos'))}: ${anteriores.map(esc).join(', ')}</div>` : ''}`;
+}
+
+/** Botão do Mestre: aplica nos alvos tudo o que o efeito impõe, de uma vez. */
+function botaoAplicarTudo(acoes, alvos, indice) {
+  if (!game.user.isGM || !alvos?.length || !acoes?.some((a) => a.tipo !== 'instantaneo')) return '';
+  return `<button type="button" class="t20g-critico-aplicar" data-acoes="${indice}">
+      <i class="fa-solid fa-person-falling-burst"></i> ${esc(t('CriticoAplicarTudo'))}</button>`;
+}
+
+const condicaoDoSistema = (id) => CONFIG.statusEffects?.find((s) => s.id === id);
+
+async function rodadasDe(valor) {
+  if (!valor) return null;
+  if (typeof valor === 'number') return valor;
+  return (await new Roll(String(valor)).evaluate({ allowInteractive: false })).total;
+}
+
+/** Duração em rodadas, contando a partir da rodada atual do combate. */
+function duracao(rodadas) {
+  return { rounds: rodadas, startRound: game.combat?.round ?? null, startTurn: game.combat?.turn ?? null, combat: game.combat?.id ?? null };
+}
+
+async function aplicarStatus(ator, id, rodadasBrutas) {
+  const condicao = condicaoDoSistema(id);
+  if (!condicao) return null;
+  const nome = game.i18n.localize(condicao.name ?? id);
+  const rodadas = await rodadasDe(rodadasBrutas);
+  if (ator.statuses?.has(id)) return nome;
+  const efeito = await ator.toggleStatusEffect(id, { active: true });
+  if (rodadas && efeito?.update) await efeito.update({ duration: duracao(rodadas) });
+  return rodadas ? `${nome} (${rodadas} ${t('CriticoRodadas')})` : nome;
+}
+
+/** Complicação de ferimento: um efeito na ficha, com a gravidade e como sai; a de gravidade menor é trocada. */
+async function aplicarFerimento(ator, { efeito: chave, gravidade }) {
+  const def = FERIMENTOS[chave];
+  if (!def) return null;
+  const nome = `${def.nome} (${gravidade})`;
+  const existente = ator.effects.find((e) => e.getFlag(MODULE_ID, 'ferimento')?.efeito === chave);
+  const atual = existente?.getFlag(MODULE_ID, 'ferimento')?.gravidade;
+  if (existente && ordemDaGravidade(atual) >= ordemDaGravidade(gravidade)) return existente.name;
+  if (existente) await existente.delete();
+  await ator.createEmbeddedDocuments('ActiveEffect', [paraOSistema({
+    name: nome,
+    img: def.img,
+    origin: ator.uuid,
+    description: `<p>${def.texto}</p><p><em>${GRAVIDADES[gravidade] ?? ''}</em></p>`,
+    changes: def.mudancas,
+    flags: { [MODULE_ID]: { ferimento: { efeito: chave, gravidade } } }
+  })]);
+  if (def.status) await aplicarStatus(ator, def.status);
+  return nome;
+}
+
+/** Efeito sem condição do sistema (vulnerabilidade ao tipo de dano, braço inutilizado...). */
+async function aplicarEfeitoSolto(ator, { nome, rodadas: rodadasBrutas }) {
+  const rodadas = await rodadasDe(rodadasBrutas);
+  if (ator.effects.some((e) => e.name === nome)) return nome;
+  await ator.createEmbeddedDocuments('ActiveEffect', [paraOSistema({
+    name: nome,
+    img: 'icons/svg/daze.svg',
+    origin: ator.uuid,
+    ...(rodadas ? { duration: duracao(rodadas) } : {}),
+    flags: { [MODULE_ID]: { efeitoCritico: true } }
+  })]);
+  return rodadas ? `${nome} (${rodadas} ${t('CriticoRodadas')})` : nome;
+}
+
+/** Aplica nos alvos tudo o que o efeito impõe e avisa o que foi feito. */
+async function aplicarTudo(acoes, alvos) {
+  const resumo = [];
+  for (const uuid of alvos ?? []) {
+    const ator = (await fromUuid(uuid))?.actor;
+    if (!ator) continue;
+    const feitos = [];
+    for (let acao of acoes) {
+      if (acao.tipo === 'sorteio') {
+        const dado = (await new Roll('1d6').evaluate({ allowInteractive: false })).total;
+        acao = dado % 2 === 0 ? acao.par : acao.impar;
+        feitos.push(`d6 ${dado}`);
+      }
+      if (acao.tipo === 'status') feitos.push(await aplicarStatus(ator, acao.status, acao.rodadas));
+      else if (acao.tipo === 'ferimento') feitos.push(await aplicarFerimento(ator, acao));
+      else if (acao.tipo === 'efeito') feitos.push(await aplicarEfeitoSolto(ator, acao));
+    }
+    const lista = feitos.filter(Boolean);
+    if (lista.length) resumo.push(`${ator.name}: ${lista.join(', ')}`);
+  }
+  if (resumo.length) ui.notifications.info(t('CriticoAplicado', { lista: resumo.join(' · ') }));
 }
 
 Hooks.on('renderChatMessageHTML', (message, html) => {
@@ -275,6 +364,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   if (!card || card.querySelector('.t20g-criticos')) return;
 
   const partes = [];
+  // Ações de cada botão "Aplicar tudo", pelo índice no data-acoes.
+  const grupos = [];
   const fortificado = (message.getFlag(MODULE_ID, 'fortificacaoCritico') ?? []);
   const todosIgnoram = fortificado.length && fortificado.every((f) => f.ignora);
 
@@ -284,20 +375,18 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
     const efeito = dados.coluna ? efeitoCritico({ coluna: dados.coluna, parte: c.parte, linha: c.linha }) : null;
     const local = c.d10Local ? `d10 ${c.d10Local}` : t('CriticoMirado');
     const sev = `d10 ${c.d10Sev}${c.mod ? ` +${c.mod}` : ''}`;
-    let corpo = efeito
-      ? `${celulaHtml(efeito.principal)}${efeito.anteriores.length ? `<div class="t20g-critico-anteriores">${esc(t('CriticoCumulativos'))}: ${efeito.anteriores.map((e) => esc(e.texto)).join(', ')}</div>` : ''}`
-      : esc(t('CriticoSemColuna'));
+    let corpo = efeito ? efeitosHtml(efeito) : esc(t('CriticoSemColuna'));
     if (todosIgnoram) corpo = `<s>${corpo}</s> <em>${esc(t('CriticoFortificacao'))}</em>`;
     partes.push(`<div class="t20g-critico-linha"><i class="fa-solid fa-burst"></i>
         <strong>${esc(t('CriticoTitulo'))}:</strong> ${esc(nomeParte)} (${esc(local)}), ${esc(t('CriticoSeveridade'))} ${c.d10Sev + c.mod} (${esc(sev)})
-        <div>${corpo}</div>${todosIgnoram ? '' : botaoAplicar(efeito?.principal, dados.alvos)}</div>`);
+        <div>${corpo}</div>${todosIgnoram ? '' : botaoAplicarTudo(efeito?.acoes, dados.alvos, grupos.push(efeito?.acoes ?? []) - 1)}</div>`);
   }
   if (dados.mirado) {
     const efeito = dados.coluna ? efeitoMirado({ coluna: dados.coluna, parte: dados.mirado.parte, critico: dados.mirado.critico }) : null;
     partes.push(`<div class="t20g-critico-linha"><i class="fa-solid fa-crosshairs"></i>
         <strong>${esc(t('MiradoTitulo', { parte: t(`MiradoParte.${dados.mirado.parte}`) }))}:</strong>
-        ${esc(t('MiradoSeAcertar'))} ${efeito ? celulaHtml(efeito.principal) : esc(t('CriticoSemColuna'))}
-        ${botaoAplicar(efeito?.principal, dados.alvos)}</div>`);
+        ${esc(t('MiradoSeAcertar'))} ${efeito ? efeitosHtml(efeito) : esc(t('CriticoSemColuna'))}
+        ${botaoAplicarTudo(efeito?.acoes, dados.alvos, grupos.push(efeito?.acoes ?? []) - 1)}</div>`);
   }
   if (dados.falha) {
     const rolou = Number.isFinite(dados.falha.d100);
@@ -319,11 +408,12 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bloco.innerHTML = partes.join('');
   bloco.querySelectorAll('.t20g-critico-aplicar').forEach((botao) => botao.addEventListener('click', async (evento) => {
     evento.preventDefault();
-    for (const uuid of dados.alvos ?? []) {
-      const ator = (await fromUuid(uuid))?.actor;
-      if (ator && !ator.statuses?.has(botao.dataset.status)) await ator.toggleStatusEffect(botao.dataset.status, { active: true });
-    }
     botao.disabled = true;
+    try { await aplicarTudo(grupos[Number(botao.dataset.acoes)] ?? [], dados.alvos); }
+    catch (err) {
+      console.error(`${MODULE_ID} | Falha ao aplicar o efeito crítico`, err);
+      botao.disabled = false;
+    }
   }));
   bloco.querySelector('.t20g-falha-rolar')?.addEventListener('click', async (evento) => {
     evento.preventDefault();
