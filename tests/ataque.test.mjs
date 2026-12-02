@@ -22,3 +22,9 @@ test('margem de crítico: do dado, ou da arma quando a rolagem refeita perdeu a 
   assert.equal(estadoDoAtaque(msg).critico, true);
   assert.equal(estadoDoAtaque({ flags: { tormenta20: { itemData: {} } }, rolls: [refeita] }).critico, false);
 });
+
+test('a margem do cartão (a que o sistema usa no dano) vence a do dado', async () => {
+  const { estadoDoAtaque } = await import('../scripts/ataque.mjs');
+  const rolagem = { options: { type: 'attack' }, dice: [{ faces: 20, options: { critical: 20 }, results: [{ result: 19, active: true }] }] };
+  assert.equal(estadoDoAtaque({ flags: { tormenta20: { itemData: { criticoM: 19 } } }, rolls: [rolagem] }).critico, true);
+});

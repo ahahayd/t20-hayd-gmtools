@@ -12,13 +12,15 @@ export function rolagemDeAtaque(message) {
 }
 
 /**
- * Margem de crítico do ataque. A rolagem refeita (rerrolagem, resultado
- * inserido à mão) perde `dice[0].options.critical`; aí vale a margem da arma
- * gravada no cartão (`tormenta20.itemData.criticoM`). Sem nada, 20.
+ * Margem de crítico do ataque, pela MESMA regra que o sistema usa para
+ * multiplicar o dano: a margem da arma gravada no cartão
+ * (`tormenta20.itemData.criticoM`, já com os efeitos de uso aplicados). Só sem
+ * ela vale a do dado; sem nada, 20. Assim o efeito crítico aparece sempre que
+ * o dano sai como crítico.
  */
 export function margemDeCritico(message, rolagem) {
-  return Number(rolagem?.dice?.[0]?.options?.critical)
-    || Number(message?.flags?.tormenta20?.itemData?.criticoM)
+  return Number(message?.flags?.tormenta20?.itemData?.criticoM)
+    || Number(rolagem?.dice?.[0]?.options?.critical)
     || 20;
 }
 
