@@ -41,7 +41,6 @@ function config(chave) {
   catch { return null; }
 }
 
-const aleatorio = (faces) => Math.ceil(CONFIG.Dice.randomUniform() * faces) || 1;
 
 /* ─── Ataque mirado na janela de uso ─────────────────────────────────────── */
 
@@ -163,16 +162,56 @@ Hooks.on('preCreateChatMessage', (message) => {
   const dados = { alvos: [...game.user.targets].map((alvo) => alvo.document.uuid), coluna };
 
   if (critico && config('efeitosCriticos')) {
-    const d10Local = parteMirada ? null : aleatorio(10);
-    const parte = parteMirada ?? parteDoD10(d10Local);
-    const d10Sev = aleatorio(10);
     const mod = modificadorDeSeveridade(multiplicadorDoItem(message));
-    dados.critico = { parte, d10Local, lado: d10Local ? ladoDoD10(d10Local) : '', d10Sev, mod, linha: linhaDaSeveridade(d10Sev + mod) };
+    dados.critico = { parte: parteMirada, mirado: !!parteMirada, d10Local: null, lado: '', d10Sev: null, mod, linha: null };
   } else if (parteMirada) {
     dados.mirado = { parte: parteMirada, critico };
   }
   if (um && config('falhasCriticas')) dados.falha = { d100: null };
   if (dados.critico || dados.mirado || dados.falha) message.updateSource({ [`flags.${MODULE_ID}.${FLAG}`]: dados });
+});
+
+/** Quem rola os d10 do efeito crítico: quem atacou, pelo botão, ou o sistema sozinho. */
+const rolagemCriticoAutomatica = () => config('efeitosCriticosRolagem') === 'auto';
+
+/**
+ * Rola os d10 do efeito crítico: localização (menos no ataque mirado, que já
+ * tem a parte) e severidade. São rolagens de verdade: o Dice So Nice anima e,
+ * no modo do jogador, a entrada manual de dados vale.
+ */
+async function rolarCritico(message, { automatico = false } = {}) {
+  const dados = message.getFlag(MODULE_ID, FLAG);
+  const c = dados?.critico;
+  if (!c || Number.isFinite(c.d10Sev) || !message.isOwner) return;
+  const opcoes = automatico ? { allowInteractive: false } : {};
+  const rolagens = [];
+  let { parte, d10Local, lado } = c;
+  if (!c.mirado) {
+    const local = await new Roll('1d10').evaluate(opcoes);
+    rolagens.push(local);
+    d10Local = local.total;
+    parte = parteDoD10(d10Local);
+    lado = ladoDoD10(d10Local);
+  }
+  const severidade = await new Roll('1d10').evaluate(opcoes);
+  rolagens.push(severidade);
+  if (game.dice3d) {
+    const sussurro = message.whisper?.length ? message.whisper : null;
+    await Promise.all(rolagens.map((r) => game.dice3d.showForRoll(r, game.user, true, sussurro, message.blind)));
+  }
+  const d10Sev = severidade.total;
+  await message.setFlag(MODULE_ID, FLAG, {
+    ...dados,
+    critico: { ...c, parte, d10Local, lado, d10Sev, linha: linhaDaSeveridade(d10Sev + c.mod) }
+  });
+}
+
+// Modo automático: quem atacou rola assim que o cartão aparece.
+Hooks.on('createChatMessage', (message, _opcoes, userId) => {
+  if (userId !== game.user.id || !rolagemCriticoAutomatica()) return;
+  const c = message.getFlag?.(MODULE_ID, FLAG)?.critico;
+  if (!c || Number.isFinite(c.d10Sev)) return;
+  rolarCritico(message, { automatico: true }).catch((err) => console.error(`${MODULE_ID} | Falha ao rolar o efeito crítico`, err));
 });
 
 /**
@@ -369,7 +408,18 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   const fortificado = (message.getFlag(MODULE_ID, 'fortificacaoCritico') ?? []);
   const todosIgnoram = fortificado.length && fortificado.every((f) => f.ignora);
 
-  if (dados.critico) {
+  if (dados.critico && !Number.isFinite(dados.critico.d10Sev)) {
+    const c = dados.critico;
+    const quem = c.mirado ? t('CriticoRolarSoSeveridade') : t('CriticoRolarAmbos');
+    let corpo;
+    if (rolagemCriticoAutomatica()) corpo = `<em>${esc(t('CriticoRolando'))}</em>`;
+    else if (message.isOwner) {
+      corpo = `<button type="button" class="t20g-critico-rolar"><i class="fa-solid fa-dice"></i> ${esc(t('CriticoRolar'))}</button>
+        <div class="t20g-critico-anteriores">${esc(quem)}</div>`;
+    } else corpo = `<em>${esc(t('CriticoAguardando'))}</em>`;
+    partes.push(`<div class="t20g-critico-linha"><i class="fa-solid fa-burst"></i>
+        <strong>${esc(t('CriticoTitulo'))}${c.mirado ? ` (${esc(t(`MiradoParte.${c.parte}`))})` : ''}</strong> <div>${corpo}</div></div>`);
+  } else if (dados.critico) {
     const c = dados.critico;
     const nomeParte = `${t(`MiradoParte.${c.parte}`)}${c.lado ? ` ${t(`CriticoLado.${c.lado}`)}` : ''}`;
     const efeito = dados.coluna ? efeitoCritico({ coluna: dados.coluna, parte: c.parte, linha: c.linha }) : null;
@@ -415,6 +465,16 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
       botao.disabled = false;
     }
   }));
+  bloco.querySelector('.t20g-critico-rolar')?.addEventListener('click', async (evento) => {
+    evento.preventDefault();
+    const botao = evento.currentTarget;
+    botao.disabled = true;
+    try { await rolarCritico(message); }
+    catch (err) {
+      console.error(`${MODULE_ID} | Falha ao rolar o efeito crítico`, err);
+      botao.disabled = false;
+    }
+  });
   bloco.querySelector('.t20g-falha-rolar')?.addEventListener('click', async (evento) => {
     evento.preventDefault();
     const botao = evento.currentTarget;
@@ -441,6 +501,18 @@ Hooks.once('init', () => {
       default: false
     });
   }
+  game.settings.register(MODULE_ID, 'efeitosCriticosRolagem', {
+    name: 'T20HaydGMTools.SettingEfeitosCriticosRolagemName',
+    hint: 'T20HaydGMTools.SettingEfeitosCriticosRolagemHint',
+    scope: 'world',
+    config: true,
+    type: String,
+    choices: {
+      jogador: 'T20HaydGMTools.CriticoRolagemJogador',
+      auto: 'T20HaydGMTools.CriticoRolagemAuto'
+    },
+    default: 'jogador'
+  });
   game.settings.register(MODULE_ID, 'falhasCriticasTabela', {
     name: 'T20HaydGMTools.SettingFalhasCriticasTabelaName',
     hint: 'T20HaydGMTools.SettingFalhasCriticasTabelaHint',

@@ -18,8 +18,8 @@ const MENU = 'regrasOpcionaisMenu';
 const GRUPOS = [
   { rotulo: 'RegrasGrupoCombate', icone: 'fa-swords', chaves: ['manobraUso', 'flanqueamento', 'investida', 'posicaoElevada', 'camuflagem', 'fortificacao', 'chancesModo', 'limitePm', 'ataquesMirados', 'penalidadeArmaduraUso'] },
   {
-    rotulo: 'RegrasGrupoCriticos', icone: 'fa-burst', chaves: ['efeitosCriticos', 'falhasCriticas', 'falhasCriticasTabela'],
-    depende: { falhasCriticasTabela: 'falhasCriticas' }
+    rotulo: 'RegrasGrupoCriticos', icone: 'fa-burst', chaves: ['efeitosCriticos', 'efeitosCriticosRolagem', 'falhasCriticas', 'falhasCriticasTabela'],
+    depende: { efeitosCriticosRolagem: 'efeitosCriticos', falhasCriticasTabela: 'falhasCriticas' }
   },
   {
     rotulo: 'RegrasGrupoMorte', icone: 'fa-skull', chaves: ['morteRegra', 'morteLesoes', 'morteFerimentoPermanente', 'morteDesafiando', 'morteDesafiandoCruel', 'morteMarcarMorto'],
