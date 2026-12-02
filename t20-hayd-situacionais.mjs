@@ -9,15 +9,15 @@
  *
  * - Investida (LB p. 235): +2 no ataque corpo a corpo, vem desmarcada. O −2
  *   na Defesa até o próximo turno fica por conta do jogador.
- * - Posição elevada (LB p. 239): +2 no ataque à distância. Com disparo ou
- *   arremesso, vem marcada quando o token está mais alto que todos os alvos.
+ * - Posição elevada (LB p. 239): +2 no ataque, em qualquer arma (corpo a
+ *   corpo também). Vem marcada quando o token está mais alto que todos os alvos.
  *
  * A regra está em scripts/situacionais.mjs.
  */
 
 import {
   ID_EFEITO_ELEVADA, ID_EFEITO_INVESTIDA, dadosDoEfeitoDeElevada, dadosDoEfeitoDeInvestida,
-  ehCorpoACorpo, ehSoADistancia, estaElevado, podeSerADistancia
+  ehCorpoACorpo, estaElevado
 } from './scripts/situacionais.mjs';
 import {
   garantirLista, montarLinhaVirtual, registrarEfeitoVirtual, registrarFiltroDeEfeito
@@ -60,8 +60,8 @@ const EFEITOS = [
     setting: 'posicaoElevada',
     nome: 'PosicaoElevada',
     dados: dadosDoEfeitoDeElevada,
-    usa: (item) => podeSerADistancia(item.system?.proposito),
-    marcado: (item) => ehSoADistancia(item.system?.proposito) && elevadoContraOsAlvos(item)
+    usa: () => true,
+    marcado: (item) => elevadoContraOsAlvos(item)
   }
 ];
 

@@ -55,7 +55,7 @@
     "SettingInvestidaHint": "Linha Investida (+2 no ataque) na janela de uso de armas corpo a corpo. O −2 na Defesa fica com o jogador.",
     "Investida": "Investida",
     "SettingElevadaName": "Posição elevada na janela de uso",
-    "SettingElevadaHint": "Linha Posição elevada (+2 no ataque) em armas à distância. Vem marcada quando seu token está mais alto que os alvos.",
+    "SettingElevadaHint": "Linha Posição elevada (+2 no ataque) em todas as armas. Vem marcada quando seu token está mais alto que os alvos.",
     "PosicaoElevada": "Posição elevada",
     "CatCombate": "Combate e regras",
     "SettingCamuflagemName": "Camuflagem e chance de falha",

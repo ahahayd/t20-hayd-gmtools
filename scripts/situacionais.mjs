@@ -51,7 +51,7 @@ export function dadosDoEfeitoDeInvestida({ nome, origem }) {
   return efeitoDeAtaque({ id: ID_EFEITO_INVESTIDA, nome, origem, img: 'icons/svg/thrust.svg', bonus: 2 });
 }
 
-/** Posição elevada: +2 no ataque à distância. */
+/** Posição elevada: +2 no ataque (qualquer arma). */
 export function dadosDoEfeitoDeElevada({ nome, origem }) {
   return efeitoDeAtaque({ id: ID_EFEITO_ELEVADA, nome, origem, img: 'icons/svg/upgrade.svg', bonus: 2 });
 }
