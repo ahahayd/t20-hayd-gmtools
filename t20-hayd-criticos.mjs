@@ -306,10 +306,14 @@ function efeitosHtml(efeito) {
     ? `<div class="t20g-critico-anteriores">${esc(t('CriticoCumulativos'))}: ${anteriores.map(esc).join(', ')}</div>` : ''}`;
 }
 
-/** Botão do Mestre: aplica nos alvos tudo o que o efeito impõe, de uma vez. */
+/**
+ * Botão do Mestre: aplica tudo o que o efeito impõe, de uma vez. Vale para os
+ * alvos do ataque; sem eles, para os tokens que o Mestre marcar na hora.
+ */
 function botaoAplicarTudo(acoes, alvos, indice) {
-  if (!game.user.isGM || !alvos?.length || !acoes?.some((a) => a.tipo !== 'instantaneo')) return '';
-  return `<button type="button" class="t20g-critico-aplicar" data-acoes="${indice}">
+  if (!game.user.isGM || !acoes?.some((a) => a.tipo !== 'instantaneo')) return '';
+  const dica = alvos?.length ? t('CriticoAplicarDicaAlvos', { n: alvos.length }) : t('CriticoAplicarDicaMarcados');
+  return `<button type="button" class="t20g-critico-aplicar" data-acoes="${indice}" data-tooltip="${esc(dica)}">
       <i class="fa-solid fa-person-falling-burst"></i> ${esc(t('CriticoAplicarTudo'))}</button>`;
 }
 
@@ -459,7 +463,12 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bloco.querySelectorAll('.t20g-critico-aplicar').forEach((botao) => botao.addEventListener('click', async (evento) => {
     evento.preventDefault();
     botao.disabled = true;
-    try { await aplicarTudo(grupos[Number(botao.dataset.acoes)] ?? [], dados.alvos); }
+    const alvos = dados.alvos?.length ? dados.alvos : [...game.user.targets].map((alvo) => alvo.document.uuid);
+    if (!alvos.length) {
+      botao.disabled = false;
+      return ui.notifications.warn(t('CriticoSemAlvos'));
+    }
+    try { await aplicarTudo(grupos[Number(botao.dataset.acoes)] ?? [], alvos); }
     catch (err) {
       console.error(`${MODULE_ID} | Falha ao aplicar o efeito crítico`, err);
       botao.disabled = false;
