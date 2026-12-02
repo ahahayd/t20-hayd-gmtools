@@ -427,6 +427,8 @@ async function aplicarFerimento(ator, { efeito: chave, gravidade }) {
     origin: ator.uuid,
     description: `<p>${def.texto}</p><p><em>${GRAVIDADES[gravidade] ?? ''}</em></p>`,
     changes: def.mudancas,
+    // Temporário de 999 rodadas: fica entre os efeitos temporários e com ícone no token.
+    duration: { rounds: 999 },
     flags: { [MODULE_ID]: { ferimento: { efeito: chave, gravidade } } }
   })]);
   if (def.status) await aplicarStatus(ator, def.status);
