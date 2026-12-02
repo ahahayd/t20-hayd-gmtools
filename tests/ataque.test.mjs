@@ -13,3 +13,12 @@ test('cartão de item com d20 de ataque é ataque; sem d20, não', () => {
   assert.equal(rolagemDeAtaque({ flags: { tormenta20: { itemData: {} } }, rolls: [d20, dano] }), d20);
   assert.equal(rolagemDeAtaque({ flags: { tormenta20: { itemData: {} } }, rolls: [dano] }), null);
 });
+
+test('margem de crítico: do dado, ou da arma quando a rolagem refeita perdeu a margem', async () => {
+  const { estadoDoAtaque, margemDeCritico } = await import('../scripts/ataque.mjs');
+  const refeita = { options: { type: 'attack' }, dice: [{ faces: 20, options: {}, results: [{ result: 19, active: true }] }] };
+  const msg = { flags: { tormenta20: { itemData: { criticoM: 19 } } }, rolls: [refeita] };
+  assert.equal(margemDeCritico(msg, refeita), 19);
+  assert.equal(estadoDoAtaque(msg).critico, true);
+  assert.equal(estadoDoAtaque({ flags: { tormenta20: { itemData: {} } }, rolls: [refeita] }).critico, false);
+});

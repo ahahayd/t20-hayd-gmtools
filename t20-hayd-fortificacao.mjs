@@ -12,8 +12,8 @@
  * scripts/fortificacao.mjs.
  */
 
-import { FLAG_FORTIFICACAO, ehCritico, fortificacaoTotal } from './scripts/fortificacao.mjs';
-import { rolagemDeAtaque } from './scripts/ataque.mjs';
+import { FLAG_FORTIFICACAO, fortificacaoTotal } from './scripts/fortificacao.mjs';
+import { estadoDoAtaque } from './scripts/ataque.mjs';
 import { postarAviso } from './t20-hayd-chances.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
@@ -64,17 +64,32 @@ Hooks.on('renderActorResistanceConfig', (app, html) => {
 /* ─── Aviso do d100 depois do ataque crítico ─────────────────────────────── */
 
 // Só no cliente de quem atacou: é ele quem tem os alvos marcados.
-Hooks.on('createChatMessage', async (message, _opcoes, userId) => {
-  if (userId !== game.user.id || !ativo() || !game.user.targets.size) return;
-  const ataque = rolagemDeAtaque(message);
-  if (!ataque || !ehCritico(ataque.dice?.[0])) return;
-
+/** Posta o aviso de fortificação de um ataque crítico (uma vez por cartão). */
+async function avisarFortificacao(message, alvos) {
+  if (!ativo() || !alvos.length || message.getFlag(MODULE_ID, 'fortificacaoAvisada')) return;
+  if (!estadoDoAtaque(message)?.critico) return;
   const linhas = [];
-  for (const alvo of game.user.targets) {
+  for (const alvo of alvos) {
     const chance = fortificacaoDoAtor(alvo.actor);
-    if (chance) linhas.push({ nome: alvo.document.name, tokenUuid: alvo.document.uuid, chance });
+    if (chance) linhas.push({ nome: alvo.name, tokenUuid: alvo.uuid, chance });
   }
+  if (!linhas.length) return;
+  await message.setFlag(MODULE_ID, 'fortificacaoAvisada', true);
   await postarAviso('fortificacao', message, linhas);
+}
+
+// Só no cliente de quem atacou: é ele quem tem os alvos marcados.
+Hooks.on('createChatMessage', async (message, _opcoes, userId) => {
+  if (userId !== game.user.id || !game.user.targets.size) return;
+  await avisarFortificacao(message, [...game.user.targets].map((alvo) => alvo.document));
+});
+
+// Rolagem refeita que virou crítico: avisa com os alvos guardados no ataque.
+Hooks.on('updateChatMessage', async (message, mudancas, _opcoes, userId) => {
+  if (userId !== game.user.id || !('rolls' in mudancas)) return;
+  const uuids = message.getFlag(MODULE_ID, 'alvosAtaque') ?? [];
+  const alvos = uuids.map((uuid) => fromUuidSync(uuid)).filter(Boolean);
+  await avisarFortificacao(message, alvos);
 });
 
 Hooks.once('init', () => {

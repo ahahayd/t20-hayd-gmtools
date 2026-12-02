@@ -17,11 +17,10 @@
  */
 
 import {
-  FERIMENTOS, GRAVIDADES, PENALIDADE_MIRADO, colunaDoDano, efeitoCritico, efeitoMirado, ehUmNatural, ladoDoD10,
+  FERIMENTOS, GRAVIDADES, PENALIDADE_MIRADO, colunaDoDano, efeitoCritico, efeitoMirado, ladoDoD10,
   linhaDaSeveridade, modificadorDeSeveridade, ordemDaGravidade, parteDoD10
 } from './scripts/criticos.mjs';
-import { rolagemDeAtaque } from './scripts/ataque.mjs';
-import { ehCritico } from './scripts/fortificacao.mjs';
+import { estadoDoAtaque } from './scripts/ataque.mjs';
 import { garantirLista, montarLinhaVirtual, registrarEfeitoVirtual } from './t20-hayd-manobra.mjs';
 import { paraOSistema } from './scripts/versao.mjs';
 
@@ -145,11 +144,11 @@ function multiplicadorDoItem(message) {
 
 Hooks.on('preCreateChatMessage', (message) => {
   const rolls = message.rolls ?? [];
-  const ataque = rolagemDeAtaque(message);
-  if (!ataque) return;
-  const dado = ataque.dice?.[0];
-  const critico = ehCritico(dado);
-  const um = ehUmNatural(dado);
+  const estado = estadoDoAtaque(message);
+  if (!estado) return;
+  const { critico, umNatural: um } = estado;
+  // Alvos do ataque, para quem precisar deles depois (fortificação após rerrolagem).
+  message.updateSource({ [`flags.${MODULE_ID}.alvosAtaque`]: [...game.user.targets].map((alvo) => alvo.document.uuid) });
 
   let parteMirada = null;
   const atorId = ChatMessage.getSpeakerActor(message.speaker)?.id;
@@ -205,6 +204,56 @@ async function rolarCritico(message, { automatico = false } = {}) {
     critico: { ...c, parte, d10Local, lado, d10Sev, linha: linhaDaSeveridade(d10Sev + c.mod) }
   });
 }
+
+/*
+ * Rolagem refeita depois de criada (rerrolagem, resultado inserido à mão): o
+ * crítico e a falha crítica são recalculados. Roda no cliente de quem mudou.
+ */
+Hooks.on('updateChatMessage', async (message, mudancas, _opcoes, userId) => {
+  if (userId !== game.user.id || !('rolls' in mudancas)) return;
+  const estado = estadoDoAtaque(message);
+  if (!estado) return;
+  const atuais = message.getFlag(MODULE_ID, FLAG) ?? {};
+  const novos = foundry.utils.deepClone(atuais);
+  novos.alvos ??= message.getFlag(MODULE_ID, 'alvosAtaque') ?? [];
+  novos.coluna ??= colunaDoDano(tipoDeDano(message.rolls ?? []));
+  const parteMirada = atuais.critico?.mirado ? atuais.critico.parte : atuais.mirado?.parte ?? null;
+  const critRolado = Number.isFinite(atuais.critico?.d10Sev);
+
+  if (estado.critico && config('efeitosCriticos') && !atuais.critico) {
+    novos.critico = { parte: parteMirada, mirado: !!parteMirada, d10Local: null, lado: '', d10Sev: null,
+      mod: modificadorDeSeveridade(multiplicadorDoItem(message)), linha: null };
+    delete novos.mirado;
+  } else if (!estado.critico && atuais.critico && !critRolado) {
+    delete novos.critico;
+    if (parteMirada) novos.mirado = { parte: parteMirada, critico: false };
+  } else if (novos.mirado) {
+    novos.mirado.critico = estado.critico;
+  }
+  if (estado.umNatural && config('falhasCriticas') && !atuais.falha) novos.falha = { d100: null };
+  else if (!estado.umNatural && atuais.falha && !Number.isFinite(atuais.falha.d100)) delete novos.falha;
+
+  if (JSON.stringify(novos) === JSON.stringify(atuais)) return;
+  await message.unsetFlag(MODULE_ID, FLAG);
+  if (novos.critico || novos.mirado || novos.falha) await message.setFlag(MODULE_ID, FLAG, novos);
+  if (novos.critico && !atuais.critico && rolagemCriticoAutomatica()) await rolarCritico(message, { automatico: true });
+});
+
+/*
+ * Verde do crítico: o destaque do sistema depende da margem gravada no dado,
+ * que a rolagem refeita perde. Marca o total do ataque (e o bloco da UI).
+ */
+Hooks.on('renderChatMessageHTML', (message, html) => {
+  const estado = estadoDoAtaque(message);
+  if (!estado?.critico && !estado?.umNatural) return;
+  const raiz = html instanceof HTMLElement ? html : html?.[0];
+  const indice = (message.rolls ?? []).indexOf(estado.rolagem);
+  const total = raiz?.querySelectorAll?.('.dice-total')?.[indice];
+  if (!total) return;
+  const classes = estado.critico ? ['success', 'critical'] : ['failure', 'fumble'];
+  total.classList.add(...classes);
+  total.closest('.t20a-rolagem')?.classList.add(estado.critico ? 't20a-rolagem--critico' : 't20a-rolagem--falha');
+});
 
 // Modo automático: quem atacou rola assim que o cartão aparece.
 Hooks.on('createChatMessage', (message, _opcoes, userId) => {
