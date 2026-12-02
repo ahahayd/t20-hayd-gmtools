@@ -1,6 +1,8 @@
 /* --- Combate: manobras, quebrar e modificadores situacionais ------------- */
 
 select.t20g-manobra-tipo { width: auto; height: 22px; margin-left: 6px; font-weight: 400; }
+/* As opções têm fundo escuro fixo: o realce do navegador precisa ser o escuro. */
+select.t20g-manobra-tipo, select.t20g-mirado-parte { color-scheme: dark; }
 select.t20g-manobra-tipo[hidden] { display: none; }
 /* Opções da lista: cor explícita (o tema deixava o texto preto no hover, sobre fundo escuro). */
 select.t20g-manobra-tipo option,
@@ -54,6 +56,7 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-limite-pm span { flex: 1; }
 .t20g-limite-pm.t20g-limite-pm-acima { color: #c0392b; font-weight: 700; opacity: 1; }
 .t20g-limite-pm-config { cursor: pointer; }
+.t20g-limite-pm-icone { color: #c0392b; margin-right: 4px; align-self: center; cursor: help; }
 
 /* Aba Tormenta 20 da configuração da cena. */
 .t20g-cena-terrenos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 12px; }

@@ -121,6 +121,28 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   app.setPosition?.({ height: 'auto' });
 });
 
+/*
+ * No cartão do chat: custo acima do limite ganha um ícone de alerta ao lado do
+ * botão de gastar PM. O limite é recalculado do item e do ator do cartão.
+ */
+Hooks.on('renderChatMessageHTML', (message, html) => {
+  if (!ativo()) return;
+  const raiz = html instanceof HTMLElement ? html : html?.[0];
+  const botao = raiz?.querySelector?.('button.chat-spend-mana');
+  if (!botao || raiz.querySelector('.t20g-limite-pm-icone')) return;
+  const custo = Number(botao.value);
+  const ator = ChatMessage.getSpeakerActor(message.speaker);
+  const id = raiz.querySelector('[data-item-id]')?.dataset.itemId;
+  const item = id ? ator?.items?.get(id) : null;
+  if (!(custo > 0) || !item) return;
+  const limite = limiteDoUso(item);
+  if (limite === null || custo <= limite) return;
+  const icone = document.createElement('i');
+  icone.className = 'fa-solid fa-triangle-exclamation t20g-limite-pm-icone';
+  icone.dataset.tooltip = t('LimitePmAcima', { total: custo, limite });
+  botao.before(icone);
+});
+
 Hooks.once('init', () => {
   game.settings.register(MODULE_ID, SETTING, {
     name: 'T20HaydGMTools.SettingLimitePmName',
