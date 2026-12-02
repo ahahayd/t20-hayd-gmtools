@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ID_EFEITO_DESAFIANDO, ID_EFEITO_FORA, ID_EFEITO_LESOES, ID_EFEITO_MORIBUNDO, atributoDoD6, caiuA0, cdDeMorte,
-  dadosDoEfeitoDeLesoes, lesoesRecuperadas, limiteDeMorte, patamar, resultadoDoTesteDeMorte
+  lesoesRecuperadas, mudancaDasLesoes, novaPenalidade, penalidadeDasLesoes, limiteDeMorte, patamar, resultadoDoTesteDeMorte
 } from '../scripts/morte.mjs';
 
 test('ids fixos têm 16 caracteres', () => {
@@ -44,9 +44,13 @@ test('cair a 0 só conta quando vinha de positivo', () => {
   assert.equal(caiuA0({ antes: 5, depois: 1 }), false);
 });
 
-test('lesões: −2 por lesão em todas as perícias', () => {
-  const dados = dadosDoEfeitoDeLesoes({ nome: 'L', quantidade: 3 });
-  assert.deepEqual(dados.changes[0], { key: 'system.pericias.*.bonus', mode: 2, value: '-6', priority: 20 });
+test('lesões: −2 por lesão a partir da penalidade gravada (edição à mão respeitada)', () => {
+  assert.deepEqual(mudancaDasLesoes(-6), { key: 'system.pericias.*.bonus', mode: 2, value: '-6', priority: 20 });
+  assert.equal(novaPenalidade(0, 1), -2);
+  assert.equal(novaPenalidade(-3, 1), -5);
+  assert.equal(novaPenalidade(-3, -2), 0);
+  assert.equal(penalidadeDasLesoes({ changes: [mudancaDasLesoes(-4)] }), -4);
+  assert.equal(penalidadeDasLesoes(null), 0);
 });
 
 test('descanso recupera lesões só em condição normal ou melhor', () => {

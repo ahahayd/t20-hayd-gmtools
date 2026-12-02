@@ -63,15 +63,33 @@ export function caiuA0({ antes, depois }) {
   return Number(antes) > 0 && Number(depois) <= 0;
 }
 
-/** Efeito das lesões: −2 por lesão em todas as perícias. */
-export function dadosDoEfeitoDeLesoes({ nome, quantidade, img = 'icons/svg/blood.svg' }) {
-  return {
-    _id: ID_EFEITO_LESOES,
-    name: nome,
-    img,
-    changes: [{ key: 'system.pericias.*.bonus', mode: 2, value: String(-2 * quantidade), priority: 20 }],
-    flags: { 't20-hayd-gmtools': { lesoes: quantidade } }
-  };
+/**
+ * Lesões viram uma condição ("lesao") com uma penalidade em todas as perícias.
+ * A penalidade gravada no efeito é a referência: cada lesão soma −2 ao valor
+ * que estiver lá, e o descanso tira 2 por lesão recuperada. Assim, quem editar
+ * o valor à mão (Mestre ou jogador) não perde a edição.
+ */
+export const STATUS_LESAO = 'lesao';
+export const CHAVE_LESAO = 'system.pericias.*.bonus';
+export const PENALIDADE_POR_LESAO = 2;
+/** Lesão é um efeito temporário: 999 rodadas (some com o descanso, não com o tempo). */
+export const DURACAO_LESAO = { rounds: 999 };
+
+/** Penalidade atual gravada num efeito de lesões (0 se não houver). */
+export function penalidadeDasLesoes(efeito) {
+  const mudanca = (efeito?.changes ?? []).find((c) => c.key === CHAVE_LESAO);
+  const valor = Number(mudanca?.value);
+  return Number.isFinite(valor) ? Math.min(0, valor) : 0;
+}
+
+/** Nova penalidade depois de `lesoes` lesões a mais (negativo: recuperadas). Nunca passa de 0. */
+export function novaPenalidade(atual, lesoes) {
+  return Math.min(0, (Number(atual) || 0) - PENALIDADE_POR_LESAO * lesoes);
+}
+
+/** Mudança do efeito de lesões com a penalidade dada. */
+export function mudancaDasLesoes(penalidade) {
+  return { key: CHAVE_LESAO, mode: 2, value: String(penalidade), priority: 20 };
 }
 
 /** Ferimento permanente: −1 no atributo, até ser curado (Desejo, Intervenção Divina). */

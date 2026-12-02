@@ -24,7 +24,8 @@
 
 import {
   FLAG_MORIBUNDO, ID_EFEITO_DESAFIANDO, ID_EFEITO_FORA, ID_EFEITO_LESOES, ID_EFEITO_MORIBUNDO, atributoDoD6, caiuA0,
-  cdDeMorte, dadosDoEfeitoDeLesoes, dadosDoFerimentoPermanente, lesoesRecuperadas, limiteDeMorte, patamar,
+  CHAVE_LESAO, DURACAO_LESAO, STATUS_LESAO, cdDeMorte, dadosDoFerimentoPermanente, lesoesRecuperadas, limiteDeMorte, mudancaDasLesoes,
+  novaPenalidade, patamar, penalidadeDasLesoes,
   resultadoDoTesteDeMorte
 } from './scripts/morte.mjs';
 import { FLAG_LIMITE } from './scripts/limite-pm.mjs';
@@ -70,18 +71,34 @@ async function status(ator, id, ativo = true) {
 
 /* ─── Lesões e ferimentos permanentes ────────────────────────────────────── */
 
+/** O efeito de lesões do ator (a condição, ou o efeito antigo com id fixo). */
+const efeitoDeLesoes = (ator) => ator.effects.find((e) => e.statuses?.has(STATUS_LESAO) || e.id === ID_EFEITO_LESOES);
+
+const nomeDasLesoes = (penalidade) => t('MorteLesoesNome', { penalidade: String(penalidade).replace('-', '−') });
+
+/**
+ * Soma (ou tira, com `delta` negativo) lesões. Parte da penalidade que estiver
+ * no efeito, então uma edição à mão é respeitada. Devolve a penalidade nova.
+ */
 async function somarLesoes(ator, delta) {
-  const efeito = ator.effects.get(ID_EFEITO_LESOES);
-  const atual = Number(efeito?.getFlag(MODULE_ID, 'lesoes')) || 0;
-  const nova = Math.max(0, atual + delta);
-  if (nova === atual) return atual;
+  let efeito = efeitoDeLesoes(ator);
+  const atual = penalidadeDasLesoes(efeito);
+  const nova = novaPenalidade(atual, delta);
+  if (nova === atual && efeito) return atual;
   if (!nova) {
     await efeito?.delete();
     return 0;
   }
-  const dados = dadosDoEfeitoDeLesoes({ nome: t('MorteLesoesNome', { n: nova }), quantidade: nova });
-  if (efeito) await efeito.update({ name: dados.name, changes: dados.changes, [`flags.${MODULE_ID}.lesoes`]: nova });
-  else await ator.createEmbeddedDocuments('ActiveEffect', [dados], { keepId: true });
+  if (!efeito) {
+    const criado = CONFIG.statusEffects.some((s) => s.id === STATUS_LESAO)
+      ? await ator.toggleStatusEffect(STATUS_LESAO, { active: true })
+      : (await ator.createEmbeddedDocuments('ActiveEffect', [{ name: nomeDasLesoes(nova), img: 'icons/svg/blood.svg', statuses: [STATUS_LESAO], duration: { ...DURACAO_LESAO } }]))[0];
+    efeito = criado?.update ? criado : efeitoDeLesoes(ator);
+  }
+  const outras = (efeito.changes ?? []).filter((c) => c.key !== CHAVE_LESAO);
+  // Efeito antigo, sem duração: vira temporário. Duração editada à mão fica como está.
+  const duracao = efeito.duration?.rounds ? {} : { duration: { ...DURACAO_LESAO } };
+  await efeito.update({ name: nomeDasLesoes(nova), changes: [...outras, mudancaDasLesoes(nova)], statuses: [STATUS_LESAO], ...duracao });
   return nova;
 }
 
@@ -98,9 +115,9 @@ async function ferimentoPermanente(ator) {
 /** Lesão da regra, ou ferimento permanente quando a mesa usa a variante. */
 async function ferir(ator) {
   if (config('morteFerimentoPermanente')) return ferimentoPermanente(ator);
-  const total = await somarLesoes(ator, 1);
-  await mensagem(ator, `<i class="fa-solid fa-droplet"></i> ${esc(t('MorteLesaoChat', { nome: ator.name, n: total, penalidade: 2 * total }))}`);
-  return total;
+  const penalidade = await somarLesoes(ator, 1);
+  await mensagem(ator, `<i class="fa-solid fa-droplet"></i> ${esc(t('MorteLesaoChat', { nome: ator.name, penalidade: String(penalidade).replace('-', '−') }))}`);
+  return penalidade;
 }
 
 /* ─── Morte Alternativa ──────────────────────────────────────────────────── */
@@ -333,6 +350,30 @@ Hooks.on('updateCombat', async (combate, mudancas) => {
 
 /* ─── Descanso tira lesões ───────────────────────────────────────────────── */
 
+/*
+ * Condição "Lesão" no HUD do token e na ficha (só com a regra de Lesões
+ * ligada). Ligar no HUD aplica uma lesão (−2); o valor pode ser editado no
+ * efeito, e o nome acompanha a penalidade.
+ */
+Hooks.once('setup', () => {
+  if (!config('morteLesoes') || CONFIG.statusEffects.some((s) => s.id === STATUS_LESAO)) return;
+  CONFIG.statusEffects.push({
+    id: STATUS_LESAO,
+    name: 'T20HaydGMTools.MorteLesaoCondicao',
+    img: 'icons/svg/blood.svg',
+    description: '<p>Penalidade em todas as perícias: −2 por lesão (Heróis de Arton, p. 304). Edite o valor no efeito para ajustar. Cada noite de sono em condição normal ou melhor tira uma lesão (duas com cuidados prolongados).</p>',
+    changes: [mudancaDasLesoes(-2)],
+    duration: { ...DURACAO_LESAO }
+  });
+});
+
+// Editou a penalidade à mão: o nome acompanha.
+Hooks.on('preUpdateActiveEffect', (efeito, mudancas) => {
+  if (!efeito.statuses?.has(STATUS_LESAO) || !mudancas.changes || 'name' in mudancas) return;
+  const penalidade = penalidadeDasLesoes({ changes: mudancas.changes });
+  if (penalidade) mudancas.name = nomeDasLesoes(penalidade);
+});
+
 Hooks.once('setup', () => {
   const proto = CONFIG.Actor?.documentClass?.prototype;
   if (!proto || proto._t20gMorteDescanso || typeof proto.descanso !== 'function') return;
@@ -340,9 +381,11 @@ Hooks.once('setup', () => {
   proto.descanso = async function (modificador = 1, modPV = 0, modPM = 0, curaCP = false, ...resto) {
     const retorno = await original.call(this, modificador, modPV, modPM, curaCP, ...resto);
     const tirar = lesoesRecuperadas({ qualidade: modificador, cuidadosProlongados: !!curaCP });
-    if (tirar && this.effects?.has(ID_EFEITO_LESOES) && this.isOwner) {
-      const restantes = await somarLesoes(this, -tirar);
-      const aviso = t('MorteLesaoDescanso', { nome: this.name, n: restantes });
+    if (tirar && efeitoDeLesoes(this) && this.isOwner) {
+      const restante = await somarLesoes(this, -tirar);
+      const aviso = restante
+        ? t('MorteLesaoDescanso', { nome: this.name, penalidade: String(restante).replace('-', '−') })
+        : t('MorteLesaoCurada', { nome: this.name });
       if (typeof retorno === 'string') return `${retorno} ${aviso}`;
       ui.notifications.info(aviso);
     }
