@@ -56,13 +56,17 @@ const pv = (ator) => Number(ator?.system?.attributes?.pv?.value) || 0;
 const pvMax = (ator) => Number(ator?.system?.attributes?.pv?.max) || 0;
 const ehPersonagem = (ator) => ator?.type === 'character';
 
-async function mensagem(ator, html, flags = {}) {
+async function mensagem(ator, html, flags = {}, { whisper } = {}) {
   return ChatMessage.create({
     content: `<div class="t20g-morte-chat">${html}</div>`,
     speaker: ChatMessage.getSpeaker({ actor: ator }),
+    ...(whisper ? { whisper } : {}),
     flags: { [MODULE_ID]: flags }
   });
 }
+
+/** Donos do personagem e Mestres: quem vê os sussurros do ferimento permanente. */
+const donosEMestres = (ator) => game.users.filter((u) => u.isGM || ator.testUserPermission(u, 'OWNER')).map((u) => u.id);
 
 async function status(ator, id, ativo = true) {
   if (!!ator.statuses?.has(id) === ativo) return;
@@ -102,14 +106,40 @@ async function somarLesoes(ator, delta) {
   return nova;
 }
 
+const FLAG_FERIMENTO = 'ferimentoPendente';
+
+/**
+ * Ferimento permanente: um sussurro para o dono e o Mestre, com o botão para
+ * rolar o d6 do atributo. Nada é aplicado antes da rolagem.
+ */
 async function ferimentoPermanente(ator) {
+  await mensagem(ator, `<i class="fa-solid fa-bone"></i> ${esc(t('MorteFerimentoPendente', { nome: ator.name }))}
+    <button type="button" class="t20g-morte-ferimento"><i class="fa-solid fa-dice"></i> ${esc(t('MorteFerimentoRolar'))}</button>`,
+  { [FLAG_FERIMENTO]: { actorUuid: ator.uuid } }, { whisper: donosEMestres(ator) });
+}
+
+/** Efeito do ferimento que veio desta mensagem (se já foi rolado). */
+const ferimentoDaMensagem = (ator, mensagemId) => ator?.effects?.find((e) => e.getFlag(MODULE_ID, 'ferimentoMensagem') === mensagemId);
+
+/**
+ * Rola o d6 (de verdade: espera o Dice So Nice terminar) e só então aplica o
+ * −1 no atributo. O efeito guarda de qual mensagem veio, para não aplicar duas vezes.
+ */
+async function rolarFerimento(message, dados) {
+  const ator = await fromUuid(dados.actorUuid);
+  if (!ator?.isOwner) return ui.notifications.warn(t('MorteTesteSemPermissao'));
+  if (ferimentoDaMensagem(ator, message.id)) return null;
   const rolagem = await new Roll('1d6').evaluate();
+  if (game.dice3d) await game.dice3d.showForRoll(rolagem, game.user, true, message.whisper?.length ? message.whisper : null, false);
+  if (ferimentoDaMensagem(ator, message.id)) return null;
   const atributo = atributoDoD6(rolagem.total);
-  const nomeAtributo = CONFIG.T20?.atributos?.[atributo] ?? atributo;
-  await ator.createEmbeddedDocuments('ActiveEffect', [
-    dadosDoFerimentoPermanente({ nome: t('MorteFerimentoNome', { atributo: nomeAtributo }), atributo })
-  ]);
-  await mensagem(ator, `<i class="fa-solid fa-bone"></i> ${esc(t('MorteFerimentoChat', { nome: ator.name, d6: rolagem.total, atributo: nomeAtributo }))}`);
+  const nomeAtributo = game.i18n.localize(CONFIG.T20?.atributos?.[atributo] ?? atributo);
+  const efeito = dadosDoFerimentoPermanente({ nome: t('MorteFerimentoNome', { atributo: nomeAtributo }), atributo });
+  efeito.flags[MODULE_ID].ferimentoMensagem = message.id;
+  await ator.createEmbeddedDocuments('ActiveEffect', [efeito]);
+  await mensagem(ator, `<i class="fa-solid fa-bone"></i> ${esc(t('MorteFerimentoChat', { nome: ator.name, d6: rolagem.total, atributo: nomeAtributo }))}`,
+    {}, { whisper: donosEMestres(ator) });
+  return nomeAtributo;
 }
 
 /** Lesão da regra, ou ferimento permanente quando a mesa usa a variante. */
@@ -395,6 +425,35 @@ Hooks.once('setup', () => {
 });
 
 /* ─── Cartão do teste ─────────────────────────────────────────────────────── */
+
+// Botão do ferimento permanente: some quando o atributo já foi rolado.
+Hooks.on('renderChatMessageHTML', (message, html) => {
+  const dados = message.getFlag?.(MODULE_ID, FLAG_FERIMENTO);
+  if (!dados) return;
+  const raiz = html?.querySelector ? html : html?.[0];
+  const botao = raiz?.querySelector('.t20g-morte-ferimento');
+  if (!botao) return;
+  const ator = fromUuidSync(dados.actorUuid);
+  const feito = ferimentoDaMensagem(ator, message.id);
+  if (feito || !ator?.isOwner) {
+    botao.replaceWith(Object.assign(document.createElement('em'), {
+      textContent: feito ? feito.name : t('MorteFerimentoAguardando')
+    }));
+    return;
+  }
+  botao.addEventListener('click', async (evento) => {
+    evento.preventDefault();
+    botao.disabled = true;
+    try {
+      const nome = await rolarFerimento(message, dados);
+      if (nome) botao.replaceWith(Object.assign(document.createElement('em'), { textContent: t('MorteFerimentoNome', { atributo: nome }) }));
+      else botao.disabled = false;
+    } catch (err) {
+      console.error(`${MODULE_ID} | Ferimento permanente`, err);
+      botao.disabled = false;
+    }
+  });
+});
 
 Hooks.on('renderChatMessageHTML', (message, html) => {
   const dados = message.getFlag?.(MODULE_ID, FLAG_TESTE);
