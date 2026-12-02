@@ -15,6 +15,7 @@
 
 import { ID_EFEITO_FLANCO } from './scripts/flanco.mjs';
 import { ID_EFEITO_ELEVADA, ID_EFEITO_INVESTIDA } from './scripts/situacionais.mjs';
+import { idsOcultos } from './scripts/janela-uso-ocultar.mjs';
 
 const t = (chave) => game.i18n.localize(`T20HaydGMTools.${chave}`);
 
@@ -62,6 +63,14 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   const lista = form?.querySelector?.('.aprimoramentos-list');
   if (!lista) return;
   ordenarTopo(lista);
+  // Linhas que o jogador escondeu (Gerenciar automações): somem e não se aplicam.
+  for (const id of idsOcultos(item?.actor)) {
+    const linha = lista.querySelector(`input[name="aprs.${id}.aplica"]`)?.closest('li');
+    if (!linha) continue;
+    linha.classList.add('t20g-oculto');
+    const caixa = linha.querySelector('input[type=checkbox]');
+    if (caixa) caixa.checked = caixa.defaultChecked = false;
+  }
   // Armas: "Melhorias e encantos"; magias: "Aprimoramentos" (os da própria magia).
   const rotulo = { arma: 'CategoriaMelhorias', magia: 'CategoriaAprimoramentos' }[item?.type];
   if (!rotulo || lista.querySelector('.t20g-categoria')) return;

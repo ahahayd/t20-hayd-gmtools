@@ -76,6 +76,7 @@ import {
   registrarEstudo,
   desfazerEstudo
 } from './estudar-adversario.mjs';
+import * as ocultarUso from '../janela-uso-ocultar.mjs';
 import {
   PROGRESSAO_MARCA,
   nivelDaMarca,
@@ -4043,7 +4044,8 @@ function gruposDoPainelContadores(ator) {
 function temConteudoPainelContadores(ator) {
   return gruposDoPainelContadores(ator).length > 0
     || automacoesAtivasCancelaveis(ator).length > 0
-    || venenos.temVenenos(ator);
+    || venenos.temVenenos(ator)
+    || ocultarUso.opcoesDoAtor(ator).length > 0;
 }
 
 function htmlLinhaPainelContadores(linha) {
@@ -4102,6 +4104,7 @@ function htmlPainelContadores(ator) {
       game.i18n.localize('T20HaydGMTools.VenenoPainelAjuda'),
       linhasDeVeneno
     ) : ''}
+    ${ocultarUso.htmlSecao(ator)}
     ${grupos.map((grupo) => secao(
       foundry.utils.escapeHTML(grupo.titulo),
       '',
@@ -4206,7 +4209,8 @@ async function abrirPainelContadores(ator) {
         callback: (_ev, botao) => ({
           edicoes: lerEdicoesPainelContadores(botao.form),
           cancelamentos: lerCancelamentosPainelContadores(botao.form),
-          edicoesVenenos: venenos.lerPainel(botao.form)
+          edicoesVenenos: venenos.lerPainel(botao.form),
+          ocultar: ocultarUso.lerSecao(botao.form)
         })
       },
       {
@@ -4217,8 +4221,12 @@ async function abrirPainelContadores(ator) {
     ]
   });
   if (!alteracoes || typeof alteracoes !== 'object') return;
-  const { edicoes = [], cancelamentos = [], edicoesVenenos = [] } = alteracoes;
-  if (!edicoes.length && !cancelamentos.length && !edicoesVenenos.length) return;
+  const { edicoes = [], cancelamentos = [], edicoesVenenos = [], ocultar = null } = alteracoes;
+  const mudouOcultar = await ocultarUso.aplicarSecao(ator, ocultar);
+  if (!edicoes.length && !cancelamentos.length && !edicoesVenenos.length) {
+    if (mudouOcultar) ui.notifications.info(game.i18n.localize('T20HaydGMTools.OcultarSalvo'));
+    return;
+  }
 
   const total = await aplicarEdicoesPainelContadores(ator, edicoes)
     + await venenos.aplicarPainel(ator, edicoesVenenos);
