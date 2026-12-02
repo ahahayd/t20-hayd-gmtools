@@ -2,6 +2,17 @@
 
 select.t20g-manobra-tipo { width: auto; height: 22px; margin-left: 6px; font-weight: 400; }
 select.t20g-manobra-tipo[hidden] { display: none; }
+/* Opções da lista: cor explícita (o tema deixava o texto preto no hover, sobre fundo escuro). */
+select.t20g-manobra-tipo option,
+select.t20g-mirado-parte option {
+  color: var(--color-text-primary, #e8e6e3);
+  background-color: var(--color-cool-5, #1e1e24);
+}
+select.t20g-manobra-tipo option:hover, select.t20g-manobra-tipo option:checked, select.t20g-manobra-tipo option:focus,
+select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, select.t20g-mirado-parte option:focus {
+  color: var(--color-text-light-highlight, #fff);
+  background-color: var(--color-cool-3, #3a3a44);
+}
 
 .t20g-manobra-resultado {
   margin: 4px 0;
