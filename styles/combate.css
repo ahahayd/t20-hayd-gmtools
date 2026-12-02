@@ -251,3 +251,4 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-recurso-cartao-acao select { flex: 1; min-width: 0; }
 .t20g-recurso-cartao-acao button { flex: none; width: auto; margin: 0; }
 .t20g-recurso-cartao-dica { margin: 0; font-size: 0.85em; opacity: 0.75; }
+.t20g-criticos-mensagem:empty { display: none; }

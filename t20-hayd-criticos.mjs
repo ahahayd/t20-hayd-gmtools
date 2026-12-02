@@ -26,6 +26,29 @@ import { paraOSistema } from './scripts/versao.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const FLAG = 'criticos';
+/** No ataque: o que vai para a mensagem seguinte. Na mensagem seguinte: de qual ataque ela veio. */
+const FLAG_PENDENTE = 'criticosPendentes';
+const FLAG_DE = 'criticosDe';
+
+/** Mensagem seguinte de um ataque: efeito crítico, ataque mirado e falha crítica, com os botões. */
+async function criarMensagemSeguinte(ataque, dados) {
+  return ChatMessage.create({
+    speaker: ataque.speaker,
+    whisper: ataque.whisper ?? [],
+    blind: ataque.blind ?? false,
+    content: '<div class="t20g-criticos-mensagem"></div>',
+    flags: { [MODULE_ID]: { [FLAG]: dados, [FLAG_DE]: ataque.id } }
+  });
+}
+
+const mensagemSeguinte = (ataque) => game.messages.find((m) => m.getFlag(MODULE_ID, FLAG_DE) === ataque.id);
+
+// Quem atacou cria a mensagem seguinte assim que o ataque aparece.
+Hooks.on('createChatMessage', async (message, _opcoes, userId) => {
+  if (userId !== game.user.id) return;
+  const dados = message.getFlag?.(MODULE_ID, FLAG_PENDENTE);
+  if (dados) await criarMensagemSeguinte(message, dados);
+});
 const ID_MEMBRO = 't20gMiradoMembro';
 const ID_CABECA = 't20gMiradoCabeca';
 const VALIDADE_MS = 15000;
@@ -167,7 +190,8 @@ Hooks.on('preCreateChatMessage', (message) => {
     dados.mirado = { parte: parteMirada, critico };
   }
   if (um && config('falhasCriticas')) dados.falha = { d100: null };
-  if (dados.critico || dados.mirado || dados.falha) message.updateSource({ [`flags.${MODULE_ID}.${FLAG}`]: dados });
+  // Vai para uma mensagem logo depois do ataque (o cartão de ataque fica limpo).
+  if (dados.critico || dados.mirado || dados.falha) message.updateSource({ [`flags.${MODULE_ID}.${FLAG_PENDENTE}`]: dados });
 });
 
 /** Quem rola os d10 do efeito crítico: quem atacou, pelo botão, ou o sistema sozinho. */
@@ -213,7 +237,9 @@ Hooks.on('updateChatMessage', async (message, mudancas, _opcoes, userId) => {
   if (userId !== game.user.id || !('rolls' in mudancas)) return;
   const estado = estadoDoAtaque(message);
   if (!estado) return;
-  const atuais = message.getFlag(MODULE_ID, FLAG) ?? {};
+  // Cartões antigos guardavam no próprio ataque; os novos, na mensagem seguinte.
+  const seguinte = message.getFlag(MODULE_ID, FLAG) ? message : mensagemSeguinte(message);
+  const atuais = seguinte?.getFlag(MODULE_ID, FLAG) ?? message.getFlag(MODULE_ID, FLAG_PENDENTE) ?? {};
   const novos = foundry.utils.deepClone(atuais);
   novos.alvos ??= message.getFlag(MODULE_ID, 'alvosAtaque') ?? [];
   novos.coluna ??= colunaDoDano(tipoDeDano(message.rolls ?? []));
@@ -233,10 +259,16 @@ Hooks.on('updateChatMessage', async (message, mudancas, _opcoes, userId) => {
   if (estado.umNatural && config('falhasCriticas') && !atuais.falha) novos.falha = { d100: null };
   else if (!estado.umNatural && atuais.falha && !Number.isFinite(atuais.falha.d100)) delete novos.falha;
 
-  if (JSON.stringify(novos) === JSON.stringify(atuais)) return;
-  await message.unsetFlag(MODULE_ID, FLAG);
-  if (novos.critico || novos.mirado || novos.falha) await message.setFlag(MODULE_ID, FLAG, novos);
-  if (novos.critico && !atuais.critico && rolagemCriticoAutomatica()) await rolarCritico(message, { automatico: true });
+  if (JSON.stringify(novos) === JSON.stringify(atuais) && seguinte) return;
+  const temAlgo = !!(novos.critico || novos.mirado || novos.falha);
+  if (!seguinte) {
+    if (temAlgo) await criarMensagemSeguinte(message, novos);
+    return;
+  }
+  if (!temAlgo && seguinte !== message) return seguinte.delete();
+  await seguinte.unsetFlag(MODULE_ID, FLAG);
+  if (temAlgo) await seguinte.setFlag(MODULE_ID, FLAG, novos);
+  if (novos.critico && !atuais.critico && rolagemCriticoAutomatica()) await rolarCritico(seguinte, { automatico: true });
 });
 
 /*
