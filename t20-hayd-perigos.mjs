@@ -18,6 +18,7 @@
  */
 
 import { acoesEmHtml, chaveDoTeste, lerPerigo } from './scripts/perigos.mjs';
+import { getPartyFolderIds, getPartyMembers } from './t20-hayd-management.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const SETTING = 'perigosComplexos';
@@ -244,6 +245,12 @@ async function editarAcao(acao = null) {
   }).catch(() => null);
 }
 
+/** Grupos configurados na Gestão de Grupos (vazio se o mundo não usa grupos). */
+function grupos() {
+  try { return getPartyFolderIds(); }
+  catch { return []; }
+}
+
 const abertos = new Map();
 
 class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
@@ -368,9 +375,12 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       <section>
         <h3 class="t20g-rotulo t20g-pg-secao">${esc(t('PerigoParticipantes'))}</h3>
         ${linhas ? `<ul class="t20g-pg-participantes">${linhas}</ul>` : `<p class="t20g-apoio">${esc(t('PerigoSemParticipantes'))}</p>`}
+        ${gm ? `<p class="t20g-apoio t20g-pg-arraste"><i class="fa-solid fa-hand-pointer"></i> ${esc(t('PerigoArrasteDica'))}</p>` : ''}
       </section>
       ${gm ? `<footer class="t20g-pg-rodape">
-        <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="adicionar"><i class="fa-solid fa-user-plus"></i> ${esc(t('PerigoAdicionar'))}</button>
+        ${grupos().length
+          ? `<button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="grupo"><i class="fa-solid fa-users"></i> ${esc(t('PerigoSelecionarGrupo'))}</button>`
+          : `<button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="adicionar"><i class="fa-solid fa-user-plus"></i> ${esc(t('PerigoAdicionar'))}</button>`}
         <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="importar"><i class="fa-solid fa-paste"></i> ${esc(t('PerigoImportar'))}</button>
         <span class="t20g-cresce"></span>
         <button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--fantasma" data-acao="zerar"><i class="fa-solid fa-rotate-left"></i> ${esc(t('PerigoZerar'))}</button>
@@ -380,6 +390,12 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
 
   _replaceHTML(resultado, conteudo) {
     conteudo.replaceChildren(resultado);
+    // Arrastar personagens do diretório de atores para dentro da janela: entram um a um.
+    if (game.user.isGM && !this._arrasteLigado) {
+      this._arrasteLigado = true;
+      this.element.addEventListener('dragover', (ev) => ev.preventDefault());
+      this.element.addEventListener('drop', (ev) => this.aoSoltar(ev).catch((err) => console.error(`${MODULE_ID} | Monitor de perigo`, err)));
+    }
     const erro = (err) => console.error(`${MODULE_ID} | Monitor de perigo`, err);
     conteudo.querySelectorAll('[data-acao]').forEach((el) => el.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -415,6 +431,20 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       estado.notas = ev.currentTarget.value;
       await this.salvar(estado);
     });
+  }
+
+  /** Ator (ou token) solto na janela vira participante. */
+  async aoSoltar(ev) {
+    ev.preventDefault();
+    const dados = foundry.applications.ux.TextEditor.implementation.getDragEventData(ev);
+    if (!['Actor', 'Token'].includes(dados?.type) || !dados.uuid) return;
+    const doc = await fromUuid(dados.uuid).catch(() => null);
+    const ator = doc?.documentName === 'Token' ? doc.actor : doc;
+    if (!ator || ator.documentName !== 'Actor') return;
+    const estado = this.estado;
+    if (estado.participantes.includes(ator.uuid)) return;
+    estado.participantes.push(ator.uuid);
+    await this.salvar(estado);
   }
 
   /** Declara a ação de um participante. Jogador manda pelo Mestre conectado. */
@@ -460,6 +490,28 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         estado.participantes = estado.participantes.filter((p) => p !== uuid);
         delete estado.declaracoes[uuid];
         break;
+      case 'grupo': {
+        const ids = grupos();
+        let escolhido = ids[0];
+        if (ids.length > 1) {
+          escolhido = await foundry.applications.api.DialogV2.wait({
+            window: { title: t('PerigoSelecionarGrupo'), icon: 'fa-solid fa-users' },
+            position: { width: 340 },
+            content: `<div class="form-group"><label>${esc(t('PerigoGrupo'))}</label><div class="form-fields"><select name="grupo">
+              ${ids.map((id) => `<option value="${id}">${esc(game.folders.get(id)?.name ?? id)}</option>`).join('')}</select></div></div>`,
+            buttons: [
+              { action: 'ok', label: t('PerigoSelecionarGrupo'), icon: 'fa-solid fa-users', default: true, callback: (_e, b) => b.form.elements.grupo.value },
+              { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+            ],
+            rejectClose: false
+          }).catch(() => null);
+        }
+        if (!escolhido) return;
+        const membros = getPartyMembers(escolhido).map((a) => a.uuid);
+        if (!membros.length) return ui.notifications.warn(t('PerigoGrupoVazio'));
+        estado.participantes = [...new Set([...estado.participantes, ...membros])];
+        break;
+      }
       case 'adicionar': {
         const novos = (canvas?.tokens?.controlled ?? []).map((tk) => tk.actor?.uuid).filter(Boolean);
         if (!novos.length) return ui.notifications.warn(t('PerigoSelecione'));

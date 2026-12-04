@@ -162,6 +162,7 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-declarada { font-size: 0.8125rem; color: var(--t20g-ink-2); }
 .t20g-pg-remover { opacity: 0; transition: opacity var(--t20g-transicao); }
 .t20g-pg-quem:hover .t20g-pg-remover, .t20g-pg-remover:focus-visible { opacity: 1; }
+.t20g-pg-arraste { margin: var(--t20g-e2) 0 0; display: flex; align-items: center; gap: var(--t20g-e2); font-size: 0.75rem; }
 .t20g-pg-rodape { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20g-e2); }
 
 /* Botão do perigo ativo na aba de Combate. */
