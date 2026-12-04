@@ -288,7 +288,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
             <button type="button" data-acao="${tipo}Menos" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
             <button type="button" data-acao="${tipo}Mais" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
           </span>
-          <label class="t20g-pg-meta">${esc(t('PerigoMeta'))} <input type="number" min="0" data-meta="${tipo}" value="${dados.meta ?? ''}" placeholder="—"></label>` : ''}
+          <label class="t20g-pg-meta">${esc(t(tipo === 'falhas' ? 'PerigoMaximo' : 'PerigoMeta'))} <input type="number" min="0" data-meta="${tipo}" value="${dados.meta ?? ''}" placeholder="—"></label>` : ''}
       </section>`;
     // Jogadores veem a versão escrita para eles, se houver.
     const textoDe = (a) => (gm ? a.texto : (a.textoJogadores || a.texto)) ?? '';

@@ -231,6 +231,7 @@
     "PerigoMonitorTitulo": "Perigo complexo: {nome}",
     "PerigoContador": "Sucessos",
     "PerigoMeta": "Meta",
+    "PerigoMaximo": "Máximo",
     "PerigoAcoes": "Ações",
     "PerigoAcaoNova": "Nova ação",
     "PerigoEditarAcao": "Editar ação: {nome}",
