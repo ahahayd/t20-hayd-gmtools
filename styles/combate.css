@@ -321,6 +321,17 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-decl a { cursor: pointer; opacity: 0.7; }
 .t20g-pg-decl .t20g-pg-rolar { padding: 2px 10px; gap: 5px; font-weight: 700; }
 .t20g-pg-decl a:hover { opacity: 1; }
+/* Resultado do teste: na ação declarada e no histórico. */
+.t20g-pg-resultado { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--t20g-s2); color: var(--t20g-ink); border: 1px solid var(--t20g-line); }
+.t20g-pg-resultado.passou { color: var(--t20g-sucesso); border-color: currentColor; }
+.t20g-pg-resultado.falhou { color: var(--t20g-perigo); border-color: currentColor; }
+.t20g-pg-resultado.editavel { cursor: pointer; }
+.t20g-pg-resultado.editavel:hover { filter: brightness(1.25); }
+.t20g-pg-historico ul .t20g-pg-resultado { margin-left: 2px; }
+.t20g-pg-limpar-historico { margin-top: 6px; }
+/* Visibilidade do contador para os jogadores (só o Mestre vê). */
+.t20g-pg-visivel { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--t20g-ink-2); flex-basis: 100%; order: 10; }
+.t20g-pg-visivel select { width: auto; height: 22px; padding: 0 4px; font-size: 0.75rem; }
 .t20g-pg-nenhuma { font-size: 0.75rem; color: var(--t20g-ink-3); }
 .t20g-pg-quem select.t20g-pg-mais { width: auto; min-width: 120px; max-width: 30%; }
 .t20g-pg-historico { padding: var(--t20g-e2) var(--t20g-e3); background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2); }

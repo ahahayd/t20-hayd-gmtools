@@ -156,9 +156,44 @@ function mudarDeclaracao(estado, uuid, indice, modo) {
     registro = { ator: uuid, acoes: [] };
     estado.declaracoes.push(registro);
   }
-  if (modo === 'tirar') registro.acoes = registro.acoes.filter((i) => i !== indice);
-  else if (!registro.acoes.includes(indice)) registro.acoes.push(indice);
+  if (modo === 'tirar') {
+    registro.acoes = registro.acoes.filter((i) => i !== indice);
+    registro.resultados = (registro.resultados ?? []).filter((r) => r.acao !== indice);
+  } else if (!registro.acoes.includes(indice)) registro.acoes.push(indice);
   estado.declaracoes = estado.declaracoes.filter((d) => d.acoes.length);
+}
+
+/** Resultado do teste de uma ação declarada (lista, não objeto: setFlag não apaga chaves). */
+function definirResultado(registro, indice, { total, cd = null, msg = null }) {
+  registro.resultados = (registro.resultados ?? []).filter((r) => r.acao !== indice);
+  if (Number.isFinite(total)) registro.resultados.push({ acao: indice, total, cd, msg });
+}
+
+const resultadoDe = (registro, indice) => registro?.resultados?.find((r) => r.acao === indice) ?? null;
+
+/** Etiqueta do resultado. O Mestre vê verde/vermelho contra a CD do momento do teste. */
+function htmlResultado(resultado, gm, dados) {
+  if (!resultado || !Number.isFinite(resultado.total)) return '';
+  const cd = Number(resultado.cd);
+  const classe = gm && Number.isFinite(cd) && cd > 0 ? (resultado.total >= cd ? ' passou' : ' falhou') : '';
+  const editar = gm ? ` data-acao="${dados.acao}" ${dados.ator ? `data-ator="${dados.ator}"` : ''} data-i="${dados.i}" data-tooltip="${esc(t('PerigoResultadoEditarDica'))}"` : ` data-tooltip="${esc(t('PerigoResultadoDica'))}"`;
+  return `<span class="t20g-pg-resultado${classe}${gm ? ' editavel' : ''}"${editar}><i class="fa-solid fa-dice-d20"></i> ${resultado.total}</span>`;
+}
+
+/** Pede um número ao Mestre (vazio = sem resultado). Devolve undefined se cancelou. */
+async function pedirResultado(titulo, valor) {
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: titulo, icon: 'fa-solid fa-dice-d20' },
+    position: { width: 300 },
+    content: `<div class="form-group"><label>${esc(t('PerigoResultadoCampo'))}</label><div class="form-fields">
+      <input type="number" name="total" value="${valor ?? ''}" autofocus></div></div>`,
+    buttons: [
+      { action: 'ok', label: game.i18n.localize('Save'), icon: 'fa-solid fa-check', default: true,
+        callback: (_e, b) => { const v = b.form.elements.total.value.trim(); return v === '' ? null : Number(v); } },
+      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => undefined }
+    ],
+    rejectClose: false
+  }).catch(() => undefined);
 }
 
 function htmlParaTexto(html, comQuebras = false) {
@@ -188,7 +223,7 @@ const perigoAtivoUuid = () => {
 /** Teste pedido pelo painel, à espera da mensagem do sistema (para marcar a ação). */
 let testePendente = null;
 
-async function rolarAcao(ator, acao, perigo = null) {
+async function rolarAcao(ator, acao, perigo = null, indice = null) {
   const daAcao = testesDaAcao(acao);
   const sugerido = daAcao[0] ?? null;
   const ehDaAcao = (tipo, chave) => daAcao.some((x) => x.tipo === tipo && x.chave === chave);
@@ -219,7 +254,9 @@ async function rolarAcao(ator, acao, perigo = null) {
   }).catch(() => null);
   if (!escolha) return;
   const [tipo, chave] = escolha.split(':');
-  testePendente = { atorId: ator.id, acao: acao?.nome ?? '', perigo: perigo?.name ?? '', quando: Date.now() };
+  // Uuids e índice vão na mensagem: o Mestre conectado grava o resultado no painel.
+  testePendente = { atorId: ator.id, acao: acao?.nome ?? '', perigo: perigo?.name ?? '', quando: Date.now(),
+    perigoUuid: perigo?.uuid ?? null, atorUuid: ator.uuid, indice };
   const opcoesRolagem = { event: new MouseEvent('click') };
   if (tipo === 'atributo') await ator.rollAtributo(chave, opcoesRolagem);
   else await ator.rollPericia(chave, opcoesRolagem);
@@ -371,15 +408,25 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     // Máximo de rodadas: só um lembrete do Mestre (o importado vem preenchido); jogadores não veem.
     const total = estado.maxRodadas ?? estado.estrutura.rodadas ?? null;
 
-    const placar = (tipo, rotulo, dados) => `<section class="t20g-pg-placar t20g-pg-placar--${tipo}">
+    // O que os jogadores veem de cada contador: tudo, só o valor atual (padrão) ou nada.
+    const placar = (tipo, rotulo, dados) => {
+      const visivel = dados.visivel ?? 'atual';
+      if (!gm && visivel === 'nada') return '';
+      const meta = dados.meta && (gm || visivel === 'tudo') ? `<small> / ${dados.meta}</small>` : '';
+      return `<section class="t20g-pg-placar t20g-pg-placar--${tipo}">
         <span class="t20g-rotulo">${esc(rotulo)}</span>
-        <span class="t20g-pg-placar-valor">${Number(dados.valor) || 0}${dados.meta ? `<small> / ${dados.meta}</small>` : ''}</span>
+        <span class="t20g-pg-placar-valor">${Number(dados.valor) || 0}${meta}</span>
+        ${gm ? `<label class="t20g-pg-visivel" data-tooltip="${esc(t('PerigoVisivelDica'))}"><i class="fa-solid ${visivel === 'nada' ? 'fa-eye-slash' : 'fa-eye'}"></i>
+            <select class="t20g-campo" data-visivel="${tipo}">
+              ${['tudo', 'atual', 'nada'].map((v) => `<option value="${v}" ${v === visivel ? 'selected' : ''}>${esc(t(`PerigoVisivel_${v}`))}</option>`).join('')}
+            </select></label>` : ''}
         ${gm ? `<span class="t20g-stepper t20g-pg-contador">
             <button type="button" data-acao="${tipo}Menos" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
             <button type="button" data-acao="${tipo}Mais" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
           </span>
           <label class="t20g-pg-meta">${esc(t(tipo === 'falhas' ? 'PerigoMaximo' : 'PerigoMeta'))} <input type="number" min="0" data-meta="${tipo}" value="${dados.meta ?? ''}" placeholder="—"></label>` : ''}
       </section>`;
+    };
     const placarRodada = `<section class="t20g-pg-placar t20g-pg-placar--rodada">
         <span class="t20g-rotulo">${esc(t('PerigoRodadaRotulo'))}</span>
         <span class="t20g-pg-placar-valor">${estado.rodada}${gm && total ? `<small> / ${total}</small>` : ''}</span>
@@ -415,7 +462,9 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     const linhas = atores.map((ator) => {
       const pode = gm || ator.isOwner;
       const declaradas = acoesDeclaradas(estado, ator.uuid).filter((i) => acoes[i] && (gm || !acoes[i].oculta));
+      const registro = estado.declaracoes.find((d) => d.ator === ator.uuid);
       const etiquetas = declaradas.map((i) => `<span class="t20g-chip t20g-pg-decl">${esc(acoes[i].nome)}
+          ${htmlResultado(resultadoDe(registro, i), gm, { acao: 'editarResultado', ator: ator.uuid, i })}
           ${pode ? `<button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--primario t20g-pg-rolar" data-acao="rolar" data-ator="${ator.uuid}" data-i="${i}"><i class="fa-solid fa-dice-d20"></i> ${esc(t('PerigoRolar'))}</button>
             <a data-acao="tirarAcao" data-ator="${ator.uuid}" data-i="${i}" data-tooltip="${esc(t('PerigoTirarAcao'))}"><i class="fa-solid fa-xmark"></i></a>` : ''}</span>`).join('');
       const livres = visiveis.filter((a) => !declaradas.includes(a.i));
@@ -429,8 +478,11 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         </li>`;
     }).join('');
 
-    const historico = estado.historico.slice().reverse().map((rodada) => `<li><b>${esc(t('PerigoRodada', { n: rodada.rodada }))}</b>
-        <ul>${rodada.escolhas.map((e) => `<li>${esc(e.nome)}: ${esc(e.acoes.map((a) => (a.oculta && !gm ? t('PerigoAcaoOculta') : a.nome)).join(', '))}</li>`).join('')
+    // Mais recente primeiro; os índices originais vão no botão de editar o resultado.
+    const historico = estado.historico.map((rodada, h) => ({ rodada, h })).reverse().map(({ rodada, h }) => `<li><b>${esc(t('PerigoRodada', { n: rodada.rodada }))}</b>
+        <ul>${rodada.escolhas.map((e, ei) => `<li>${esc(e.nome)}: ${e.acoes.map((a, ai) => (a.oculta && !gm
+          ? esc(t('PerigoAcaoOculta'))
+          : `${esc(a.nome)} ${htmlResultado(a, gm, { acao: 'editarHistorico', i: `${h}-${ei}-${ai}` })}`)).join(', ')}</li>`).join('')
           || `<li><em>${esc(t('PerigoNinguemAgiu'))}</em></li>`}</ul></li>`).join('');
 
     const objetivo = htmlParaTexto(this.ator.system?.detalhes?.goal);
@@ -462,6 +514,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       <details class="t20g-pg-historico">
         <summary><i class="fa-solid fa-clock-rotate-left"></i> ${esc(t('PerigoHistorico'))} (${estado.historico.length})</summary>
         ${historico ? `<ol>${historico}</ol>` : `<p class="t20g-apoio">${esc(t('PerigoHistoricoVazio'))}</p>`}
+        ${gm && historico ? `<button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--fantasma t20g-pg-limpar-historico" data-acao="limparHistorico"><i class="fa-solid fa-broom"></i> ${esc(t('PerigoLimparHistorico'))}</button>` : ''}
       </details>
       ${gm ? `<footer class="t20g-pg-rodape">
         ${grupos().length
@@ -544,6 +597,11 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       else (el.dataset.meta === 'falhas' ? estado.contadorFalhas : estado.contador).meta = Number(el.value) || null;
       await this.salvar(estado);
     }));
+    conteudo.querySelectorAll('select[data-visivel]').forEach((el) => el.addEventListener('change', async () => {
+      const estado = this.estado;
+      (el.dataset.visivel === 'falhas' ? estado.contadorFalhas : estado.contador).visivel = el.value;
+      await this.salvar(estado);
+    }));
     conteudo.querySelector('input[data-ativo]')?.addEventListener('change', (ev) => {
       game.settings.set(MODULE_ID, SETTING_ATIVO, ev.currentTarget.checked ? this.ator.uuid : '').catch(erro);
     });
@@ -598,10 +656,12 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     if (acao === 'rolar') {
       const ator = await fromUuid(uuid);
       if (!ator || !(game.user.isGM || ator.isOwner)) return;
-      return rolarAcao(ator, this.estado.estrutura.acoes[Number(i)], this.ator);
+      return rolarAcao(ator, this.estado.estrutura.acoes[Number(i)], this.ator, Number(i));
     }
     if (acao === 'tirarAcao') return this.declarar(uuid, Number(i), 'tirar');
     if (!game.user.isGM) return;
+    if (acao === 'editarResultado') return this.editarResultado(uuid, Number(i));
+    if (acao === 'editarHistorico') return this.editarHistorico(i);
     if (acao === 'aba') {
       this.aba = i;
       return this.render();
@@ -634,10 +694,15 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
           rodada: estado.rodada,
           escolhas: estado.declaracoes.filter((d) => nomes.has(d.ator)).map((d) => ({
             nome: nomes.get(d.ator),
-            acoes: d.acoes.filter((x) => acoes[x]).map((x) => ({ nome: acoes[x].nome, oculta: !!acoes[x].oculta }))
+            acoes: d.acoes.filter((x) => acoes[x]).map((x) => {
+              const r = resultadoDe(d, x);
+              return { nome: acoes[x].nome, oculta: !!acoes[x].oculta, total: r?.total ?? null, cd: r?.cd ?? null, msg: r?.msg ?? null };
+            })
           }))
         });
         estado.declaracoes = [];
+        // Testes que chegarem depois disto são de rodadas passadas.
+        estado.rodadaDesde = Date.now();
         const terminou = estado.rodada;
         estado.rodada += 1;
         ajustarCds(acoes, 1);
@@ -686,6 +751,15 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         estado.contadorFalhas.valor = 0;
         estado.declaracoes = [];
         estado.historico = [];
+        estado.rodadaDesde = Date.now();
+        break;
+      }
+      case 'limparHistorico': {
+        const confirmado = await foundry.applications.api.DialogV2.confirm({
+          window: { title: t('PerigoLimparHistorico') }, content: `<p>${esc(t('PerigoLimparHistoricoConfirmar'))}</p>`, rejectClose: false
+        }).catch(() => false);
+        if (!confirmado) return;
+        estado.historico = [];
         break;
       }
       case 'editarAcao': {
@@ -696,7 +770,10 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         if (resposta === 'apagar') {
           atual.estrutura.acoes.splice(indice, 1);
           // Declarações apontam por índice: as seguintes descem uma posição.
-          for (const d of atual.declaracoes) d.acoes = d.acoes.filter((x) => x !== indice).map((x) => (x > indice ? x - 1 : x));
+          for (const d of atual.declaracoes) {
+            d.acoes = d.acoes.filter((x) => x !== indice).map((x) => (x > indice ? x - 1 : x));
+            d.resultados = (d.resultados ?? []).filter((r) => r.acao !== indice).map((r) => (r.acao > indice ? { ...r, acao: r.acao - 1 } : r));
+          }
           atual.declaracoes = atual.declaracoes.filter((d) => d.acoes.length);
         } else atual.estrutura.acoes[indice] = resposta;
         return this.salvar(atual);
@@ -719,6 +796,31 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         return this.render();
       default: return;
     }
+    await this.salvar(estado);
+  }
+
+  /** Mestre corrige o resultado de um teste da rodada atual. */
+  async editarResultado(atorUuid, indice) {
+    const estado = this.estado;
+    const registro = estado.declaracoes.find((d) => d.ator === atorUuid);
+    const acao = estado.estrutura.acoes[indice];
+    if (!registro || !acao) return;
+    const atual = resultadoDe(registro, indice);
+    const valor = await pedirResultado(t('PerigoResultadoTitulo', { acao: acao.nome }), atual?.total);
+    if (valor === undefined) return;
+    definirResultado(registro, indice, { total: valor, cd: atual?.cd ?? acao.cd ?? null, msg: atual?.msg ?? null });
+    await this.salvar(estado);
+  }
+
+  /** Mestre corrige um resultado do histórico ("rodada-escolha-ação"). */
+  async editarHistorico(chave) {
+    const [h, e, a] = String(chave).split('-').map(Number);
+    const estado = this.estado;
+    const item = estado.historico[h]?.escolhas?.[e]?.acoes?.[a];
+    if (!item) return;
+    const valor = await pedirResultado(t('PerigoResultadoTitulo', { acao: item.nome }), item.total);
+    if (valor === undefined) return;
+    item.total = valor;
     await this.salvar(estado);
   }
 
@@ -829,8 +931,52 @@ Hooks.once('ready', () => {
 Hooks.on('preCreateChatMessage', (message) => {
   if (!testePendente || Date.now() - testePendente.quando > 60000) return;
   if (ChatMessage.getSpeakerActor(message.speaker)?.id !== testePendente.atorId || !message.rolls?.length) return;
-  message.updateSource({ [`flags.${MODULE_ID}.perigoTeste`]: { acao: testePendente.acao, perigo: testePendente.perigo } });
+  const { acao, perigo, perigoUuid, atorUuid, indice } = testePendente;
+  message.updateSource({ [`flags.${MODULE_ID}.perigoTeste`]: { acao, perigo, perigoUuid, atorUuid, indice } });
   testePendente = null;
+});
+
+/**
+ * Resultado do teste no painel: o Mestre conectado grava o total na ação
+ * declarada. Rerrolagem ou resultado inserido mudam as rolagens da mensagem,
+ * e o painel acompanha.
+ */
+async function gravarResultado(message) {
+  const dados = message.getFlag?.(MODULE_ID, 'perigoTeste');
+  if (!game.user.isActiveGM || !dados?.perigoUuid || !dados.atorUuid || !Number.isInteger(dados.indice)) return;
+  const total = message.rolls?.[0]?.total;
+  if (!Number.isFinite(total)) return;
+  const perigo = await fromUuid(dados.perigoUuid).catch(() => null);
+  if (perigo?.type !== 'hazard') return;
+  const estado = estadoDe(perigo);
+  // Teste de uma rodada que já foi para o histórico: atualiza lá.
+  const antigo = estado.historico.flatMap((h) => h.escolhas.flatMap((e) => e.acoes)).find((a) => a.msg === message.id);
+  if (antigo) {
+    antigo.total = total;
+    return perigo.setFlag(MODULE_ID, FLAG, estado);
+  }
+  if (!estado.estrutura.acoes?.[dados.indice]) return;
+  let registro = estado.declaracoes.find((d) => d.ator === dados.atorUuid);
+  if (!registro || !registro.acoes.includes(dados.indice)) {
+    // Mensagem de uma rodada que já passou: não mexe na rodada atual.
+    if (message.timestamp < (estado.rodadaDesde ?? 0)) return;
+    mudarDeclaracao(estado, dados.atorUuid, dados.indice, 'acrescentar');
+    registro = estado.declaracoes.find((d) => d.ator === dados.atorUuid);
+  }
+  definirResultado(registro, dados.indice, { total, cd: estado.estrutura.acoes[dados.indice].cd ?? null, msg: message.id });
+  await perigo.setFlag(MODULE_ID, FLAG, estado);
+}
+
+Hooks.on('createChatMessage', (message) => { gravarResultado(message).catch((err) => console.error(`${MODULE_ID} | Perigo`, err)); });
+Hooks.on('updateChatMessage', (message, mudancas) => {
+  if (!('rolls' in (mudancas ?? {}))) return;
+  // Só a mensagem que ainda vale para a ação (outra mais nova já tomou o lugar).
+  const dados = message.getFlag?.(MODULE_ID, 'perigoTeste');
+  const perigo = dados?.perigoUuid ? fromUuidSync(dados.perigoUuid) : null;
+  if (!perigo) return;
+  const atual = estadoDe(perigo).declaracoes.find((d) => d.ator === dados.atorUuid)?.resultados?.find((r) => r.acao === dados.indice);
+  if (atual?.msg && atual.msg !== message.id) return;
+  gravarResultado(message).catch((err) => console.error(`${MODULE_ID} | Perigo`, err));
 });
 
 Hooks.on('renderChatMessageHTML', (message, html) => {
