@@ -150,11 +150,15 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-acao-texto { cursor: help; margin: 0; font-size: 0.75rem; line-height: 1.4; color: var(--t20g-ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .t20g-pg-acao-quem { display: flex; gap: 2px; margin-top: auto; }
 .t20g-pg-acao-quem img { width: 22px; height: 22px; border: 1px solid var(--t20g-line); border-radius: var(--t20g-r1); object-fit: cover; object-position: top; }
-.t20g-pg-cd input {
-  width: 2.6em; height: 16px; padding: 0; margin: 0; border: 0; background: none; box-shadow: none;
-  color: var(--t20g-ink); font: inherit; text-align: center;
+/* O tema dá borda, fundo e altura a todo input numérico: aqui o número fica dentro da etiqueta. */
+.t20g-perigo-monitor .t20g-pg-cd input[type="number"] {
+  width: 2.4em !important; height: 16px !important; min-height: 0 !important; line-height: 16px !important;
+  padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important;
+  background: none !important; box-shadow: none !important; outline: none;
+  color: var(--t20g-ink); font: inherit; text-align: center; appearance: textfield; -moz-appearance: textfield;
 }
-.t20g-pg-cd input:focus { outline: none; }
+.t20g-perigo-monitor .t20g-pg-cd input[type="number"]::-webkit-outer-spin-button,
+.t20g-perigo-monitor .t20g-pg-cd input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .t20g-pg-cd:focus-within { border-color: var(--t20g-accent-linha); }
 .t20g-pg-contador { height: 24px; }
 .t20g-pg-contador .t20g-stepper__valor { min-width: 30px; }
