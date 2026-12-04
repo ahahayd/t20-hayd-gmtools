@@ -155,7 +155,7 @@ const perigoAtivoUuid = () => {
  * qualquer perícia ou atributo. Depois abre a janela de uso do sistema.
  */
 async function rolarAcao(ator, acao) {
-  const sugerido = (acao?.pericias ?? []).map((p) => chaveDoTeste(p, tabelas())).find(Boolean);
+  const sugerido = testesDaAcao(acao)[0] ?? null;
   const pericias = Object.entries(ator.system?.pericias ?? {})
     .map(([chave, p]) => ({ chave, rotulo: game.i18n.localize(p?.label ?? CONFIG.T20?.pericias?.[chave]?.label ?? chave), valor: Number(p?.value) || 0 }))
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo));
@@ -179,6 +179,66 @@ async function rolarAcao(ator, acao) {
   const opcoesRolagem = { event: new MouseEvent('click') };
   if (tipo === 'atributo') await ator.rollAtributo(chave, opcoesRolagem);
   else await ator.rollPericia(chave, opcoesRolagem);
+}
+
+/** Testes da ação: os que o Mestre escolheu; sem escolha, os lidos do texto do livro. */
+function testesDaAcao(acao) {
+  if (Array.isArray(acao?.testes)) return acao.testes;
+  return (acao?.pericias ?? []).map((p) => chaveDoTeste(p, tabelas())).filter(Boolean);
+}
+
+function rotuloDoTeste({ tipo, chave }) {
+  const fonte = tipo === 'atributo' ? CONFIG.T20?.atributos?.[chave] : CONFIG.T20?.pericias?.[chave];
+  return game.i18n.localize(fonte?.label ?? fonte ?? chave);
+}
+
+/**
+ * Formulário do Mestre para uma ação: nome, descrição, testes (qualquer
+ * perícia ou atributo), sem teste, CD e sucessos exigidos. Devolve a ação
+ * nova, 'apagar', ou null (cancelado).
+ */
+async function editarAcao(acao = null) {
+  const atuais = new Set(testesDaAcao(acao).map((x) => `${x.tipo}:${x.chave}`));
+  const caixa = (tipo, chave) => `<label class="t20g-pg-teste-opcao"><input type="checkbox" name="teste" value="${tipo}:${chave}" ${atuais.has(`${tipo}:${chave}`) ? 'checked' : ''}> ${esc(rotuloDoTeste({ tipo, chave }))}</label>`;
+  const pericias = Object.keys(CONFIG.T20?.pericias ?? {}).sort((a, b) => rotuloDoTeste({ tipo: 'pericia', chave: a }).localeCompare(rotuloDoTeste({ tipo: 'pericia', chave: b })));
+  const atributos = Object.keys(CONFIG.T20?.atributos ?? {});
+  const botoes = [
+    { action: 'salvar', label: game.i18n.localize('Save'), icon: 'fa-solid fa-floppy-disk', default: true, callback: (_e, b) => lerFormulario(b.form) },
+    ...(acao ? [{ action: 'apagar', label: t('PerigoApagarAcao'), icon: 'fa-solid fa-trash', callback: () => 'apagar' }] : []),
+    { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+  ];
+  const lerFormulario = (form) => {
+    const testes = [...form.querySelectorAll('input[name=teste]:checked')].map((c) => {
+      const [tipo, chave] = c.value.split(':');
+      return { tipo, chave };
+    });
+    const semTeste = form.elements.semTeste.checked;
+    return {
+      ...(acao ?? {}),
+      nome: form.elements.nome.value.trim() || t('PerigoAcaoNova'),
+      texto: form.elements.texto.value.trim(),
+      testes,
+      pericias: testes.map(rotuloDoTeste),
+      testeTexto: semTeste ? t('PerigoSemTeste') : testes.map(rotuloDoTeste).join(' ou '),
+      semTeste,
+      cd: Number(form.elements.cd.value) || null,
+      sucessosExigidos: Number(form.elements.exigidos.value) || null
+    };
+  };
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: acao ? t('PerigoEditarAcao', { nome: acao.nome }) : t('PerigoAcaoNova'), icon: 'fa-solid fa-pen' },
+    classes: ['t20g-pg-editor'],
+    position: { width: 560 },
+    content: `<div class="form-group"><label>${esc(t('PerigoCampoNome'))}</label><div class="form-fields"><input type="text" name="nome" value="${esc(acao?.nome ?? '')}"></div></div>
+      <div class="form-group stacked"><label>${esc(t('PerigoCampoTexto'))}</label><textarea name="texto" rows="3">${esc(acao?.texto ?? '')}</textarea></div>
+      <div class="form-group"><label>${esc(t('PerigoCampoCd'))}</label><div class="form-fields"><input type="number" name="cd" min="0" value="${acao?.cd ?? ''}" placeholder="—"></div></div>
+      <div class="form-group"><label>${esc(t('PerigoCampoExigidos'))}</label><div class="form-fields"><input type="number" name="exigidos" min="0" value="${acao?.sucessosExigidos ?? ''}" placeholder="—"></div></div>
+      <div class="form-group"><label>${esc(t('PerigoCampoSemTeste'))}</label><div class="form-fields"><input type="checkbox" name="semTeste" ${acao?.semTeste ? 'checked' : ''}></div></div>
+      <fieldset class="t20g-pg-testes"><legend>${esc(t('PerigoPericias'))}</legend>${pericias.map((k) => caixa('pericia', k)).join('')}</fieldset>
+      <fieldset class="t20g-pg-testes"><legend>${esc(t('PerigoAtributos'))}</legend>${atributos.map((k) => caixa('atributo', k)).join('')}</fieldset>`,
+    buttons: botoes,
+    rejectClose: false
+  }).catch(() => null);
 }
 
 const abertos = new Map();
@@ -232,10 +292,11 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     const cartoes = visiveis.map((a) => `<article class="t20g-pg-acao${a.oculta ? ' oculta' : ''}">
         <header>
           <span class="t20g-pg-acao-nome" data-tooltip="${esc(a.texto)}">${esc(a.nome)}</span>
-          ${gm ? `<label class="t20g-pg-ocultar" data-tooltip="${esc(t('PerigoOcultarDica'))}"><input type="checkbox" data-ocultar="${a.i}" ${a.oculta ? 'checked' : ''}> <i class="fa-solid fa-eye-slash"></i></label>` : ''}
+          ${gm ? `<span class="t20g-pg-acao-ferramentas"><a data-acao="editarAcao" data-i="${a.i}" data-tooltip="${esc(t('PerigoEditarDica'))}"><i class="fa-solid fa-pen"></i></a>` : ''}
+          ${gm ? `<label class="t20g-pg-ocultar" data-tooltip="${esc(t('PerigoOcultarDica'))}"><input type="checkbox" data-ocultar="${a.i}" ${a.oculta ? 'checked' : ''}> <i class="fa-solid fa-eye-slash"></i></label></span>` : ''}
         </header>
         <div class="t20g-pg-acao-chips">
-          <span class="t20g-chip">${esc(a.semTeste ? (a.testeTexto || t('PerigoSemTeste')) : (a.pericias.join(' / ') || a.testeTexto))}</span>
+          <span class="t20g-chip">${esc(a.semTeste ? t('PerigoSemTeste') : (testesDaAcao(a).map(rotuloDoTeste).join(' / ') || a.testeTexto || t('PerigoSemTeste')))}</span>
           ${!a.semTeste && gm ? `<label class="t20g-chip t20g-pg-cd">CD <input type="number" data-cd="${a.i}" value="${a.cd ?? ''}" min="0" placeholder="—"></label>` : ''}
           ${a.sucessosExigidos ? `<span class="t20g-chip t20g-chip--accent" data-tooltip="${esc(t('PerigoExige', { n: a.sucessosExigidos }))}"><i class="fa-solid fa-flag-checkered"></i> ${a.sucessosExigidos}</span>` : ''}
         </div>
@@ -290,7 +351,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
           <textarea data-notas rows="4" placeholder="${esc(t('PerigoNotasDica'))}">${esc(estado.notas)}</textarea>
         </details>` : ''}
       <section>
-        <h3 class="t20g-rotulo t20g-pg-secao">${esc(t('PerigoAcoes'))}</h3>
+        <h3 class="t20g-rotulo t20g-pg-secao">${esc(t('PerigoAcoes'))}
+          ${gm ? `<button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--fantasma t20g-pg-nova" data-acao="novaAcao"><i class="fa-solid fa-plus"></i> ${esc(t('PerigoAcaoNova'))}</button>` : ''}</h3>
         ${visiveis.length ? `<div class="t20g-pg-acoes">${cartoes}</div>` : `<p class="t20g-apoio">${esc(t('PerigoSemAcoesMonitor'))}</p>`}
       </section>
       <section>
@@ -404,6 +466,28 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         estado.contadorFalhas.valor = 0;
         estado.declaracoes = {};
         break;
+      }
+      case 'editarAcao': {
+        const indice = Number(i);
+        const resposta = await editarAcao(acoes[indice]);
+        if (!resposta) return;
+        const atual = this.estado;
+        if (resposta === 'apagar') {
+          atual.estrutura.acoes.splice(indice, 1);
+          // Declarações apontam por índice: as seguintes descem uma posição.
+          for (const [quem, valor] of Object.entries(atual.declaracoes)) {
+            if (Number(valor) === indice) delete atual.declaracoes[quem];
+            else if (Number(valor) > indice) atual.declaracoes[quem] = Number(valor) - 1;
+          }
+        } else atual.estrutura.acoes[indice] = resposta;
+        return this.salvar(atual);
+      }
+      case 'novaAcao': {
+        const resposta = await editarAcao(null);
+        if (!resposta || resposta === 'apagar') return;
+        const atual = this.estado;
+        atual.estrutura.acoes.push(resposta);
+        return this.salvar(atual);
       }
       case 'importar':
         await importarPerigo(this.ator);
