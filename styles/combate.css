@@ -101,7 +101,7 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-ativo { display: inline-flex; align-items: center; gap: var(--t20g-e2); align-self: flex-start; font-weight: 600; font-size: 0.8125rem; cursor: pointer; }
 .t20g-pg-ativo input { margin: 0; }
 .t20g-pg-placares { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--t20g-e3); }
-.t20g-pg-placar--falhas { border-left-color: var(--t20g-perigo); }
+.t20g-pg-placar.t20g-pg-placar--falhas { border-left-color: var(--t20g-perigo); }
 .t20g-pg-placar--falhas .t20g-pg-placar-valor { color: var(--t20g-perigo); }
 .t20g-pg-notas { display: flex; flex-direction: column; }
 .t20g-pg-notas textarea {
