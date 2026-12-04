@@ -109,6 +109,7 @@ export async function importarPerigo(ator = null) {
 const SETTING_ATIVO = 'perigoAtivo';
 const SOCKET = `module.${MODULE_ID}`;
 const TIPO_SOCKET = 'perigoDeclarar';
+const TIPO_EXIBIR = 'perigoExibir';
 
 function estadoDe(ator) {
   const salvo = ator.getFlag(MODULE_ID, FLAG);
@@ -341,8 +342,12 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
           ${gm ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMais" aria-label="+1"><i class="fa-solid fa-chevron-right"></i></button>` : ''}
         </div>
       </header>
-      ${gm ? `<label class="t20g-pg-ativo" data-tooltip="${esc(t('PerigoAtivoDica'))}">
-          <input type="checkbox" data-ativo ${ativoParaJogadores ? 'checked' : ''}> ${esc(t('PerigoAtivo'))}</label>` : ''}
+      ${gm ? `<div class="t20g-pg-controles">
+          <label class="t20g-pg-ativo" data-tooltip="${esc(t('PerigoAtivoDica'))}">
+            <input type="checkbox" data-ativo ${ativoParaJogadores ? 'checked' : ''}> ${esc(t('PerigoAtivo'))}</label>
+          <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="exibir" data-tooltip="${esc(t('PerigoExibirDica'))}">
+            <i class="fa-solid fa-display"></i> ${esc(t('PerigoExibir'))}</button>
+        </div>` : ''}
       ${objetivo || efeito ? `<details class="t20g-pg-detalhes"><summary>${esc(t('PerigoObjetivoEfeito'))}</summary>
         ${objetivo ? `<p><span class="t20g-rotulo">${esc(t('PerigoObjetivo'))}</span> ${esc(objetivo)}</p>` : ''}
         ${efeito ? `<p><span class="t20g-rotulo">${esc(t('PerigoEfeito'))}</span> ${esc(efeito)}</p>` : ''}
@@ -487,6 +492,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         } else atual.estrutura.acoes[indice] = resposta;
         return this.salvar(atual);
       }
+      case 'exibir': return exibirParaJogadores(this.ator);
       case 'novaAcao': {
         const resposta = await editarAcao(null);
         if (!resposta || resposta === 'apagar') return;
@@ -516,6 +522,40 @@ export function abrirMonitor(ator) {
   abertos.set(ator.id, app);
   return app.render({ force: true });
 }
+
+/**
+ * Abre o painel na tela dos jogadores escolhidos: todos os conectados vêm
+ * marcados, e o Mestre desmarca quem não deve ver.
+ */
+async function exibirParaJogadores(perigo) {
+  const jogadores = game.users.filter((u) => u.active && !u.isGM);
+  if (!jogadores.length) return ui.notifications.warn(t('PerigoExibirNinguem'));
+  const ids = await foundry.applications.api.DialogV2.wait({
+    window: { title: t('PerigoExibir'), icon: 'fa-solid fa-display' },
+    position: { width: 340 },
+    content: `<p class="hint">${esc(t('PerigoExibirAjuda'))}</p>
+      <div class="t20g-pg-exibir">${jogadores.map((u) => `<label><input type="checkbox" name="usuario" value="${u.id}" checked>
+        <span class="t20g-pg-exibir-cor" style="background:${esc(u.color?.css ?? u.color ?? '#888')}"></span> ${esc(u.name)}</label>`).join('')}</div>`,
+    buttons: [
+      { action: 'exibir', label: t('PerigoExibir'), icon: 'fa-solid fa-display', default: true,
+        callback: (_e, b) => [...b.form.querySelectorAll('input[name=usuario]:checked')].map((c) => c.value) },
+      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+    ],
+    rejectClose: false
+  }).catch(() => null);
+  if (!ids?.length) return;
+  game.socket.emit(SOCKET, { tipo: TIPO_EXIBIR, perigo: perigo.uuid, usuarios: ids });
+  ui.notifications.info(t('PerigoExibido', { n: ids.length }));
+}
+
+// Pedido do Mestre para abrir o painel nesta tela.
+Hooks.once('ready', () => {
+  game.socket.on(SOCKET, (pedido) => {
+    if (pedido?.tipo !== TIPO_EXIBIR || !pedido.usuarios?.includes(game.user.id)) return;
+    const perigo = fromUuidSync(pedido.perigo);
+    if (perigo) abrirMonitor(perigo);
+  });
+});
 
 // Declaração vinda de um jogador: o Mestre conectado grava, se o jogador é dono do personagem.
 Hooks.once('ready', () => {
