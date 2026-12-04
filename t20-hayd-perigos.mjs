@@ -127,9 +127,28 @@ function estadoDe(ator) {
   estado.contador ??= { valor: 0, meta: null };
   estado.contadorFalhas ??= { valor: 0, meta: null };
   estado.notas ??= '';
-  estado.declaracoes ??= {};
   estado.participantes ??= [];
+  // Declarações e histórico em listas: chaves com o uuid (que tem pontos) viravam níveis ao salvar.
+  if (!Array.isArray(estado.declaracoes)) estado.declaracoes = [];
+  if (!Array.isArray(estado.historico)) estado.historico = [];
+  if (!Array.isArray(estado.danos)) estado.danos = [];
+  if (!Array.isArray(estado.efeitosRodada)) estado.efeitosRodada = [];
   return estado;
+}
+
+/** Índices das ações que o participante declarou nesta rodada. */
+const acoesDeclaradas = (estado, uuid) => estado.declaracoes.find((d) => d.ator === uuid)?.acoes ?? [];
+
+/** Acrescenta ou tira uma ação declarada de um participante. */
+function mudarDeclaracao(estado, uuid, indice, modo) {
+  let registro = estado.declaracoes.find((d) => d.ator === uuid);
+  if (!registro) {
+    registro = { ator: uuid, acoes: [] };
+    estado.declaracoes.push(registro);
+  }
+  if (modo === 'tirar') registro.acoes = registro.acoes.filter((i) => i !== indice);
+  else if (!registro.acoes.includes(indice)) registro.acoes.push(indice);
+  estado.declaracoes = estado.declaracoes.filter((d) => d.acoes.length);
 }
 
 function htmlParaTexto(html, comQuebras = false) {
@@ -156,7 +175,10 @@ const perigoAtivoUuid = () => {
  * Escolha da perícia para rolar a ação: a da ação vem marcada, mas vale
  * qualquer perícia ou atributo. Depois abre a janela de uso do sistema.
  */
-async function rolarAcao(ator, acao) {
+/** Teste pedido pelo painel, à espera da mensagem do sistema (para marcar a ação). */
+let testePendente = null;
+
+async function rolarAcao(ator, acao, perigo = null) {
   const sugerido = testesDaAcao(acao)[0] ?? null;
   const pericias = Object.entries(ator.system?.pericias ?? {})
     .map(([chave, p]) => ({ chave, rotulo: game.i18n.localize(p?.label ?? CONFIG.T20?.pericias?.[chave]?.label ?? chave), valor: Number(p?.value) || 0 }))
@@ -178,6 +200,7 @@ async function rolarAcao(ator, acao) {
   }).catch(() => null);
   if (!escolha) return;
   const [tipo, chave] = escolha.split(':');
+  testePendente = { atorId: ator.id, acao: acao?.nome ?? '', perigo: perigo?.name ?? '', quando: Date.now() };
   const opcoesRolagem = { event: new MouseEvent('click') };
   if (tipo === 'atributo') await ator.rollAtributo(chave, opcoesRolagem);
   else await ator.rollPericia(chave, opcoesRolagem);
@@ -195,20 +218,15 @@ function rotuloDoTeste({ tipo, chave }) {
 }
 
 /**
- * Formulário do Mestre para uma ação: nome, descrição, testes (qualquer
- * perícia ou atributo), sem teste, CD e sucessos exigidos. Devolve a ação
- * nova, 'apagar', ou null (cancelado).
+ * Formulário do Mestre para uma ação: nome, descrições, testes (qualquer
+ * perícia ou atributo), sem teste, CD, aumento da CD por rodada e sucessos
+ * exigidos. Devolve a ação nova, 'apagar', ou null (cancelado).
  */
 async function editarAcao(acao = null) {
   const atuais = new Set(testesDaAcao(acao).map((x) => `${x.tipo}:${x.chave}`));
   const caixa = (tipo, chave) => `<label class="t20g-pg-teste-opcao"><input type="checkbox" name="teste" value="${tipo}:${chave}" ${atuais.has(`${tipo}:${chave}`) ? 'checked' : ''}> ${esc(rotuloDoTeste({ tipo, chave }))}</label>`;
   const pericias = Object.keys(CONFIG.T20?.pericias ?? {}).sort((a, b) => rotuloDoTeste({ tipo: 'pericia', chave: a }).localeCompare(rotuloDoTeste({ tipo: 'pericia', chave: b })));
   const atributos = Object.keys(CONFIG.T20?.atributos ?? {});
-  const botoes = [
-    { action: 'salvar', label: game.i18n.localize('Save'), icon: 'fa-solid fa-floppy-disk', default: true, callback: (_e, b) => lerFormulario(b.form) },
-    ...(acao ? [{ action: 'apagar', label: t('PerigoApagarAcao'), icon: 'fa-solid fa-trash', callback: () => 'apagar' }] : []),
-    { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
-  ];
   const lerFormulario = (form) => {
     const testes = [...form.querySelectorAll('input[name=teste]:checked')].map((c) => {
       const [tipo, chave] = c.value.split(':');
@@ -225,9 +243,15 @@ async function editarAcao(acao = null) {
       testeTexto: semTeste ? t('PerigoSemTeste') : testes.map(rotuloDoTeste).join(' ou '),
       semTeste,
       cd: Number(form.elements.cd.value) || null,
+      aumentoCd: Number(form.elements.aumentoCd.value) || null,
       sucessosExigidos: Number(form.elements.exigidos.value) || null
     };
   };
+  const botoes = [
+    { action: 'salvar', label: game.i18n.localize('Save'), icon: 'fa-solid fa-floppy-disk', default: true, callback: (_e, b) => lerFormulario(b.form) },
+    ...(acao ? [{ action: 'apagar', label: t('PerigoApagarAcao'), icon: 'fa-solid fa-trash', callback: () => 'apagar' }] : []),
+    { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+  ];
   return foundry.applications.api.DialogV2.wait({
     window: { title: acao ? t('PerigoEditarAcao', { nome: acao.nome }) : t('PerigoAcaoNova'), icon: 'fa-solid fa-pen' },
     classes: ['t20g-pg-editor'],
@@ -236,6 +260,8 @@ async function editarAcao(acao = null) {
       <div class="form-group stacked"><label>${esc(t('PerigoCampoTexto'))}</label><textarea name="texto" rows="3">${esc(acao?.texto ?? '')}</textarea></div>
       <div class="form-group stacked"><label>${esc(t('PerigoCampoTextoJogadores'))}</label><textarea name="textoJogadores" rows="3" placeholder="${esc(t('PerigoCampoTextoJogadoresDica'))}">${esc(acao?.textoJogadores ?? '')}</textarea></div>
       <div class="form-group"><label>${esc(t('PerigoCampoCd'))}</label><div class="form-fields"><input type="number" name="cd" min="0" value="${acao?.cd ?? ''}" placeholder="—"></div></div>
+      <div class="form-group"><label>${esc(t('PerigoCampoAumentoCd'))}</label><div class="form-fields"><input type="number" name="aumentoCd" value="${acao?.aumentoCd ?? ''}" placeholder="—"></div>
+        <p class="hint">${esc(t('PerigoCampoAumentoCdDica'))}</p></div>
       <div class="form-group"><label>${esc(t('PerigoCampoExigidos'))}</label><div class="form-fields"><input type="number" name="exigidos" min="0" value="${acao?.sucessosExigidos ?? ''}" placeholder="—"></div></div>
       <div class="form-group"><label>${esc(t('PerigoCampoSemTeste'))}</label><div class="form-fields"><input type="checkbox" name="semTeste" ${acao?.semTeste ? 'checked' : ''}></div></div>
       <fieldset class="t20g-pg-testes"><legend>${esc(t('PerigoPericias'))}</legend>${pericias.map((k) => caixa('pericia', k)).join('')}</fieldset>
@@ -251,12 +277,18 @@ function grupos() {
   catch { return []; }
 }
 
+/** Tipos de dano do sistema, para a aba Danos. */
+function tiposDeDano() {
+  return Object.entries(CONFIG.T20?.damageTypes ?? {}).map(([chave, v]) => ({ chave, rotulo: game.i18n.localize(v?.label ?? v) }));
+}
+
 const abertos = new Map();
 
 class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
   constructor(ator, opcoes = {}) {
     super({ id: `t20g-perigo-${ator.id}`, ...opcoes });
     this.ator = ator;
+    this.aba = 'painel';
   }
 
   static DEFAULT_OPTIONS = {
@@ -282,13 +314,35 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     const estado = this.estado;
     // Só na primeira vez: depois disso a lista é a que o Mestre deixou (inclusive vazia).
     if (!estado.participantesDefinidos && !estado.participantes.length && gm) estado.participantes = participantesPadrao();
+    const div = document.createElement('div');
+    div.className = 't20g-pg';
+    const nd = this.ator.system?.attributes?.nd;
+    const abas = gm ? `<nav class="t20g-pg-abas">
+        <a data-acao="aba" data-i="painel" class="${this.aba === 'painel' ? 'ativa' : ''}"><i class="fa-solid fa-list-check"></i> ${esc(t('PerigoAbaPainel'))}</a>
+        <a data-acao="aba" data-i="danos" class="${this.aba === 'danos' ? 'ativa' : ''}"><i class="fa-solid fa-burst"></i> ${esc(t('PerigoAbaDanos'))}</a>
+      </nav>` : '';
+    const topo = `<header class="t20g-pg-topo">
+        <div class="t20g-pg-titulo">
+          <h2 class="t20g-titulo">${esc(this.ator.name)}</h2>
+          ${nd ? `<span class="t20g-chip">ND ${esc(nd)}</span>` : ''}
+        </div>
+        ${gm ? `<div class="t20g-pg-controles">
+            <label class="t20g-pg-ativo" data-tooltip="${esc(t('PerigoAtivoDica'))}">
+              <input type="checkbox" data-ativo ${perigoAtivoUuid() === this.ator.uuid ? 'checked' : ''}> ${esc(t('PerigoAtivo'))}</label>
+            <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="exibir" data-tooltip="${esc(t('PerigoExibirDica'))}">
+              <i class="fa-solid fa-display"></i> ${esc(t('PerigoExibir'))}</button>
+          </div>` : ''}
+      </header>`;
+    div.innerHTML = topo + abas + (gm && this.aba === 'danos' ? this.htmlDanos(estado) : await this.htmlPainel(estado));
+    return div;
+  }
+
+  async htmlPainel(estado) {
+    const gm = game.user.isGM;
     const acoes = estado.estrutura.acoes ?? [];
     const visiveis = acoes.map((a, i) => ({ ...a, i })).filter((a) => gm || !a.oculta);
     const atores = (await Promise.all(estado.participantes.map((uuid) => fromUuid(uuid).catch(() => null)))).filter(Boolean);
     const total = estado.estrutura.rodadas;
-    const nd = this.ator.system?.attributes?.nd;
-    const ativoParaJogadores = perigoAtivoUuid() === this.ator.uuid;
-    const contador = estado.contador;
 
     const placar = (tipo, rotulo, dados) => `<section class="t20g-pg-placar t20g-pg-placar--${tipo}">
         <span class="t20g-rotulo">${esc(rotulo)}</span>
@@ -299,18 +353,30 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
           </span>
           <label class="t20g-pg-meta">${esc(t(tipo === 'falhas' ? 'PerigoMaximo' : 'PerigoMeta'))} <input type="number" min="0" data-meta="${tipo}" value="${dados.meta ?? ''}" placeholder="—"></label>` : ''}
       </section>`;
+    const placarRodada = `<section class="t20g-pg-placar t20g-pg-placar--rodada">
+        <span class="t20g-rotulo">${esc(t('PerigoRodadaRotulo'))}</span>
+        <span class="t20g-pg-placar-valor">${estado.rodada}${total ? `<small> / ${total}</small>` : ''}</span>
+        ${gm ? `<span class="t20g-stepper t20g-pg-contador">
+            <button type="button" data-acao="rodadaMenos" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
+            <button type="button" data-acao="rodadaMais" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
+          </span>
+          <button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--primario t20g-pg-nova-rodada" data-acao="novaRodada" data-tooltip="${esc(t('PerigoNovaRodadaDica'))}">
+            <i class="fa-solid fa-forward"></i> ${esc(t('PerigoNovaRodada'))}</button>` : ''}
+      </section>`;
+
     // Jogadores veem a versão escrita para eles, se houver.
     const textoDe = (a) => (gm ? a.texto : (a.textoJogadores || a.texto)) ?? '';
-    const quemDeclarou = (i) => atores.filter((a) => Number(estado.declaracoes[a.uuid]) === i);
+    const quemDeclarou = (i) => atores.filter((ator) => acoesDeclaradas(estado, ator.uuid).includes(i));
     const cartoes = visiveis.map((a) => `<article class="t20g-pg-acao${a.oculta ? ' oculta' : ''}">
         <header>
           <span class="t20g-pg-acao-nome">${esc(a.nome)}</span>
-          ${gm ? `<span class="t20g-pg-acao-ferramentas"><a data-acao="editarAcao" data-i="${a.i}" data-tooltip="${esc(t('PerigoEditarDica'))}"><i class="fa-solid fa-pen"></i></a>` : ''}
-          ${gm ? `<label class="t20g-pg-ocultar" data-tooltip="${esc(t('PerigoOcultarDica'))}"><input type="checkbox" data-ocultar="${a.i}" ${a.oculta ? 'checked' : ''}> <i class="fa-solid fa-eye-slash"></i></label></span>` : ''}
+          ${gm ? `<span class="t20g-pg-acao-ferramentas"><a data-acao="editarAcao" data-i="${a.i}" data-tooltip="${esc(t('PerigoEditarDica'))}"><i class="fa-solid fa-pen"></i></a>
+            <label class="t20g-pg-ocultar" data-tooltip="${esc(t('PerigoOcultarDica'))}"><input type="checkbox" data-ocultar="${a.i}" ${a.oculta ? 'checked' : ''}> <i class="fa-solid fa-eye-slash"></i></label></span>` : ''}
         </header>
         <div class="t20g-pg-acao-chips">
           <span class="t20g-chip">${esc(a.semTeste ? t('PerigoSemTeste') : (testesDaAcao(a).map(rotuloDoTeste).join(' / ') || a.testeTexto || t('PerigoSemTeste')))}</span>
           ${!a.semTeste && gm ? `<label class="t20g-chip t20g-pg-cd">CD <input type="number" data-cd="${a.i}" value="${a.cd ?? ''}" min="0" placeholder="—"></label>` : ''}
+          ${gm && a.aumentoCd ? `<span class="t20g-chip t20g-chip--aviso" data-tooltip="${esc(t('PerigoCampoAumentoCdDica'))}"><i class="fa-solid fa-arrow-trend-up"></i> ${esc(t('PerigoAumentoCdChip', { n: a.aumentoCd }))}</span>` : ''}
           ${a.sucessosExigidos ? `<span class="t20g-chip t20g-chip--accent" data-tooltip="${esc(t('PerigoExige', { n: a.sucessosExigidos }))}"><i class="fa-solid fa-flag-checkered"></i> ${a.sucessosExigidos}</span>` : ''}
         </div>
         ${textoDe(a) ? `<p class="t20g-pg-acao-texto" data-tooltip="${esc(textoDe(a))}" data-tooltip-direction="UP">${esc(textoDe(a))}</p>` : ''}
@@ -320,48 +386,35 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
 
     const linhas = atores.map((ator) => {
       const pode = gm || ator.isOwner;
-      const declarada = estado.declaracoes[ator.uuid];
-      const acaoDeclarada = acoes[Number(declarada)];
-      const opcoes = `<option value="">${esc(t('PerigoSemAcao'))}</option>${visiveis.map((a) => `<option value="${a.i}" ${Number(declarada) === a.i ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}`;
-      const mostrarDeclarada = acaoDeclarada && (gm || !acaoDeclarada.oculta) ? esc(acaoDeclarada.nome) : `<em>${esc(t('PerigoSemAcao'))}</em>`;
+      const declaradas = acoesDeclaradas(estado, ator.uuid).filter((i) => acoes[i] && (gm || !acoes[i].oculta));
+      const etiquetas = declaradas.map((i) => `<span class="t20g-chip t20g-pg-decl">${esc(acoes[i].nome)}
+          ${pode ? `<a data-acao="rolar" data-ator="${ator.uuid}" data-i="${i}" data-tooltip="${esc(t('PerigoRolar'))}"><i class="fa-solid fa-dice-d20"></i></a>
+            <a data-acao="tirarAcao" data-ator="${ator.uuid}" data-i="${i}" data-tooltip="${esc(t('PerigoTirarAcao'))}"><i class="fa-solid fa-xmark"></i></a>` : ''}</span>`).join('');
+      const livres = visiveis.filter((a) => !declaradas.includes(a.i));
       return `<li class="t20g-pg-quem">
           <img class="t20g-miniatura" src="${esc(ator.img)}" alt="">
           <span class="t20g-pg-nome">${esc(ator.name)}</span>
-          ${pode ? `<select class="t20g-campo" data-declarar="${ator.uuid}">${opcoes}</select>` : `<span class="t20g-pg-declarada">${mostrarDeclarada}</span>`}
-          ${pode ? `<button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="rolar" data-ator="${ator.uuid}"><i class="fa-solid fa-dice-d20"></i> ${esc(t('PerigoRolar'))}</button>` : ''}
+          <span class="t20g-pg-declaradas">${etiquetas || `<em class="t20g-pg-nenhuma">${esc(t('PerigoNenhumaAcao'))}</em>`}</span>
+          ${pode && livres.length ? `<select class="t20g-campo t20g-pg-mais" data-declarar="${ator.uuid}"><option value="">${esc(t('PerigoSemAcao'))}</option>
+            ${livres.map((a) => `<option value="${a.i}">${esc(a.nome)}</option>`).join('')}</select>` : ''}
           ${gm ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--fantasma t20g-btn--pequeno t20g-pg-remover" data-acao="remover" data-ator="${ator.uuid}" data-tooltip="${esc(t('PerigoRemover'))}"><i class="fa-solid fa-xmark"></i></button>` : ''}
         </li>`;
     }).join('');
 
+    const historico = estado.historico.slice().reverse().map((rodada) => `<li><b>${esc(t('PerigoRodada', { n: rodada.rodada }))}</b>
+        <ul>${rodada.escolhas.map((e) => `<li>${esc(e.nome)}: ${esc(e.acoes.map((a) => (a.oculta && !gm ? t('PerigoAcaoOculta') : a.nome)).join(', '))}</li>`).join('')
+          || `<li><em>${esc(t('PerigoNinguemAgiu'))}</em></li>`}</ul></li>`).join('');
+
     const objetivo = htmlParaTexto(this.ator.system?.detalhes?.goal);
     const efeito = htmlParaTexto(this.ator.system?.detalhes?.effects);
-    const div = document.createElement('div');
-    div.className = 't20g-pg';
-    div.innerHTML = `
-      <header class="t20g-pg-topo">
-        <div class="t20g-pg-titulo">
-          <h2 class="t20g-titulo">${esc(this.ator.name)}</h2>
-          ${nd ? `<span class="t20g-chip">ND ${esc(nd)}</span>` : ''}
-        </div>
-        <div class="t20g-pg-rodada">
-          ${gm ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMenos" aria-label="−1"><i class="fa-solid fa-chevron-left"></i></button>` : ''}
-          <div class="t20g-pg-rodada-valor"><span class="t20g-rotulo">${esc(t('PerigoRodadaRotulo'))}</span>
-            <span class="t20g-valor">${estado.rodada}${total ? `<small> / ${total}</small>` : ''}</span></div>
-          ${gm ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMais" aria-label="+1"><i class="fa-solid fa-chevron-right"></i></button>` : ''}
-        </div>
-      </header>
-      ${gm ? `<div class="t20g-pg-controles">
-          <label class="t20g-pg-ativo" data-tooltip="${esc(t('PerigoAtivoDica'))}">
-            <input type="checkbox" data-ativo ${ativoParaJogadores ? 'checked' : ''}> ${esc(t('PerigoAtivo'))}</label>
-          <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="exibir" data-tooltip="${esc(t('PerigoExibirDica'))}">
-            <i class="fa-solid fa-display"></i> ${esc(t('PerigoExibir'))}</button>
-        </div>` : ''}
+    return `
       ${objetivo || efeito ? `<details class="t20g-pg-detalhes"><summary>${esc(t('PerigoObjetivoEfeito'))}</summary>
         ${objetivo ? `<p><span class="t20g-rotulo">${esc(t('PerigoObjetivo'))}</span> ${esc(objetivo)}</p>` : ''}
         ${efeito ? `<p><span class="t20g-rotulo">${esc(t('PerigoEfeito'))}</span> ${esc(efeito)}</p>` : ''}
       </details>` : ''}
       <div class="t20g-pg-placares">
-        ${placar('sucessos', t('PerigoContador'), contador)}
+        ${placarRodada}
+        ${placar('sucessos', t('PerigoContador'), estado.contador)}
         ${placar('falhas', t('PerigoContadorFalhas'), estado.contadorFalhas)}
       </div>
       ${gm ? `<section class="t20g-pg-notas">
@@ -378,6 +431,10 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         ${linhas ? `<ul class="t20g-pg-participantes">${linhas}</ul>` : `<p class="t20g-apoio">${esc(t('PerigoSemParticipantes'))}</p>`}
         ${gm ? `<p class="t20g-apoio t20g-pg-arraste"><i class="fa-solid fa-hand-pointer"></i> ${esc(t('PerigoArrasteDica'))}</p>` : ''}
       </section>
+      <details class="t20g-pg-historico">
+        <summary><i class="fa-solid fa-clock-rotate-left"></i> ${esc(t('PerigoHistorico'))} (${estado.historico.length})</summary>
+        ${historico ? `<ol>${historico}</ol>` : `<p class="t20g-apoio">${esc(t('PerigoHistoricoVazio'))}</p>`}
+      </details>
       ${gm ? `<footer class="t20g-pg-rodape">
         ${grupos().length
           ? `<button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="grupo"><i class="fa-solid fa-users"></i> ${esc(t('PerigoSelecionarGrupo'))}</button>`
@@ -386,7 +443,41 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         <span class="t20g-cresce"></span>
         <button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--fantasma" data-acao="zerar"><i class="fa-solid fa-rotate-left"></i> ${esc(t('PerigoZerar'))}</button>
       </footer>` : ''}`;
-    return div;
+  }
+
+  /** Aba Danos (só o Mestre): danos do perigo com fórmula e tipo, cada um com botão de rolar. */
+  htmlDanos(estado) {
+    const tipos = tiposDeDano();
+    const linhas = estado.danos.map((d, i) => `<li class="t20g-pg-dano">
+        <input type="text" class="t20g-campo" data-dano="nome" data-i="${i}" value="${esc(d.nome)}" placeholder="${esc(t('PerigoDanoNome'))}">
+        <input type="text" class="t20g-campo t20g-pg-dano-formula" data-dano="formula" data-i="${i}" value="${esc(d.formula)}" placeholder="2d6+3">
+        <select class="t20g-campo" data-dano="tipo" data-i="${i}"><option value="">—</option>
+          ${tipos.map((tp) => `<option value="${tp.chave}" ${tp.chave === d.tipo ? 'selected' : ''}>${esc(tp.rotulo)}</option>`).join('')}</select>
+        <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="rolarDano" data-i="${i}"><i class="fa-solid fa-dice"></i> ${esc(t('PerigoDanoRolar'))}</button>
+        <button type="button" class="t20g-btn t20g-btn--icone t20g-btn--fantasma t20g-btn--pequeno" data-acao="apagarDano" data-i="${i}" data-tooltip="${esc(t('PerigoDanoApagar'))}"><i class="fa-solid fa-trash"></i></button>
+      </li>`).join('');
+    const efeitos = estado.efeitosRodada.map((e, i) => `<li class="t20g-pg-dano t20g-pg-efeito-rodada">
+        <select class="t20g-campo" data-efeito="momento" data-i="${i}">
+          <option value="inicio" ${e.momento === 'inicio' ? 'selected' : ''}>${esc(t('PerigoMomentoInicio'))}</option>
+          <option value="fim" ${e.momento !== 'inicio' ? 'selected' : ''}>${esc(t('PerigoMomentoFim'))}</option></select>
+        <input type="text" class="t20g-campo" data-efeito="texto" data-i="${i}" value="${esc(e.texto)}" placeholder="${esc(t('PerigoEfeitoTexto'))}">
+        <input type="text" class="t20g-campo t20g-pg-dano-formula" data-efeito="formula" data-i="${i}" value="${esc(e.formula)}" placeholder="${esc(t('PerigoEfeitoFormula'))}">
+        <select class="t20g-campo" data-efeito="tipo" data-i="${i}"><option value="">—</option>
+          ${tipos.map((tp) => `<option value="${tp.chave}" ${tp.chave === e.tipo ? 'selected' : ''}>${esc(tp.rotulo)}</option>`).join('')}</select>
+        <button type="button" class="t20g-btn t20g-btn--icone t20g-btn--fantasma t20g-btn--pequeno" data-acao="apagarEfeito" data-i="${i}" data-tooltip="${esc(t('PerigoDanoApagar'))}"><i class="fa-solid fa-trash"></i></button>
+      </li>`).join('');
+    return `<section class="t20g-pg-danos">
+        <h3 class="t20g-rotulo t20g-pg-secao">${esc(t('PerigoDanosTitulo'))}</h3>
+        <p class="t20g-apoio">${esc(t('PerigoDanosAjuda'))}</p>
+        ${linhas ? `<ul>${linhas}</ul>` : `<p class="t20g-apoio">${esc(t('PerigoDanosVazio'))}</p>`}
+        <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="novoDano"><i class="fa-solid fa-plus"></i> ${esc(t('PerigoDanoNovo'))}</button>
+      </section>
+      <section class="t20g-pg-danos">
+        <h3 class="t20g-rotulo t20g-pg-secao">${esc(t('PerigoEfeitosRodada'))}</h3>
+        <p class="t20g-apoio">${esc(t('PerigoEfeitosRodadaAjuda'))}</p>
+        ${efeitos ? `<ul>${efeitos}</ul>` : `<p class="t20g-apoio">${esc(t('PerigoEfeitosRodadaVazio'))}</p>`}
+        <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="novoEfeito"><i class="fa-solid fa-plus"></i> ${esc(t('PerigoEfeitoNovo'))}</button>
+      </section>`;
   }
 
   _replaceHTML(resultado, conteudo) {
@@ -403,7 +494,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       this.agir(el.dataset).catch(erro);
     }));
     conteudo.querySelectorAll('select[data-declarar]').forEach((el) => el.addEventListener('change', () => {
-      this.declarar(el.dataset.declarar, el.value === '' ? null : Number(el.value)).catch(erro);
+      if (el.value === '') return;
+      this.declarar(el.dataset.declarar, Number(el.value), 'acrescentar').catch(erro);
     }));
     if (!game.user.isGM) return;
     conteudo.querySelectorAll('input[data-cd]').forEach((el) => el.addEventListener('change', async () => {
@@ -432,6 +524,20 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       estado.notas = ev.currentTarget.value;
       await this.salvar(estado);
     });
+    conteudo.querySelectorAll('[data-efeito]').forEach((el) => el.addEventListener('change', async () => {
+      const estado = this.estado;
+      const efeito = estado.efeitosRodada[Number(el.dataset.i)];
+      if (!efeito) return;
+      efeito[el.dataset.efeito] = el.value.trim();
+      await this.salvar(estado);
+    }));
+    conteudo.querySelectorAll('[data-dano]').forEach((el) => el.addEventListener('change', async () => {
+      const estado = this.estado;
+      const dano = estado.danos[Number(el.dataset.i)];
+      if (!dano) return;
+      dano[el.dataset.dano] = el.value.trim();
+      await this.salvar(estado);
+    }));
   }
 
   /** Ator (ou token) solto na janela vira participante. */
@@ -445,29 +551,33 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     const estado = this.estado;
     if (estado.participantes.includes(ator.uuid)) return;
     estado.participantes.push(ator.uuid);
+    estado.participantesDefinidos = true;
     await this.salvar(estado);
   }
 
-  /** Declara a ação de um participante. Jogador manda pelo Mestre conectado. */
-  async declarar(atorUuid, indice) {
+  /** Acrescenta ou tira uma ação declarada. Jogador manda pelo Mestre conectado. */
+  async declarar(atorUuid, indice, modo) {
     if (game.user.isGM) {
       const estado = this.estado;
-      if (indice === null) delete estado.declaracoes[atorUuid];
-      else estado.declaracoes[atorUuid] = indice;
+      mudarDeclaracao(estado, atorUuid, indice, modo);
       return this.salvar(estado);
     }
     if (!game.users.activeGM) return ui.notifications.warn(t('ChanceSemMestre'));
-    game.socket.emit(SOCKET, { tipo: TIPO_SOCKET, perigo: this.ator.uuid, ator: atorUuid, acao: indice, userId: game.user.id });
+    game.socket.emit(SOCKET, { tipo: TIPO_SOCKET, perigo: this.ator.uuid, ator: atorUuid, acao: indice, modo, userId: game.user.id });
   }
 
   async agir({ acao, ator: uuid, i }) {
     if (acao === 'rolar') {
       const ator = await fromUuid(uuid);
       if (!ator || !(game.user.isGM || ator.isOwner)) return;
-      const estado = this.estado;
-      return rolarAcao(ator, estado.estrutura.acoes[Number(estado.declaracoes[uuid])]);
+      return rolarAcao(ator, this.estado.estrutura.acoes[Number(i)], this.ator);
     }
+    if (acao === 'tirarAcao') return this.declarar(uuid, Number(i), 'tirar');
     if (!game.user.isGM) return;
+    if (acao === 'aba') {
+      this.aba = i;
+      return this.render();
+    }
     const estado = this.estado;
     if (!estado.participantesDefinidos && !estado.participantes.length) estado.participantes = participantesPadrao();
     estado.participantesDefinidos = true;
@@ -488,9 +598,26 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       case 'falhasMenos': estado.contadorFalhas.valor = Math.max(0, (Number(estado.contadorFalhas.valor) || 0) - 1); break;
       case 'rodadaMais': estado.rodada += 1; break;
       case 'rodadaMenos': estado.rodada = Math.max(1, estado.rodada - 1); break;
+      case 'novaRodada': {
+        // O que cada um fez vai para o histórico; as escolhas zeram; CDs crescentes sobem.
+        const nomes = new Map((await Promise.all(estado.participantes.map((u) => fromUuid(u).catch(() => null)))).filter(Boolean).map((a) => [a.uuid, a.name]));
+        estado.historico.push({
+          rodada: estado.rodada,
+          escolhas: estado.declaracoes.filter((d) => nomes.has(d.ator)).map((d) => ({
+            nome: nomes.get(d.ator),
+            acoes: d.acoes.filter((x) => acoes[x]).map((x) => ({ nome: acoes[x].nome, oculta: !!acoes[x].oculta }))
+          }))
+        });
+        estado.declaracoes = [];
+        const terminou = estado.rodada;
+        estado.rodada += 1;
+        for (const a of acoes) if (a.aumentoCd && Number.isFinite(Number(a.cd))) a.cd = Number(a.cd) + Number(a.aumentoCd);
+        await this.lembrarEfeitos(estado, terminou);
+        break;
+      }
       case 'remover':
         estado.participantes = estado.participantes.filter((p) => p !== uuid);
-        delete estado.declaracoes[uuid];
+        estado.declaracoes = estado.declaracoes.filter((d) => d.ator !== uuid);
         break;
       case 'grupo': {
         const ids = grupos();
@@ -528,7 +655,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         estado.rodada = 1;
         estado.contador.valor = 0;
         estado.contadorFalhas.valor = 0;
-        estado.declaracoes = {};
+        estado.declaracoes = [];
+        estado.historico = [];
         break;
       }
       case 'editarAcao': {
@@ -539,10 +667,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         if (resposta === 'apagar') {
           atual.estrutura.acoes.splice(indice, 1);
           // Declarações apontam por índice: as seguintes descem uma posição.
-          for (const [quem, valor] of Object.entries(atual.declaracoes)) {
-            if (Number(valor) === indice) delete atual.declaracoes[quem];
-            else if (Number(valor) > indice) atual.declaracoes[quem] = Number(valor) - 1;
-          }
+          for (const d of atual.declaracoes) d.acoes = d.acoes.filter((x) => x !== indice).map((x) => (x > indice ? x - 1 : x));
+          atual.declaracoes = atual.declaracoes.filter((d) => d.acoes.length);
         } else atual.estrutura.acoes[indice] = resposta;
         return this.salvar(atual);
       }
@@ -554,12 +680,54 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         atual.estrutura.acoes.push(resposta);
         return this.salvar(atual);
       }
+      case 'novoDano': estado.danos.push({ nome: '', formula: '', tipo: '' }); break;
+      case 'novoEfeito': estado.efeitosRodada.push({ momento: 'fim', texto: '', formula: '', tipo: '' }); break;
+      case 'apagarEfeito': estado.efeitosRodada.splice(Number(i), 1); break;
+      case 'apagarDano': estado.danos.splice(Number(i), 1); break;
+      case 'rolarDano': return this.rolarDano(estado.danos[Number(i)]);
       case 'importar':
         await importarPerigo(this.ator);
         return this.render();
       default: return;
     }
     await this.salvar(estado);
+  }
+
+  /**
+   * Lembrete para o Mestre na Nova rodada: os efeitos do fim da rodada que
+   * terminou e do início da seguinte. Dano com fórmula vira botão de rolar.
+   */
+  async lembrarEfeitos(estado, terminou) {
+    const tipos = tiposDeDano();
+    const linha = (e) => {
+      const tipo = tipos.find((tp) => tp.chave === e.tipo)?.rotulo;
+      const rotulo = `${e.texto || this.ator.name}${tipo ? ` (${tipo})` : ''}`.replace(/[\]#]/g, '');
+      return `<li>${esc(e.texto || t('PerigoEfeitoSemTexto'))}${e.formula ? ` [[/r ${e.formula} # ${rotulo}]]` : ''}</li>`;
+    };
+    const fins = estado.efeitosRodada.filter((e) => e.momento !== 'inicio');
+    const inicios = estado.efeitosRodada.filter((e) => e.momento === 'inicio');
+    if (!fins.length && !inicios.length) return;
+    const partes = [];
+    if (fins.length) partes.push(`<p><b>${esc(t('PerigoLembreteFim', { n: terminou }))}</b></p><ul>${fins.map(linha).join('')}</ul>`);
+    if (inicios.length) partes.push(`<p><b>${esc(t('PerigoLembreteInicio', { n: estado.rodada }))}</b></p><ul>${inicios.map(linha).join('')}</ul>`);
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor: this.ator }),
+      whisper: game.users.filter((u) => u.isGM).map((u) => u.id),
+      content: `<div class="t20g-pg-lembrete"><header><i class="fa-solid fa-hourglass-half"></i> ${esc(this.ator.name)}</header>${partes.join('')}</div>`
+    });
+  }
+
+  /** Rola um dano da aba Danos e manda para o chat, com o tipo no texto. */
+  async rolarDano(dano) {
+    if (!dano?.formula) return ui.notifications.warn(t('PerigoDanoSemFormula'));
+    let rolagem;
+    try { rolagem = await new Roll(dano.formula).evaluate(); }
+    catch { return ui.notifications.warn(t('PerigoDanoFormulaInvalida', { formula: dano.formula })); }
+    const tipo = tiposDeDano().find((tp) => tp.chave === dano.tipo)?.rotulo;
+    await rolagem.toMessage({
+      speaker: ChatMessage.getSpeaker({ actor: this.ator }),
+      flavor: `${dano.nome || this.ator.name}${tipo ? ` (${tipo})` : ''}`
+    });
   }
 
   _onClose(opcoes) {
@@ -621,12 +789,32 @@ Hooks.once('ready', () => {
     if (perigo?.type !== 'hazard' || !ator || !usuario || !ator.testUserPermission(usuario, 'OWNER')) return;
     const estado = estadoDe(perigo);
     if (!estado.participantes.includes(ator.uuid)) return;
-    const indice = pedido.acao === null ? null : Number(pedido.acao);
-    if (indice !== null && (!estado.estrutura.acoes[indice] || estado.estrutura.acoes[indice].oculta)) return;
-    if (indice === null) delete estado.declaracoes[ator.uuid];
-    else estado.declaracoes[ator.uuid] = indice;
+    const indice = Number(pedido.acao);
+    if (!estado.estrutura.acoes[indice] || estado.estrutura.acoes[indice].oculta) return;
+    mudarDeclaracao(estado, ator.uuid, indice, pedido.modo === 'tirar' ? 'tirar' : 'acrescentar');
     await perigo.setFlag(MODULE_ID, FLAG, estado);
   });
+});
+
+// A mensagem do teste (do mesmo personagem, logo depois) leva o perigo e a ação.
+Hooks.on('preCreateChatMessage', (message) => {
+  if (!testePendente || Date.now() - testePendente.quando > 60000) return;
+  if (ChatMessage.getSpeakerActor(message.speaker)?.id !== testePendente.atorId || !message.rolls?.length) return;
+  message.updateSource({ [`flags.${MODULE_ID}.perigoTeste`]: { acao: testePendente.acao, perigo: testePendente.perigo } });
+  testePendente = null;
+});
+
+Hooks.on('renderChatMessageHTML', (message, html) => {
+  const dados = message.getFlag?.(MODULE_ID, 'perigoTeste');
+  if (!dados) return;
+  const raiz = html instanceof HTMLElement ? html : html?.[0];
+  const conteudo = raiz?.querySelector?.('.message-content');
+  if (!conteudo || conteudo.querySelector('.t20g-pg-teste-chat')) return;
+  const faixa = document.createElement('div');
+  faixa.className = 't20g-pg-teste-chat';
+  faixa.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i>
+    <span>${dados.perigo ? `<span class="t20g-pg-teste-perigo">${esc(dados.perigo)}</span>` : ''}<b>${esc(dados.acao || t('PerigoSemAcaoChat'))}</b></span>`;
+  conteudo.prepend(faixa);
 });
 
 /* Aba de Combate: com um perigo ativo, todos têm o botão para abrir o painel. */

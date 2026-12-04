@@ -307,3 +307,40 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 /* Barra da ficha de Perigo Complexo. */
 .t20g-perigo-barra { display: flex; gap: 6px; margin: 0 0 8px; }
 .t20g-perigo-barra button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; }
+
+/* Perigo complexo: abas, ações declaradas, histórico, danos e efeitos de rodada. */
+.t20g-pg-abas { display: flex; gap: var(--t20g-e2); border-bottom: 1px solid var(--t20g-line); }
+.t20g-pg-abas a { padding: 4px 10px; border-bottom: 2px solid transparent; color: var(--t20g-ink-2); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; }
+.t20g-pg-abas a.ativa { color: var(--t20g-ink); border-bottom-color: var(--t20g-accent); }
+.t20g-pg-placar--rodada { border-left-color: var(--t20g-info); }
+.t20g-pg-placar--rodada .t20g-pg-placar-valor { color: var(--t20g-info); }
+.t20g-pg-nova-rodada { margin-left: auto; }
+.t20g-pg-declaradas { display: flex; flex-wrap: wrap; gap: 4px; flex: 2; min-width: 0; }
+.t20g-pg-decl a { cursor: pointer; opacity: 0.7; }
+.t20g-pg-decl a:hover { opacity: 1; }
+.t20g-pg-nenhuma { font-size: 0.75rem; color: var(--t20g-ink-3); }
+.t20g-pg-quem select.t20g-pg-mais { width: auto; min-width: 120px; max-width: 30%; }
+.t20g-pg-historico { padding: var(--t20g-e2) var(--t20g-e3); background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2); }
+.t20g-pg-historico summary { cursor: pointer; font-size: 0.8125rem; color: var(--t20g-ink-2); display: flex; align-items: center; gap: 6px; }
+.t20g-pg-historico ol { margin: 6px 0 0; padding-left: 0; list-style: none; max-height: 200px; overflow-y: auto; font-size: 0.8125rem; }
+.t20g-pg-historico ol > li { margin-bottom: 4px; }
+.t20g-pg-historico ul { margin: 2px 0 0; padding-left: 16px; color: var(--t20g-ink-2); }
+.t20g-pg-danos { display: flex; flex-direction: column; gap: var(--t20g-e2); }
+.t20g-pg-danos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--t20g-e2); }
+.t20g-pg-dano { display: flex; align-items: center; gap: var(--t20g-e2); }
+.t20g-pg-dano input[type=text] { flex: 2; min-width: 0; }
+.t20g-pg-dano .t20g-pg-dano-formula { flex: 1; }
+.t20g-pg-dano select { width: auto; flex: none; }
+.t20g-pg-lembrete header { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; }
+.t20g-pg-lembrete p { margin: 4px 0 2px; }
+.t20g-pg-lembrete ul { margin: 0; padding-left: 18px; }
+/* Faixa do teste rolado pelo painel do perigo. */
+.t20g-pg-teste-chat {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 3px 8px; border-radius: 5px; font-size: 0.85em;
+  border: 1px solid color-mix(in srgb, var(--t20a-cor-destaque, #d9822b) 55%, transparent);
+  border-left: 3px solid var(--t20a-cor-destaque, #d9822b);
+  background: color-mix(in srgb, var(--t20a-cor-destaque, #d9822b) 12%, transparent);
+}
+.t20g-pg-teste-chat i { color: var(--t20a-cor-destaque, #d9822b); }
+.t20g-pg-teste-perigo { opacity: 0.75; margin-right: 6px; }
+.t20g-pg-teste-perigo::after { content: "·"; margin-left: 6px; }
