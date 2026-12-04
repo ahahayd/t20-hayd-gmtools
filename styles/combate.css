@@ -126,6 +126,8 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-placar-valor small { font-size: 0.9rem; color: var(--t20g-ink-3); font-weight: 500; }
 .t20g-pg-meta { display: inline-flex; align-items: center; gap: var(--t20g-e1); margin-left: auto; font-size: 0.75rem; color: var(--t20g-ink-2); }
 .t20g-pg-meta input { width: 3.5em; height: 22px; text-align: center; }
+/* Máximo de rodadas aceita dado ("1d4+3"). */
+.t20g-pg-meta input[data-meta="rodadas"] { width: 5.5em; }
 .t20g-pg-acoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--t20g-e3); }
 .t20g-pg-acao {
   display: flex; flex-direction: column; gap: var(--t20g-e2); padding: var(--t20g-e3);
