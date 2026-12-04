@@ -537,9 +537,11 @@ Hooks.once('ready', () => {
 
 /* Aba de Combate: com um perigo ativo, todos têm o botão para abrir o painel. */
 Hooks.on('renderCombatTracker', (app, html) => {
-  if (!ativo()) return;
   const raiz = html instanceof HTMLElement ? html : html?.[0];
-  if (!raiz || raiz.querySelector('.t20g-perigo-ativo')) return;
+  if (!raiz) return;
+  // A aba só redesenha partes: o botão antigo fica para trás se não for tirado aqui.
+  raiz.querySelectorAll('.t20g-perigo-ativo').forEach((el) => el.remove());
+  if (!ativo()) return;
   const uuid = perigoAtivoUuid();
   const perigo = uuid ? fromUuidSync(uuid) : null;
   if (!perigo) return;
@@ -597,6 +599,25 @@ Hooks.on('renderActorDirectory', (app, html) => {
   acoes.appendChild(botao);
 });
 
+/** Redesenha a aba de Combate (e a janela destacada dela, se aberta). */
+function redesenharAbaDeCombate() {
+  ui.combat?.render();
+  ui.combat?.popout?.render?.();
+}
+
+// Perigo ativo apagado: sai da aba de Combate. O Mestre limpa a configuração.
+Hooks.on('deleteActor', (ator) => {
+  if (ator.uuid !== perigoAtivoUuid()) return;
+  abertos.get(ator.id)?.close();
+  if (game.user.isActiveGM) game.settings.set(MODULE_ID, SETTING_ATIVO, '');
+  else redesenharAbaDeCombate();
+});
+
+// Nome do perigo ativo mudou: o botão da aba acompanha.
+Hooks.on('updateActor', (ator, mudancas) => {
+  if (ator.uuid === perigoAtivoUuid() && 'name' in mudancas) redesenharAbaDeCombate();
+});
+
 // O monitor aberto acompanha mudanças feitas por outra janela.
 Hooks.on('updateActor', (ator) => {
   if (ator.type === 'hazard') abertos.get(ator.id)?.render();
@@ -610,7 +631,7 @@ Hooks.once('init', () => {
     type: String,
     default: '',
     onChange: () => {
-      ui.combat?.render();
+      redesenharAbaDeCombate();
       for (const app of abertos.values()) app.render();
     }
   });
