@@ -4,7 +4,7 @@
  * - Importador: cole o bloco do perigo como está no livro (nome, ND,
  *   Objetivo, Efeito e as ações). Ele preenche a ficha de Perigo Complexo do
  *   sistema e guarda as ações (perícia, CD, sucessos exigidos) para o monitor.
- *   Fica no topo do diretório de atores e no cabeçalho da ficha de perigo.
+ *   Fica dentro da ficha de Perigo Complexo (crie a ficha pelo diretório de atores).
  * - Monitor: painel para acompanhar o perigo, sem nada automático. Rodada,
  *   contador de sucessos (com meta), as ações (com CD, sucessos exigidos,
  *   contador próprio e quem declarou) e os participantes. O Mestre pode
@@ -674,22 +674,6 @@ function barraNaFicha(app, html) {
 }
 Hooks.on('renderActorSheet', barraNaFicha);
 Hooks.on('renderActorSheetV2', barraNaFicha);
-
-Hooks.on('renderActorDirectory', (app, html) => {
-  if (!ativo() || !game.user.isGM) return;
-  const raiz = html instanceof HTMLElement ? html : html?.[0];
-  const acoes = raiz?.querySelector('.header-actions');
-  if (!acoes || acoes.querySelector('.t20g-perigo-importar-dir')) return;
-  const botao = document.createElement('button');
-  botao.type = 'button';
-  botao.className = 't20g-perigo-importar-dir';
-  botao.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${esc(t('PerigoImportarDiretorio'))}`;
-  botao.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    importarPerigo();
-  });
-  acoes.appendChild(botao);
-});
 
 /** Redesenha a aba de Combate (e a janela destacada dela, se aberta). */
 function redesenharAbaDeCombate() {
