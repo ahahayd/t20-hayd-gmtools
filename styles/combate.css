@@ -130,7 +130,7 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-secao { display: flex; align-items: center; justify-content: space-between; }
 .t20g-pg-nova { text-transform: none; letter-spacing: 0; }
 /* O formulário é alto (todas as perícias): o conteúdo rola e o rodapé com Salvar fica sempre à vista. */
-.t20g-pg-editor .dialog-content { max-height: calc(85vh - 140px); overflow-y: auto; padding-right: 4px; }
+.t20g-pg-editor-corpo { max-height: min(65vh, 560px); overflow-y: auto; padding-right: 6px; }
 .t20g-pg-editor .t20g-pg-testes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 8px; margin: 6px 0; }
 .t20g-pg-editor .t20g-pg-teste-opcao { display: flex; align-items: center; gap: 4px; font-size: 0.8125rem; }
 .t20g-pg-ocultar { display: inline-flex; align-items: center; gap: 3px; color: var(--t20g-ink-3); cursor: pointer; }

@@ -230,14 +230,14 @@ async function editarAcao(acao = null) {
     window: { title: acao ? t('PerigoEditarAcao', { nome: acao.nome }) : t('PerigoAcaoNova'), icon: 'fa-solid fa-pen' },
     classes: ['t20g-pg-editor'],
     position: { width: 640 },
-    content: `<div class="form-group"><label>${esc(t('PerigoCampoNome'))}</label><div class="form-fields"><input type="text" name="nome" value="${esc(acao?.nome ?? '')}"></div></div>
+    content: `<div class="t20g-pg-editor-corpo"><div class="form-group"><label>${esc(t('PerigoCampoNome'))}</label><div class="form-fields"><input type="text" name="nome" value="${esc(acao?.nome ?? '')}"></div></div>
       <div class="form-group stacked"><label>${esc(t('PerigoCampoTexto'))}</label><textarea name="texto" rows="3">${esc(acao?.texto ?? '')}</textarea></div>
       <div class="form-group stacked"><label>${esc(t('PerigoCampoTextoJogadores'))}</label><textarea name="textoJogadores" rows="3" placeholder="${esc(t('PerigoCampoTextoJogadoresDica'))}">${esc(acao?.textoJogadores ?? '')}</textarea></div>
       <div class="form-group"><label>${esc(t('PerigoCampoCd'))}</label><div class="form-fields"><input type="number" name="cd" min="0" value="${acao?.cd ?? ''}" placeholder="—"></div></div>
       <div class="form-group"><label>${esc(t('PerigoCampoExigidos'))}</label><div class="form-fields"><input type="number" name="exigidos" min="0" value="${acao?.sucessosExigidos ?? ''}" placeholder="—"></div></div>
       <div class="form-group"><label>${esc(t('PerigoCampoSemTeste'))}</label><div class="form-fields"><input type="checkbox" name="semTeste" ${acao?.semTeste ? 'checked' : ''}></div></div>
       <fieldset class="t20g-pg-testes"><legend>${esc(t('PerigoPericias'))}</legend>${pericias.map((k) => caixa('pericia', k)).join('')}</fieldset>
-      <fieldset class="t20g-pg-testes"><legend>${esc(t('PerigoAtributos'))}</legend>${atributos.map((k) => caixa('atributo', k)).join('')}</fieldset>`,
+      <fieldset class="t20g-pg-testes"><legend>${esc(t('PerigoAtributos'))}</legend>${atributos.map((k) => caixa('atributo', k)).join('')}</fieldset></div>`,
     buttons: botoes,
     rejectClose: false
   }).catch(() => null);
