@@ -5,16 +5,19 @@
  *   Objetivo, Efeito e as ações). Ele preenche a ficha de Perigo Complexo do
  *   sistema e guarda as ações (perícia, CD, sucessos exigidos) para o monitor.
  *   Fica no topo do diretório de atores e no cabeçalho da ficha de perigo.
- * - Monitor: janela do Mestre com a rodada, os participantes e os sucessos de
- *   cada um em cada ação. O dado de cada célula rola o teste do personagem e
- *   conta o sucesso sozinho; os botões + e − ajustam à mão.
+ * - Monitor: painel para acompanhar o perigo, sem nada automático. Rodada,
+ *   contador de sucessos (com meta), as ações (com CD, sucessos exigidos,
+ *   contador próprio e quem declarou) e os participantes. O Mestre pode
+ *   ocultar ações secretas e ativar o perigo para os jogadores: aí aparece um
+ *   botão na aba de Combate, e cada jogador declara a ação e rola o teste
+ *   (escolhe a perícia e abre a janela de uso do sistema).
  *
  * O estado do monitor fica na própria ficha do perigo (flag), então dá para
  * fechar e reabrir no meio da cena. A leitura do texto está em
  * scripts/perigos.mjs.
  */
 
-import { acoesEmHtml, chaveDoTeste, lerPerigo, sucessosDoTeste } from './scripts/perigos.mjs';
+import { acoesEmHtml, chaveDoTeste, lerPerigo } from './scripts/perigos.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const SETTING = 'perigosComplexos';
@@ -103,14 +106,27 @@ export async function importarPerigo(ator = null) {
 
 /* ─── Monitor ────────────────────────────────────────────────────────────── */
 
+const SETTING_ATIVO = 'perigoAtivo';
+const SOCKET = `module.${MODULE_ID}`;
+const TIPO_SOCKET = 'perigoDeclarar';
+
 function estadoDe(ator) {
   const salvo = ator.getFlag(MODULE_ID, FLAG);
-  if (salvo?.estrutura) return foundry.utils.deepClone(salvo);
-  // Ficha sem importação: tenta ler o que já está nos campos da ficha.
-  const texto = [ator.name, ator.system?.attributes?.nd ? `ND ${ator.system.attributes.nd}` : '',
-    `Objetivo ${htmlParaTexto(ator.system?.detalhes?.goal)}`, `Efeito ${htmlParaTexto(ator.system?.detalhes?.effects)}`,
-    htmlParaTexto(ator.system?.detalhes?.actions, true)].join('\n');
-  return estadoInicial(lerPerigo(texto) ?? { acoes: [], rodadas: null });
+  let estado;
+  if (salvo?.estrutura) estado = foundry.utils.deepClone(salvo);
+  else {
+    // Ficha sem importação: tenta ler o que já está nos campos da ficha.
+    const texto = [ator.name, ator.system?.attributes?.nd ? `ND ${ator.system.attributes.nd}` : '',
+      `Objetivo ${htmlParaTexto(ator.system?.detalhes?.goal)}`, `Efeito ${htmlParaTexto(ator.system?.detalhes?.effects)}`,
+      htmlParaTexto(ator.system?.detalhes?.actions, true)].join('\n');
+    estado = estadoInicial(lerPerigo(texto) ?? { acoes: [], rodadas: null });
+  }
+  // Campos novos, com padrão para fichas antigas.
+  estado.contador ??= { valor: 0, meta: null };
+  estado.declaracoes ??= {};
+  estado.participantes ??= [];
+  for (const acao of estado.estrutura.acoes ?? []) acao.sucessos ??= 0;
+  return estado;
 }
 
 function htmlParaTexto(html, comQuebras = false) {
@@ -124,13 +140,44 @@ function participantesPadrao() {
   return [...new Set(tokens.map((tk) => tk.actor).filter((a) => a?.type === 'character' && a.hasPlayerOwner).map((a) => a.uuid))];
 }
 
-function totalENatural(resultado) {
-  const rolagem = typeof resultado?.total === 'number' ? resultado
-    : (resultado?.rolls?.find((r) => r.dice?.[0]?.faces === 20) ?? resultado?.rolls?.[0]);
-  if (typeof rolagem?.total !== 'number') return null;
-  const dado = rolagem.dice?.[0];
-  const natural = dado?.results?.find((r) => r.active !== false)?.result ?? dado?.total;
-  return { total: rolagem.total, natural20: natural === 20 };
+function tabelas() {
+  return { pericias: CONFIG.T20?.pericias ?? {}, atributos: CONFIG.T20?.atributos ?? {} };
+}
+
+const perigoAtivoUuid = () => {
+  try { return game.settings.get(MODULE_ID, SETTING_ATIVO) || ''; }
+  catch { return ''; }
+};
+
+/**
+ * Escolha da perícia para rolar a ação: a da ação vem marcada, mas vale
+ * qualquer perícia ou atributo. Depois abre a janela de uso do sistema.
+ */
+async function rolarAcao(ator, acao) {
+  const sugerido = (acao?.pericias ?? []).map((p) => chaveDoTeste(p, tabelas())).find(Boolean);
+  const pericias = Object.entries(ator.system?.pericias ?? {})
+    .map(([chave, p]) => ({ chave, rotulo: game.i18n.localize(p?.label ?? CONFIG.T20?.pericias?.[chave]?.label ?? chave), valor: Number(p?.value) || 0 }))
+    .sort((a, b) => a.rotulo.localeCompare(b.rotulo));
+  const atributos = Object.entries(CONFIG.T20?.atributos ?? {}).map(([chave, rotulo]) => ({ chave, rotulo: game.i18n.localize(rotulo?.label ?? rotulo) }));
+  const marcado = (tipo, chave) => (sugerido?.tipo === tipo && sugerido.chave === chave ? 'selected' : '');
+  const opcoes = `<optgroup label="${esc(t('PerigoPericias'))}">${pericias.map((p) => `<option value="pericia:${p.chave}" ${marcado('pericia', p.chave)}>${esc(p.rotulo)} (${p.valor >= 0 ? '+' : ''}${p.valor})</option>`).join('')}</optgroup>
+    <optgroup label="${esc(t('PerigoAtributos'))}">${atributos.map((a) => `<option value="atributo:${a.chave}" ${marcado('atributo', a.chave)}>${esc(a.rotulo)}</option>`).join('')}</optgroup>`;
+  const escolha = await foundry.applications.api.DialogV2.wait({
+    window: { title: t('PerigoRolarTitulo', { acao: acao?.nome ?? '' }), icon: 'fa-solid fa-dice-d20' },
+    position: { width: 380 },
+    content: `<div class="form-group"><label>${esc(t('PerigoTeste'))}</label><div class="form-fields"><select name="teste">${opcoes}</select></div></div>
+      ${acao?.testeTexto ? `<p class="hint">${esc(t('PerigoTesteDaAcao', { teste: acao.testeTexto }))}</p>` : ''}`,
+    buttons: [
+      { action: 'rolar', label: t('PerigoRolar'), icon: 'fa-solid fa-dice-d20', default: true, callback: (_e, b) => b.form.elements.teste.value },
+      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+    ],
+    rejectClose: false
+  }).catch(() => null);
+  if (!escolha) return;
+  const [tipo, chave] = escolha.split(':');
+  const opcoesRolagem = { event: new MouseEvent('click') };
+  if (tipo === 'atributo') await ator.rollAtributo(chave, opcoesRolagem);
+  else await ator.rollPericia(chave, opcoesRolagem);
 }
 
 const abertos = new Map();
@@ -144,7 +191,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     classes: ['t20g-perigo-monitor', 't20g-ui'],
     window: { icon: 'fa-solid fa-triangle-exclamation', resizable: true },
-    position: { width: 820, height: 'auto' }
+    position: { width: 720, height: 'auto' }
   };
 
   get title() {
@@ -156,63 +203,61 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
   }
 
   async salvar(estado) {
-    estado.log = (estado.log ?? []).slice(-12);
     await this.ator.setFlag(MODULE_ID, FLAG, estado);
-    this.render();
   }
 
   async _renderHTML() {
+    const gm = game.user.isGM;
     const estado = this.estado;
-    if (!estado.participantes.length) estado.participantes = participantesPadrao();
+    if (!estado.participantes.length && gm) estado.participantes = participantesPadrao();
     const acoes = estado.estrutura.acoes ?? [];
+    const visiveis = acoes.map((a, i) => ({ ...a, i })).filter((a) => gm || !a.oculta);
     const atores = (await Promise.all(estado.participantes.map((uuid) => fromUuid(uuid).catch(() => null)))).filter(Boolean);
     const total = estado.estrutura.rodadas;
-
     const nd = this.ator.system?.attributes?.nd;
-    const stepper = (menos, mais, uuid, i, valor, classe = '') => `<span class="t20g-stepper t20g-pg-contador ${classe}">
-        <button type="button" data-acao="${menos}" data-ator="${uuid}" ${i === null ? '' : `data-i="${i}"`} aria-label="−1"><i class="fa-solid fa-minus"></i></button>
-        <span class="t20g-stepper__valor">${valor}</span>
-        <button type="button" data-acao="${mais}" data-ator="${uuid}" ${i === null ? '' : `data-i="${i}"`} aria-label="+1"><i class="fa-solid fa-plus"></i></button>
-      </span>`;
+    const ativoParaJogadores = perigoAtivoUuid() === this.ator.uuid;
+    const contador = estado.contador;
 
-    const cabecalhoAcoes = acoes.map((a, i) => `<th class="t20g-pg-acao">
-        <div class="t20g-pg-acao-nome" data-tooltip="${esc(a.texto)}">${esc(a.nome)}</div>
+    const quemDeclarou = (i) => atores.filter((a) => Number(estado.declaracoes[a.uuid]) === i);
+    const cartoes = visiveis.map((a) => `<article class="t20g-pg-acao${a.oculta ? ' oculta' : ''}">
+        <header>
+          <span class="t20g-pg-acao-nome" data-tooltip="${esc(a.texto)}">${esc(a.nome)}</span>
+          ${gm ? `<label class="t20g-pg-ocultar" data-tooltip="${esc(t('PerigoOcultarDica'))}"><input type="checkbox" data-ocultar="${a.i}" ${a.oculta ? 'checked' : ''}> <i class="fa-solid fa-eye-slash"></i></label>` : ''}
+        </header>
         <div class="t20g-pg-acao-chips">
-          ${a.semTeste ? `<span class="t20g-chip">${esc(a.testeTexto || t('PerigoSemTeste'))}</span>`
-            : `<span class="t20g-chip">${esc(a.pericias.join(' / ') || a.testeTexto)}</span>
-               <label class="t20g-chip t20g-pg-cd">CD <input type="number" data-cd="${i}" value="${a.cd ?? ''}" min="0" placeholder="—"></label>`}
+          <span class="t20g-chip">${esc(a.semTeste ? (a.testeTexto || t('PerigoSemTeste')) : (a.pericias.join(' / ') || a.testeTexto))}</span>
+          ${!a.semTeste && gm ? `<label class="t20g-chip t20g-pg-cd">CD <input type="number" data-cd="${a.i}" value="${a.cd ?? ''}" min="0" placeholder="—"></label>` : ''}
           ${a.sucessosExigidos ? `<span class="t20g-chip t20g-chip--accent" data-tooltip="${esc(t('PerigoExige', { n: a.sucessosExigidos }))}"><i class="fa-solid fa-flag-checkered"></i> ${a.sucessosExigidos}</span>` : ''}
         </div>
-      </th>`).join('');
+        ${a.texto ? `<p class="t20g-pg-acao-texto">${esc(a.texto)}</p>` : ''}
+        <footer>
+          <span class="t20g-pg-acao-quem">${quemDeclarou(a.i).map((ator) => `<img src="${esc(ator.img)}" alt="" data-tooltip="${esc(ator.name)}">`).join('')}</span>
+          <span class="t20g-pg-acao-sucessos">
+            <span class="t20g-rotulo">${esc(t('PerigoSucessosAcao'))}</span>
+            ${gm ? `<span class="t20g-stepper t20g-pg-contador">
+                <button type="button" data-acao="acaoMenos" data-i="${a.i}" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
+                <span class="t20g-stepper__valor">${Number(a.sucessos) || 0}</span>
+                <button type="button" data-acao="acaoMais" data-i="${a.i}" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
+              </span>` : `<b>${Number(a.sucessos) || 0}</b>`}
+          </span>
+        </footer>
+      </article>`).join('');
 
     const linhas = atores.map((ator) => {
-      const sucessos = estado.sucessos[ator.uuid] ?? {};
-      const celulas = acoes.map((a, i) => {
-        const n = Number(sucessos[i]) || 0;
-        const podeRolar = !a.semTeste && a.pericias.some((p) => chaveDoTeste(p, tabelas()));
-        const completo = a.sucessosExigidos && n >= a.sucessosExigidos;
-        return `<td class="t20g-pg-celula">
-            <div class="t20g-pg-celula-dentro">
-              ${stepper('menos', 'mais', ator.uuid, i, n, completo ? 'completo' : (n ? 'com-valor' : ''))}
-              ${podeRolar ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno t20g-pg-rolar" data-acao="rolar" data-ator="${ator.uuid}" data-i="${i}" data-tooltip="${esc(t('PerigoRolar'))}"><i class="fa-solid fa-dice-d20"></i></button>` : ''}
-            </div>
-          </td>`;
-      }).join('');
-      const falhas = Number(estado.falhas[ator.uuid]) || 0;
-      return `<tr>
-          <td class="t20g-pg-quem">
-            <div class="t20g-pg-quem-dentro">
-              <img class="t20g-miniatura" src="${esc(ator.img)}" alt="">
-              <span class="t20g-pg-nome">${esc(ator.name)}</span>
-              <button type="button" class="t20g-btn t20g-btn--icone t20g-btn--fantasma t20g-btn--pequeno t20g-pg-remover" data-acao="remover" data-ator="${ator.uuid}" data-tooltip="${esc(t('PerigoRemover'))}"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-          </td>
-          ${celulas}
-          <td class="t20g-pg-celula"><div class="t20g-pg-celula-dentro">${stepper('falhaMenos', 'falhaMais', ator.uuid, null, falhas, falhas ? 'falhou' : '')}</div></td>
-        </tr>`;
+      const pode = gm || ator.isOwner;
+      const declarada = estado.declaracoes[ator.uuid];
+      const acaoDeclarada = acoes[Number(declarada)];
+      const opcoes = `<option value="">${esc(t('PerigoSemAcao'))}</option>${visiveis.map((a) => `<option value="${a.i}" ${Number(declarada) === a.i ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}`;
+      const mostrarDeclarada = acaoDeclarada && (gm || !acaoDeclarada.oculta) ? esc(acaoDeclarada.nome) : `<em>${esc(t('PerigoSemAcao'))}</em>`;
+      return `<li class="t20g-pg-quem">
+          <img class="t20g-miniatura" src="${esc(ator.img)}" alt="">
+          <span class="t20g-pg-nome">${esc(ator.name)}</span>
+          ${pode ? `<select class="t20g-campo" data-declarar="${ator.uuid}">${opcoes}</select>` : `<span class="t20g-pg-declarada">${mostrarDeclarada}</span>`}
+          ${pode ? `<button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="rolar" data-ator="${ator.uuid}"><i class="fa-solid fa-dice-d20"></i> ${esc(t('PerigoRolar'))}</button>` : ''}
+          ${gm ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--fantasma t20g-btn--pequeno t20g-pg-remover" data-acao="remover" data-ator="${ator.uuid}" data-tooltip="${esc(t('PerigoRemover'))}"><i class="fa-solid fa-xmark"></i></button>` : ''}
+        </li>`;
     }).join('');
 
-    const log = (estado.log ?? []).slice().reverse().map((l) => `<li>${esc(l)}</li>`).join('');
     const objetivo = htmlParaTexto(this.ator.system?.detalhes?.goal);
     const efeito = htmlParaTexto(this.ator.system?.detalhes?.effects);
     const div = document.createElement('div');
@@ -224,132 +269,139 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
           ${nd ? `<span class="t20g-chip">ND ${esc(nd)}</span>` : ''}
         </div>
         <div class="t20g-pg-rodada">
-          <button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMenos" aria-label="−1"><i class="fa-solid fa-chevron-left"></i></button>
+          ${gm ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMenos" aria-label="−1"><i class="fa-solid fa-chevron-left"></i></button>` : ''}
           <div class="t20g-pg-rodada-valor"><span class="t20g-rotulo">${esc(t('PerigoRodadaRotulo'))}</span>
             <span class="t20g-valor">${estado.rodada}${total ? `<small> / ${total}</small>` : ''}</span></div>
-          <button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMais" aria-label="+1"><i class="fa-solid fa-chevron-right"></i></button>
+          ${gm ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMais" aria-label="+1"><i class="fa-solid fa-chevron-right"></i></button>` : ''}
         </div>
       </header>
+      ${gm ? `<button type="button" class="t20g-btn t20g-btn--pequeno t20g-pg-visivel${ativoParaJogadores ? ' t20g-btn--primario' : ''}" data-acao="alternarAtivo">
+          <i class="fa-solid ${ativoParaJogadores ? 'fa-eye' : 'fa-eye-slash'}"></i> ${esc(t(ativoParaJogadores ? 'PerigoAtivoSim' : 'PerigoAtivoNao'))}</button>` : ''}
       ${objetivo || efeito ? `<details class="t20g-pg-detalhes"><summary>${esc(t('PerigoObjetivoEfeito'))}</summary>
         ${objetivo ? `<p><span class="t20g-rotulo">${esc(t('PerigoObjetivo'))}</span> ${esc(objetivo)}</p>` : ''}
         ${efeito ? `<p><span class="t20g-rotulo">${esc(t('PerigoEfeito'))}</span> ${esc(efeito)}</p>` : ''}
       </details>` : ''}
-      ${acoes.length ? `<div class="t20g-painel t20g-pg-tabela"><table>
-        <thead><tr><th class="t20g-pg-quem">${esc(t('PerigoParticipante'))}</th>${cabecalhoAcoes}<th class="t20g-pg-acao"><div class="t20g-pg-acao-nome">${esc(t('PerigoFalhas'))}</div></th></tr></thead>
-        <tbody>${linhas || `<tr><td class="t20g-pg-vazio" colspan="${acoes.length + 2}">${esc(t('PerigoSemParticipantes'))}</td></tr>`}</tbody>
-      </table></div>` : `<p class="t20g-apoio">${esc(t('PerigoSemAcoesMonitor'))}</p>`}
-      <footer class="t20g-pg-rodape">
+      <section class="t20g-pg-placar">
+        <span class="t20g-rotulo">${esc(t('PerigoContador'))}</span>
+        <span class="t20g-pg-placar-valor">${Number(contador.valor) || 0}${contador.meta ? `<small> / ${contador.meta}</small>` : ''}</span>
+        ${gm ? `<span class="t20g-stepper t20g-pg-contador">
+            <button type="button" data-acao="contadorMenos" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
+            <button type="button" data-acao="contadorMais" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
+          </span>
+          <label class="t20g-pg-meta">${esc(t('PerigoMeta'))} <input type="number" min="0" data-meta value="${contador.meta ?? ''}" placeholder="—"></label>` : ''}
+      </section>
+      <section>
+        <h3 class="t20g-rotulo t20g-pg-secao">${esc(t('PerigoAcoes'))}</h3>
+        ${visiveis.length ? `<div class="t20g-pg-acoes">${cartoes}</div>` : `<p class="t20g-apoio">${esc(t('PerigoSemAcoesMonitor'))}</p>`}
+      </section>
+      <section>
+        <h3 class="t20g-rotulo t20g-pg-secao">${esc(t('PerigoParticipantes'))}</h3>
+        ${linhas ? `<ul class="t20g-pg-participantes">${linhas}</ul>` : `<p class="t20g-apoio">${esc(t('PerigoSemParticipantes'))}</p>`}
+      </section>
+      ${gm ? `<footer class="t20g-pg-rodape">
         <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="adicionar"><i class="fa-solid fa-user-plus"></i> ${esc(t('PerigoAdicionar'))}</button>
         <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="importar"><i class="fa-solid fa-paste"></i> ${esc(t('PerigoImportar'))}</button>
-        <button type="button" class="t20g-btn t20g-btn--pequeno" data-acao="chat"><i class="fa-solid fa-comment"></i> ${esc(t('PerigoChat'))}</button>
         <span class="t20g-cresce"></span>
         <button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--fantasma" data-acao="zerar"><i class="fa-solid fa-rotate-left"></i> ${esc(t('PerigoZerar'))}</button>
-      </footer>
-      ${log ? `<ul class="t20g-pg-log">${log}</ul>` : ''}`;
+      </footer>` : ''}`;
     return div;
   }
 
   _replaceHTML(resultado, conteudo) {
     conteudo.replaceChildren(resultado);
+    const erro = (err) => console.error(`${MODULE_ID} | Monitor de perigo`, err);
     conteudo.querySelectorAll('[data-acao]').forEach((el) => el.addEventListener('click', (ev) => {
       ev.preventDefault();
-      this.agir(el.dataset).catch((err) => console.error(`${MODULE_ID} | Monitor de perigo`, err));
+      this.agir(el.dataset).catch(erro);
     }));
+    conteudo.querySelectorAll('select[data-declarar]').forEach((el) => el.addEventListener('change', () => {
+      this.declarar(el.dataset.declarar, el.value === '' ? null : Number(el.value)).catch(erro);
+    }));
+    if (!game.user.isGM) return;
     conteudo.querySelectorAll('input[data-cd]').forEach((el) => el.addEventListener('change', async () => {
       const estado = this.estado;
       const acao = estado.estrutura.acoes[Number(el.dataset.cd)];
       if (acao) acao.cd = Number(el.value) || null;
       await this.salvar(estado);
     }));
+    conteudo.querySelectorAll('input[data-ocultar]').forEach((el) => el.addEventListener('change', async () => {
+      const estado = this.estado;
+      const acao = estado.estrutura.acoes[Number(el.dataset.ocultar)];
+      if (acao) acao.oculta = el.checked;
+      await this.salvar(estado);
+    }));
+    conteudo.querySelector('input[data-meta]')?.addEventListener('change', async (ev) => {
+      const estado = this.estado;
+      estado.contador.meta = Number(ev.currentTarget.value) || null;
+      await this.salvar(estado);
+    });
+  }
+
+  /** Declara a ação de um participante. Jogador manda pelo Mestre conectado. */
+  async declarar(atorUuid, indice) {
+    if (game.user.isGM) {
+      const estado = this.estado;
+      if (indice === null) delete estado.declaracoes[atorUuid];
+      else estado.declaracoes[atorUuid] = indice;
+      return this.salvar(estado);
+    }
+    if (!game.users.activeGM) return ui.notifications.warn(t('ChanceSemMestre'));
+    game.socket.emit(SOCKET, { tipo: TIPO_SOCKET, perigo: this.ator.uuid, ator: atorUuid, acao: indice, userId: game.user.id });
   }
 
   async agir({ acao, ator: uuid, i }) {
+    if (acao === 'rolar') {
+      const ator = await fromUuid(uuid);
+      if (!ator || !(game.user.isGM || ator.isOwner)) return;
+      const estado = this.estado;
+      return rolarAcao(ator, estado.estrutura.acoes[Number(estado.declaracoes[uuid])]);
+    }
+    if (!game.user.isGM) return;
     const estado = this.estado;
     if (!estado.participantes.length) estado.participantes = participantesPadrao();
-    const indice = Number(i);
-    const somar = (delta) => {
-      estado.sucessos[uuid] ??= {};
-      estado.sucessos[uuid][indice] = Math.max(0, (Number(estado.sucessos[uuid][indice]) || 0) + delta);
-    };
+    const acoes = estado.estrutura.acoes ?? [];
     switch (acao) {
-      case 'mais': somar(1); break;
-      case 'menos': somar(-1); break;
-      case 'falhaMais': estado.falhas[uuid] = (Number(estado.falhas[uuid]) || 0) + 1; break;
-      case 'falhaMenos': estado.falhas[uuid] = Math.max(0, (Number(estado.falhas[uuid]) || 0) - 1); break;
-      case 'rodadaMais': estado.rodada += 1; estado.log.push(t('PerigoLogRodada', { n: estado.rodada })); break;
+      case 'contadorMais': estado.contador.valor = (Number(estado.contador.valor) || 0) + 1; break;
+      case 'contadorMenos': estado.contador.valor = Math.max(0, (Number(estado.contador.valor) || 0) - 1); break;
+      case 'acaoMais': if (acoes[Number(i)]) acoes[Number(i)].sucessos = (Number(acoes[Number(i)].sucessos) || 0) + 1; break;
+      case 'acaoMenos': if (acoes[Number(i)]) acoes[Number(i)].sucessos = Math.max(0, (Number(acoes[Number(i)].sucessos) || 0) - 1); break;
+      case 'rodadaMais': estado.rodada += 1; break;
       case 'rodadaMenos': estado.rodada = Math.max(1, estado.rodada - 1); break;
-      case 'remover': estado.participantes = estado.participantes.filter((p) => p !== uuid); break;
+      case 'remover':
+        estado.participantes = estado.participantes.filter((p) => p !== uuid);
+        delete estado.declaracoes[uuid];
+        break;
       case 'adicionar': {
         const novos = (canvas?.tokens?.controlled ?? []).map((tk) => tk.actor?.uuid).filter(Boolean);
         if (!novos.length) return ui.notifications.warn(t('PerigoSelecione'));
         estado.participantes = [...new Set([...estado.participantes, ...novos])];
         break;
       }
+      case 'alternarAtivo':
+        return game.settings.set(MODULE_ID, SETTING_ATIVO, perigoAtivoUuid() === this.ator.uuid ? '' : this.ator.uuid);
       case 'zerar': {
         const confirmado = await foundry.applications.api.DialogV2.confirm({
           window: { title: t('PerigoZerar') }, content: `<p>${esc(t('PerigoZerarConfirmar'))}</p>`, rejectClose: false
         }).catch(() => false);
         if (!confirmado) return;
-        Object.assign(estado, { rodada: 1, sucessos: {}, falhas: {}, log: [] });
+        estado.rodada = 1;
+        estado.contador.valor = 0;
+        estado.declaracoes = {};
+        for (const a of acoes) a.sucessos = 0;
         break;
       }
       case 'importar':
         await importarPerigo(this.ator);
         return this.render();
-      case 'chat': return this.postarResumo(estado);
-      case 'rolar': return this.rolar(estado, uuid, indice);
       default: return;
     }
     await this.salvar(estado);
-  }
-
-  async rolar(estado, uuid, indice) {
-    const ator = await fromUuid(uuid);
-    const acao = estado.estrutura.acoes[indice];
-    const teste = acao?.pericias.map((p) => chaveDoTeste(p, tabelas())).find(Boolean);
-    if (!ator || !teste) return;
-    const opcoes = { event: new MouseEvent('click'), message: true };
-    const resultado = teste.tipo === 'pericia' ? await ator.rollPericia(teste.chave, opcoes) : await ator.rollAtributo(teste.chave, opcoes);
-    const lido = totalENatural(resultado);
-    if (!lido) return;
-    const ganhos = sucessosDoTeste({ total: lido.total, cd: acao.cd, natural20: lido.natural20, contaDobro: acao.contaDobro });
-    const novo = this.estado;
-    if (ganhos === null) {
-      novo.log.push(t('PerigoLogSemCd', { nome: ator.name, acao: acao.nome, total: lido.total }));
-    } else if (ganhos > 0) {
-      novo.sucessos[uuid] ??= {};
-      novo.sucessos[uuid][indice] = (Number(novo.sucessos[uuid][indice]) || 0) + ganhos;
-      novo.log.push(t('PerigoLogSucesso', { nome: ator.name, acao: acao.nome, total: lido.total, cd: acao.cd, n: ganhos }));
-    } else {
-      novo.falhas[uuid] = (Number(novo.falhas[uuid]) || 0) + 1;
-      novo.log.push(t('PerigoLogFalha', { nome: ator.name, acao: acao.nome, total: lido.total, cd: acao.cd }));
-    }
-    await this.salvar(novo);
-  }
-
-  async postarResumo(estado) {
-    const acoes = estado.estrutura.acoes ?? [];
-    const linhas = [];
-    for (const uuid of estado.participantes) {
-      const ator = await fromUuid(uuid).catch(() => null);
-      if (!ator) continue;
-      const partes = acoes.map((a, i) => `${a.nome}: ${Number(estado.sucessos[uuid]?.[i]) || 0}`).join(', ');
-      linhas.push(`<li><strong>${esc(ator.name)}</strong>: ${esc(partes)}; ${esc(t('PerigoFalhas'))}: ${Number(estado.falhas[uuid]) || 0}</li>`);
-    }
-    await ChatMessage.create({
-      content: `<div class="t20g-perigo-chat"><strong>${esc(this.ator.name)}</strong> · ${esc(t('PerigoRodada', { n: estado.rodada }))}<ul>${linhas.join('')}</ul></div>`,
-      whisper: game.users.filter((u) => u.isGM).map((u) => u.id)
-    });
   }
 
   _onClose(opcoes) {
     abertos.delete(this.ator.id);
     super._onClose?.(opcoes);
   }
-}
-
-function tabelas() {
-  return { pericias: CONFIG.T20?.pericias ?? {}, atributos: CONFIG.T20?.atributos ?? {} };
 }
 
 export function abrirMonitor(ator) {
@@ -360,6 +412,45 @@ export function abrirMonitor(ator) {
   abertos.set(ator.id, app);
   return app.render({ force: true });
 }
+
+// Declaração vinda de um jogador: o Mestre conectado grava, se o jogador é dono do personagem.
+Hooks.once('ready', () => {
+  game.socket.on(SOCKET, async (pedido) => {
+    if (pedido?.tipo !== TIPO_SOCKET || !game.user.isActiveGM) return;
+    const perigo = await fromUuid(pedido.perigo).catch(() => null);
+    const ator = await fromUuid(pedido.ator).catch(() => null);
+    const usuario = game.users.get(pedido.userId);
+    if (perigo?.type !== 'hazard' || !ator || !usuario || !ator.testUserPermission(usuario, 'OWNER')) return;
+    const estado = estadoDe(perigo);
+    if (!estado.participantes.includes(ator.uuid)) return;
+    const indice = pedido.acao === null ? null : Number(pedido.acao);
+    if (indice !== null && (!estado.estrutura.acoes[indice] || estado.estrutura.acoes[indice].oculta)) return;
+    if (indice === null) delete estado.declaracoes[ator.uuid];
+    else estado.declaracoes[ator.uuid] = indice;
+    await perigo.setFlag(MODULE_ID, FLAG, estado);
+  });
+});
+
+/* Aba de Combate: com um perigo ativo, todos têm o botão para abrir o painel. */
+Hooks.on('renderCombatTracker', (app, html) => {
+  if (!ativo()) return;
+  const raiz = html instanceof HTMLElement ? html : html?.[0];
+  if (!raiz || raiz.querySelector('.t20g-perigo-ativo')) return;
+  const uuid = perigoAtivoUuid();
+  const perigo = uuid ? fromUuidSync(uuid) : null;
+  if (!perigo) return;
+  const botao = document.createElement('button');
+  botao.type = 'button';
+  botao.className = 't20g-perigo-ativo';
+  botao.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <span>${esc(t('PerigoAbrirAtivo', { nome: perigo.name }))}</span>`;
+  botao.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    abrirMonitor(perigo);
+  });
+  const ancora = raiz.querySelector('.combat-tracker-header') ?? raiz.querySelector('header');
+  if (ancora) ancora.after(botao);
+  else raiz.prepend(botao);
+});
 
 /* ─── Botões ─────────────────────────────────────────────────────────────── */
 
@@ -393,6 +484,17 @@ Hooks.on('updateActor', (ator) => {
 });
 
 Hooks.once('init', () => {
+  // Perigo ativo para os jogadores (uuid da ficha), trocado no próprio painel.
+  game.settings.register(MODULE_ID, SETTING_ATIVO, {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
+    onChange: () => {
+      ui.combat?.render();
+      for (const app of abertos.values()) app.render();
+    }
+  });
   game.settings.register(MODULE_ID, SETTING, {
     name: 'T20HaydGMTools.SettingPerigosName',
     hint: 'T20HaydGMTools.SettingPerigosHint',
