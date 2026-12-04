@@ -422,7 +422,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         <span class="t20g-pg-placar-valor">${Number(dados.valor) || 0}${meta}</span>
         ${gm ? `<label class="t20g-pg-visivel" data-tooltip="${esc(t('PerigoVisivelDica'))}"><i class="fa-solid ${visivel === 'nada' ? 'fa-eye-slash' : 'fa-eye'}"></i>
             <select class="t20g-campo" data-visivel="${tipo}">
-              ${['tudo', 'atual', 'nada'].map((v) => `<option value="${v}" ${v === visivel ? 'selected' : ''}>${esc(t(`PerigoVisivel_${v}`))}</option>`).join('')}
+              ${['atual', 'nada', 'tudo'].map((v) => `<option value="${v}" ${v === visivel ? 'selected' : ''}>${esc(t(`PerigoVisivel_${tipo}_${v}`))}</option>`).join('')}
             </select></label>` : ''}
         ${gm ? `<span class="t20g-stepper t20g-pg-contador">
             <button type="button" data-acao="${tipo}Menos" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
