@@ -344,6 +344,32 @@ function tiposDeDano() {
 
 const abertos = new Map();
 
+/**
+ * Tipo do dano em cada dado e número da fórmula, como o T20 lê
+ * ("2d6+4" → "2d6[acido]+4[acido]"). Fórmula que já traz tipo ou @dados fica como está.
+ */
+function formulaComTipo(formula, tipo) {
+  if (!tipo || /[[@]/.test(formula)) return formula;
+  return String(formula).replace(/\d*d\d+(?:[a-z]+\d*)*|\d+(?:\.\d+)?/gi, (termo) => `${termo}[${tipo}]`);
+}
+
+/**
+ * Rola um dano do perigo como dano do sistema: o cartão do T20, com o tipo
+ * em cada termo ("2d6[acido]+4[acido]") e os botões de aplicar.
+ */
+async function rolarDanoDoPerigo(perigo, dano) {
+  if (!dano?.formula) return ui.notifications.warn(t('PerigoDanoSemFormula'));
+  const nome = dano.nome || perigo?.name || '';
+  const tipo = tiposDeDano().find((tp) => tp.chave === dano.tipo)?.rotulo;
+  let rolagem;
+  try { rolagem = await new Roll(formulaComTipo(dano.formula, dano.tipo), {}, { type: 'damage', title: nome }).evaluate(); }
+  catch { return ui.notifications.warn(t('PerigoDanoFormulaInvalida', { formula: dano.formula })); }
+  await rolagem.toMessage({
+    speaker: perigo ? ChatMessage.getSpeaker({ actor: perigo }) : ChatMessage.getSpeaker(),
+    flavor: `${nome}${tipo ? ` (${tipo})` : ''}`
+  });
+}
+
 /** Sobe (sentido 1) ou desce (−1) a CD das ações que crescem a cada rodada. */
 function ajustarCds(acoes, sentido) {
   for (const a of acoes) {
@@ -607,7 +633,10 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       await this.salvar(estado);
     }));
     conteudo.querySelector('input[data-ativo]')?.addEventListener('change', (ev) => {
-      game.settings.set(MODULE_ID, SETTING_ATIVO, ev.currentTarget.checked ? this.ator.uuid : '').catch(erro);
+      const ligado = ev.currentTarget.checked;
+      game.settings.set(MODULE_ID, SETTING_ATIVO, ligado ? this.ator.uuid : '').catch(erro);
+      // Efeitos de início de rodada já valem na rodada em que o perigo começa.
+      if (ligado) this.lembrarEfeitos(this.estado, null, { soInicio: true }).catch(erro);
     });
     conteudo.querySelector('textarea[data-notas]')?.addEventListener('change', async (ev) => {
       const estado = this.estado;
@@ -834,14 +863,17 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
    * Lembrete para o Mestre na Nova rodada: os efeitos do fim da rodada que
    * terminou e do início da seguinte. Dano com fórmula vira botão de rolar.
    */
-  async lembrarEfeitos(estado, terminou) {
+  async lembrarEfeitos(estado, terminou, { soInicio = false } = {}) {
     const tipos = tiposDeDano();
     const linha = (e) => {
       const tipo = tipos.find((tp) => tp.chave === e.tipo)?.rotulo;
-      const rotulo = `${e.texto || this.ator.name}${tipo ? ` (${tipo})` : ''}`.replace(/[\]#]/g, '');
-      return `<li>${esc(e.texto || t('PerigoEfeitoSemTexto'))}${e.formula ? ` [[/r ${e.formula} # ${rotulo}]]` : ''}</li>`;
+      // Botão que rola como dano do sistema (com tipo), no lugar de [[/r]].
+      const botao = e.formula ? ` <button type="button" class="t20g-pg-lembrete-rolar" data-pg-dano data-formula="${esc(e.formula)}" data-tipo="${esc(e.tipo ?? '')}"
+        data-nome="${esc(e.texto || this.ator.name)}"><i class="fa-solid fa-dice"></i> ${esc(e.formula)}${tipo ? ` ${esc(tipo)}` : ''}</button>` : '';
+      return `<li>${esc(e.texto || t('PerigoEfeitoSemTexto'))}${botao}</li>`;
     };
-    const fins = estado.efeitosRodada.filter((e) => e.momento !== 'inicio');
+    // Ao ativar o perigo não há rodada terminando: só o início da rodada atual.
+    const fins = soInicio ? [] : estado.efeitosRodada.filter((e) => e.momento !== 'inicio');
     const inicios = estado.efeitosRodada.filter((e) => e.momento === 'inicio');
     if (!fins.length && !inicios.length) return;
     const partes = [];
@@ -850,21 +882,17 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: this.ator }),
       whisper: game.users.filter((u) => u.isGM).map((u) => u.id),
+      flags: { [MODULE_ID]: { perigoLembrete: this.ator.uuid } },
       content: `<div class="t20g-pg-lembrete"><header><i class="fa-solid fa-hourglass-half"></i> ${esc(this.ator.name)}</header>${partes.join('')}</div>`
     });
   }
 
-  /** Rola um dano da aba Danos e manda para o chat, com o tipo no texto. */
+  /**
+   * Rola um dano da aba Danos como dano do sistema: o cartão do T20, com o
+   * tipo em cada termo ("2d6[acido]+4[acido]") e os botões de aplicar.
+   */
   async rolarDano(dano) {
-    if (!dano?.formula) return ui.notifications.warn(t('PerigoDanoSemFormula'));
-    let rolagem;
-    try { rolagem = await new Roll(dano.formula).evaluate(); }
-    catch { return ui.notifications.warn(t('PerigoDanoFormulaInvalida', { formula: dano.formula })); }
-    const tipo = tiposDeDano().find((tp) => tp.chave === dano.tipo)?.rotulo;
-    await rolagem.toMessage({
-      speaker: ChatMessage.getSpeaker({ actor: this.ator }),
-      flavor: `${dano.nome || this.ator.name}${tipo ? ` (${tipo})` : ''}`
-    });
+    return rolarDanoDoPerigo(this.ator, dano);
   }
 
   _onClose(opcoes) {
@@ -996,6 +1024,19 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   faixa.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i>
     <span>${dados.perigo ? `<span class="t20g-pg-teste-perigo">${esc(dados.perigo)}</span>` : ''}<b>${esc(dados.acao || t('PerigoSemAcaoChat'))}</b></span>`;
   conteudo.prepend(faixa);
+});
+
+// Botões de dano do lembrete de rodada (sussurro só para o Mestre).
+Hooks.on('renderChatMessageHTML', (message, html) => {
+  const uuid = message.getFlag?.(MODULE_ID, 'perigoLembrete');
+  if (!uuid) return;
+  const raiz = html instanceof HTMLElement ? html : html?.[0];
+  raiz?.querySelectorAll?.('[data-pg-dano]').forEach((botao) => botao.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    if (!game.user.isGM) return;
+    const { formula, tipo, nome } = botao.dataset;
+    rolarDanoDoPerigo(fromUuidSync(uuid), { formula, tipo, nome }).catch((err) => console.error(`${MODULE_ID} | Perigo`, err));
+  }));
 });
 
 /* Aba de Combate: com um perigo ativo, todos têm o botão para abrir o painel. */

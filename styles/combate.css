@@ -348,6 +348,8 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-lembrete header { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; }
 .t20g-pg-lembrete p { margin: 4px 0 2px; }
 .t20g-pg-lembrete ul { margin: 0; padding-left: 18px; }
+.t20g-pg-lembrete li { margin-bottom: 4px; }
+.t20g-pg-lembrete-rolar { display: inline-flex; align-items: center; gap: 5px; width: auto; height: auto; min-height: 22px; margin: 2px 0 0 4px; padding: 1px 8px; font-size: 0.75rem; font-weight: 700; line-height: 1.4; cursor: pointer; }
 /* Faixa do teste rolado pelo painel do perigo. */
 .t20g-pg-teste-chat {
   display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 3px 8px; border-radius: 5px; font-size: 0.85em;
