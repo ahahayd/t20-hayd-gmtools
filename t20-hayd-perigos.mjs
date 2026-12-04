@@ -41,7 +41,12 @@ function resumoDaLeitura(perigo) {
   const acoes = perigo.acoes.map((a) => `<li><strong>${esc(a.nome)}</strong> (${esc(a.testeTexto)})${a.sucessosExigidos ? ` · ${esc(t('PerigoExige', { n: a.sucessosExigidos }))}` : ''}</li>`).join('');
   return `<p><strong>${esc(perigo.nome)}</strong>${perigo.nd ? ` · ND ${esc(perigo.nd)}` : ''}${perigo.rodadas ? ` · ${esc(t('PerigoRodadas', { n: perigo.rodadas }))}` : ''}</p>
     <p><em>${esc(t('PerigoObjetivo'))}:</em> ${esc(perigo.objetivo || '-')}</p>
-    <ul class="t20g-perigo-acoes-previa">${acoes || `<li>${esc(t('PerigoSemAcoes'))}</li>`}</ul>`;
+    <ul class="t20g-perigo-acoes-previa">${acoes || `<li>${esc(t('PerigoSemAcoes'))}</li>`}</ul>
+    <p class="t20g-perigo-previa-extras">${esc(t('PerigoPreviaExtras', {
+      metas: [perigo.metaSucessos ? t('PerigoPreviaMeta', { n: perigo.metaSucessos }) : '', perigo.maxFalhas ? t('PerigoPreviaFalhas', { n: perigo.maxFalhas }) : ''].filter(Boolean).join(', ') || '—',
+      efeitos: perigo.efeitosRodada?.length ?? 0,
+      danos: perigo.danos?.length ?? 0
+    }))}</p>`;
 }
 
 function dadosDaFicha(perigo) {
@@ -60,9 +65,14 @@ function estadoInicial(perigo) {
     estrutura: { rodadas: perigo.rodadas, acoes: perigo.acoes },
     rodada: 1,
     participantes: [],
-    sucessos: {},
-    falhas: {},
-    log: []
+    declaracoes: [],
+    historico: [],
+    maxRodadas: perigo.rodadas ?? null,
+    contador: { valor: 0, meta: perigo.metaSucessos ?? null },
+    contadorFalhas: { valor: 0, meta: perigo.maxFalhas ?? null },
+    efeitosRodada: perigo.efeitosRodada ?? [],
+    danos: perigo.danos ?? [],
+    notas: perigo.notas ?? ''
   };
 }
 
@@ -284,6 +294,13 @@ function tiposDeDano() {
 
 const abertos = new Map();
 
+/** Sobe (sentido 1) ou desce (−1) a CD das ações que crescem a cada rodada. */
+function ajustarCds(acoes, sentido) {
+  for (const a of acoes) {
+    if (a.aumentoCd && a.cd !== null && a.cd !== '' && Number.isFinite(Number(a.cd))) a.cd = Number(a.cd) + sentido * Number(a.aumentoCd);
+  }
+}
+
 class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
   constructor(ator, opcoes = {}) {
     super({ id: `t20g-perigo-${ator.id}`, ...opcoes });
@@ -361,7 +378,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
             <button type="button" data-acao="rodadaMenos" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
             <button type="button" data-acao="rodadaMais" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
           </span>
-          <label class="t20g-pg-meta" data-tooltip="${esc(t('PerigoMaxRodadasDica'))}">${esc(t('PerigoMaximo'))} <input type="number" min="0" data-meta="rodadas" value="${total ?? ''}" placeholder="—"></label>
+          <label class="t20g-pg-meta" data-tooltip="${esc(t('PerigoMaxRodadasDica'))}">${esc(t('PerigoMaximo'))} <input type="text" data-meta="rodadas" value="${esc(total ?? '')}" placeholder="—"></label>
           <button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--primario t20g-pg-nova-rodada" data-acao="novaRodada" data-tooltip="${esc(t('PerigoNovaRodadaDica'))}">
             <i class="fa-solid fa-forward"></i> ${esc(t('PerigoNovaRodada'))}</button>` : ''}
       </section>`;
@@ -514,7 +531,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     }));
     conteudo.querySelectorAll('input[data-meta]').forEach((el) => el.addEventListener('change', async () => {
       const estado = this.estado;
-      if (el.dataset.meta === 'rodadas') estado.maxRodadas = Number(el.value) || null;
+      if (el.dataset.meta === 'rodadas') estado.maxRodadas = el.value.trim() || null;
       else (el.dataset.meta === 'falhas' ? estado.contadorFalhas : estado.contador).meta = Number(el.value) || null;
       await this.salvar(estado);
     }));
@@ -598,8 +615,9 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       case 'sucessosMenos': estado.contador.valor = Math.max(0, (Number(estado.contador.valor) || 0) - 1); break;
       case 'falhasMais': estado.contadorFalhas.valor = (Number(estado.contadorFalhas.valor) || 0) + 1; break;
       case 'falhasMenos': estado.contadorFalhas.valor = Math.max(0, (Number(estado.contadorFalhas.valor) || 0) - 1); break;
-      case 'rodadaMais': estado.rodada += 1; break;
-      case 'rodadaMenos': estado.rodada = Math.max(1, estado.rodada - 1); break;
+      // Mexer na rodada à mão também sobe/desce as CDs crescentes.
+      case 'rodadaMais': estado.rodada += 1; ajustarCds(acoes, 1); break;
+      case 'rodadaMenos': if (estado.rodada > 1) { estado.rodada -= 1; ajustarCds(acoes, -1); } break;
       case 'novaRodada': {
         // O que cada um fez vai para o histórico; as escolhas zeram; CDs crescentes sobem.
         const nomes = new Map((await Promise.all(estado.participantes.map((u) => fromUuid(u).catch(() => null)))).filter(Boolean).map((a) => [a.uuid, a.name]));
@@ -613,7 +631,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         estado.declaracoes = [];
         const terminou = estado.rodada;
         estado.rodada += 1;
-        for (const a of acoes) if (a.aumentoCd && Number.isFinite(Number(a.cd))) a.cd = Number(a.cd) + Number(a.aumentoCd);
+        ajustarCds(acoes, 1);
         await this.lembrarEfeitos(estado, terminou);
         break;
       }

@@ -38,17 +38,23 @@ export function limparTexto(texto) {
     .trim();
 }
 
-const ACAO = /(^|\n)([A-ZÀ-Ý][^\n()]{1,48}?) \(([^()\n]{2,80})\)[ \n]/g;
-const EH_TESTE = /\bCD\b|\bvaria\b|nenhum teste|sem teste/i;
+const ACAO = /(^|\n|\. )([A-ZÀ-Ý][^\n().]{1,48}?) \(([^()\n]{2,80})\)\.?[ \n]/g;
+const EH_TESTE = /\bCD\b|\bvaria\b|nenhum teste|sem teste|\bDefesa \d+/i;
+
+/** Abreviações de resistência usadas nos cabeçalhos ("Von CD 15"). */
+const ABREVIACOES = { von: 'Vontade', ref: 'Reflexos', fort: 'Fortitude' };
 
 /** "Atletismo CD 20" → { pericias: ['Atletismo'], cd: 20 }. */
 export function lerTeste(conteudo) {
   const texto = String(conteudo ?? '').trim();
   if (/nenhum teste|sem teste/i.test(texto)) return { pericias: [], cd: null, semTeste: true };
+  const defesa = texto.match(/^Defesa\s+(\d+)/i);
+  if (defesa) return { pericias: [], cd: Number(defesa[1]), semTeste: false };
   const cd = Number(texto.match(/CD\s*(\d+)/i)?.[1]) || null;
   const antes = texto.split(/,?\s*CD\b/i)[0];
   const pericias = antes.split(/\s*(?:,|\bou\b|\be\b|\/)\s*/i)
     .map((p) => p.trim())
+    .map((p) => ABREVIACOES[semAcento(p)] ?? p)
     .filter((p) => p && !/^(outras?|varia|qualquer.*)$/i.test(p));
   return { pericias, cd, semTeste: false };
 }
@@ -80,7 +86,12 @@ export function lerPerigo(bruto) {
   while ((achado = ACAO.exec(corpo))) {
     if (iEfeito >= 0 && achado.index < iEfeito) continue;
     if (!EH_TESTE.test(achado[3])) continue;
+    // Frases como "Um teste de Fortitude (CD 20) reduz..." não são ações; no meio da linha, só nomes curtos.
+    if (/\bteste\b/i.test(achado[2])) continue;
+    if (achado[1] === '. ' && achado[2].trim().split(/\s+/).length > 4) continue;
     marcas.push({ inicio: achado.index + achado[1].length, fimCabecalho: ACAO.lastIndex, nome: achado[2].trim(), teste: achado[3] });
+    // O espaço final foi consumido: a próxima busca começa nele.
+    ACAO.lastIndex -= 1;
   }
   for (let i = 0; i < marcas.length; i += 1) {
     const m = marcas[i];
@@ -92,23 +103,33 @@ export function lerPerigo(bruto) {
       testeTexto: m.teste.trim(),
       texto: descricaoAcao,
       sucessosExigidos: sucessosExigidos(descricaoAcao),
+      aumentoCd: aumentoDaCd(descricaoAcao),
       contaDobro: /por 10 ou mais[^.]*dois sucessos|dois sucessos[^.]*por 10 ou mais/i.test(descricaoAcao)
     });
   }
 
   const fimObjetivo = iEfeito > iObjetivo ? iEfeito : (marcas[0]?.inicio ?? corpo.length);
-  const objetivo = iObjetivo >= 0 ? corpo.slice(iObjetivo, fimObjetivo).replace(/^\n?Objetivo\s*/, '').trim() : '';
+  const objetivo = iObjetivo >= 0 ? corpo.slice(iObjetivo, fimObjetivo).replace(/^\n?Objetivo\.?\s*/, '').trim() : '';
   const efeito = iEfeito >= 0
-    ? corpo.slice(iEfeito, marcas[0]?.inicio ?? corpo.length).replace(/^\n?Efeitos?\s*/, '').trim()
+    ? corpo.slice(iEfeito, marcas[0]?.inicio ?? corpo.length).replace(/^\n?Efeitos?\.?\s*/, '').trim()
     : '';
   if (!nome && !objetivo) return null;
+  const metas = metasDoTexto(`${objetivo} ${efeito}`);
   return {
     nome: nome.trim(),
     nd: nd.trim(),
     descricao: descricao.replace(/\n/g, ' '),
     objetivo: objetivo.replace(/\n/g, ' '),
     efeito: efeito.replace(/\n/g, ' '),
-    rodadas: rodadasDoEfeito(efeito),
+    rodadas: rodadasDoEfeito(objetivo) ?? rodadasDoEfeito(efeito),
+    metaSucessos: metas.sucessos,
+    maxFalhas: metas.falhas,
+    efeitosRodada: efeitosDeRodada(efeito),
+    danos: [
+      ...danosDoTexto(efeito, 'Efeito'),
+      ...acoes.flatMap((a) => danosDoTexto(a.texto, a.nome))
+    ].filter((d, i, todos) => todos.findIndex((x) => x.nome === d.nome && x.formula === d.formula && x.tipo === d.tipo) === i),
+    notas: notaInicial(`${objetivo}\n${efeito}`),
     acoes
   };
 }
@@ -119,10 +140,104 @@ export function sucessosExigidos(texto) {
   return m ? numeroPorExtenso(m[1]) : null;
 }
 
-/** "tem cinco rodadas" → 5. */
+/** "tem cinco rodadas" → 5; "dura 1d6+6 rodadas" → "1d6+6". */
 export function rodadasDoEfeito(texto) {
-  const m = semAcento(texto).match(/\b(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez) rodadas?\b/);
-  return m ? numeroPorExtenso(m[1]) : null;
+  const m = semAcento(texto).match(/\b(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez) rodadas?\b/);
+  if (!m) return null;
+  return /d/.test(m[1]) ? m[1].replace(/\s+/g, '') : numeroPorExtenso(m[1]);
+}
+
+const PALAVRA_NUMERO = '(\\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)';
+
+/**
+ * Metas do perigo: "acumular 6 sucessos", "acumular 5 avanços", "acumula 7
+ * perdões" (sucessos); "acumular três falhas", "atingir três falhas" (falhas).
+ */
+export function metasDoTexto(texto) {
+  const limpo = semAcento(texto);
+  let sucessos = null;
+  let falhas = null;
+  for (const m of limpo.matchAll(new RegExp(`(?:acumul\\w*|atingir)\\s+${PALAVRA_NUMERO}\\s+(\\w+)`, 'g'))) {
+    const n = numeroPorExtenso(m[1]);
+    if (!n) continue;
+    if (/^falhas?$/.test(m[2])) falhas ??= n;
+    else if (!/^(rodadas?|pontos?|dias?)$/.test(m[2])) sucessos ??= n;
+  }
+  return { sucessos, falhas };
+}
+
+/** "A cada rodada a CD aumenta em +2" → 2. */
+export function aumentoDaCd(texto) {
+  const limpo = semAcento(texto);
+  const m = limpo.match(/a cada rodada,? a cd aumenta em \+?(\d+)/) ?? limpo.match(/a cd aumenta em \+?(\d+) a cada rodada/);
+  return m ? Number(m[1]) : null;
+}
+
+const TIPOS_DE_DANO = ['acido', 'corte', 'eletricidade', 'essencia', 'fogo', 'frio', 'impacto', 'luz', 'psiquico', 'perfuracao', 'trevas'];
+const DADO = /\d+d\d+(?:\s*[+-]\s*\d+)?/;
+
+/** Tipo de dano do sistema a partir do texto ("de fogo", "pontos de vida" = perda). */
+function tipoDoDano(trecho) {
+  const limpo = semAcento(trecho);
+  if (/pontos de vida/.test(limpo)) return 'perda';
+  const m = limpo.match(/dano(?: \w+)? de (\w+)/);
+  return m && TIPOS_DE_DANO.includes(m[1]) ? m[1] : '';
+}
+
+/** Frases, sem quebrar "1d6+6" nem as listas "1-3)". */
+function frases(texto) {
+  return String(texto ?? '').split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9])/).map((f) => f.trim()).filter(Boolean);
+}
+
+const INICIO = /\b(?:no|ao) in[ií]cio (?:de cada rodada|de seu turno|de cada um de seus turnos|de cada turno|da rodada)\b/i;
+const FIM = /\b(?:no|ao) (?:fim|final) (?:de cada rodada|de seu turno|de cada um de seus turnos|de cada turno|da rodada)\b/i;
+const ITEM_DE_TABELA = /^\d+(?:-\d+)?\)/;
+
+/**
+ * Efeitos de início e fim de rodada (ou de turno) do Efeito do perigo, com a
+ * primeira fórmula de dado e o tipo de dano. Itens de tabela (1-3) ...) ficam
+ * de fora: são resultados do dado, não efeitos fixos.
+ */
+export function efeitosDeRodada(efeito) {
+  const lista = [];
+  const todas = String(efeito ?? '').split('\n').filter((linha) => !ITEM_DE_TABELA.test(linha.trim())).flatMap(frases);
+  for (let i = 0; i < todas.length; i += 1) {
+    const frase = todas[i];
+    const momento = INICIO.test(frase) ? 'inicio' : FIM.test(frase) ? 'fim' : null;
+    if (!momento) continue;
+    // Sem dado na frase: o dano costuma vir na seguinte ("Se falhar, sofre 4d6...").
+    let texto = frase;
+    if (!DADO.test(frase) && todas[i + 1] && DADO.test(todas[i + 1]) && /\b(sofre|perde)\b/i.test(todas[i + 1])) texto = `${frase} ${todas[i + 1]}`;
+    const formula = texto.match(DADO)?.[0]?.replace(/\s+/g, '') ?? '';
+    lista.push({ momento, texto: texto.length > 220 ? `${texto.slice(0, 217)}...` : texto, formula, tipo: formula ? tipoDoDano(texto) : '' });
+  }
+  return lista;
+}
+
+/**
+ * Danos do texto: "4d6 pontos de dano de impacto", "perde 2d6 pontos de vida",
+ * "dano 6d6+10 de corte". O nome é o título do item de tabela ("2) Chuva de
+ * meteoros.") ou o `nomePadrao` (a ação, ou "Efeito").
+ */
+export function danosDoTexto(texto, nomePadrao = '') {
+  const danos = [];
+  for (const linha of String(texto ?? '').split('\n')) {
+    const titulo = linha.trim().match(/^\d+(?:-\d+)?\)\s*([^.]{2,60})\./)?.[1];
+    const padroes = [/(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+pontos de (?:dano(?: \w+)?(?: de \w+)?|vida)/gi, /dano (\d+d\d+(?:\s*[+-]\s*\d+)?) de \w+/gi];
+    for (const padrao of padroes) {
+      for (const m of linha.matchAll(padrao)) {
+        // O tipo vem logo depois do dado ("... pontos de dano de impacto").
+        danos.push({ nome: titulo ?? nomePadrao, formula: m[1].replace(/\s+/g, ''), tipo: tipoDoDano(linha.slice(m.index, m.index + 80).split(/[.;(]/)[0]) });
+      }
+    }
+  }
+  return danos;
+}
+
+/** Teste inicial para perceber o perigo ("teste de Sobrevivência (CD 20) para perceber..."), para as notas. */
+export function notaInicial(texto) {
+  const frase = frases(String(texto ?? '').replace(/\n/g, ' ')).find((f) => /teste de [^.()]+\(CD \d+\) para (perceber|notar)/i.test(f));
+  return frase ?? '';
 }
 
 /** Nome de perícia ou atributo do livro → chave do sistema. */
