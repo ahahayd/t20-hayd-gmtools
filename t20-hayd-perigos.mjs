@@ -342,7 +342,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     const acoes = estado.estrutura.acoes ?? [];
     const visiveis = acoes.map((a, i) => ({ ...a, i })).filter((a) => gm || !a.oculta);
     const atores = (await Promise.all(estado.participantes.map((uuid) => fromUuid(uuid).catch(() => null)))).filter(Boolean);
-    const total = estado.estrutura.rodadas;
+    // Máximo de rodadas: só um lembrete do Mestre (o importado vem preenchido); jogadores não veem.
+    const total = estado.maxRodadas ?? estado.estrutura.rodadas ?? null;
 
     const placar = (tipo, rotulo, dados) => `<section class="t20g-pg-placar t20g-pg-placar--${tipo}">
         <span class="t20g-rotulo">${esc(rotulo)}</span>
@@ -355,11 +356,12 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       </section>`;
     const placarRodada = `<section class="t20g-pg-placar t20g-pg-placar--rodada">
         <span class="t20g-rotulo">${esc(t('PerigoRodadaRotulo'))}</span>
-        <span class="t20g-pg-placar-valor">${estado.rodada}${total ? `<small> / ${total}</small>` : ''}</span>
+        <span class="t20g-pg-placar-valor">${estado.rodada}${gm && total ? `<small> / ${total}</small>` : ''}</span>
         ${gm ? `<span class="t20g-stepper t20g-pg-contador">
             <button type="button" data-acao="rodadaMenos" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
             <button type="button" data-acao="rodadaMais" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
           </span>
+          <label class="t20g-pg-meta" data-tooltip="${esc(t('PerigoMaxRodadasDica'))}">${esc(t('PerigoMaximo'))} <input type="number" min="0" data-meta="rodadas" value="${total ?? ''}" placeholder="—"></label>
           <button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--primario t20g-pg-nova-rodada" data-acao="novaRodada" data-tooltip="${esc(t('PerigoNovaRodadaDica'))}">
             <i class="fa-solid fa-forward"></i> ${esc(t('PerigoNovaRodada'))}</button>` : ''}
       </section>`;
@@ -512,8 +514,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     }));
     conteudo.querySelectorAll('input[data-meta]').forEach((el) => el.addEventListener('change', async () => {
       const estado = this.estado;
-      const alvo = el.dataset.meta === 'falhas' ? estado.contadorFalhas : estado.contador;
-      alvo.meta = Number(el.value) || null;
+      if (el.dataset.meta === 'rodadas') estado.maxRodadas = Number(el.value) || null;
+      else (el.dataset.meta === 'falhas' ? estado.contadorFalhas : estado.contador).meta = Number(el.value) || null;
       await this.salvar(estado);
     }));
     conteudo.querySelector('input[data-ativo]')?.addEventListener('change', (ev) => {

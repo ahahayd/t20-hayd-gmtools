@@ -314,7 +314,8 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-abas a.ativa { color: var(--t20g-ink); border-bottom-color: var(--t20g-accent); }
 .t20g-pg-placar--rodada { border-left-color: var(--t20g-info); }
 .t20g-pg-placar--rodada .t20g-pg-placar-valor { color: var(--t20g-info); }
-.t20g-pg-nova-rodada { margin-left: auto; }
+.t20g-pg-nova-rodada { margin-left: 0; }
+.t20g-pg-placar--rodada .t20g-pg-meta { margin-left: auto; }
 .t20g-pg-declaradas { display: flex; flex-wrap: wrap; gap: 4px; flex: 2; min-width: 0; }
 .t20g-pg-decl a { cursor: pointer; opacity: 0.7; }
 .t20g-pg-decl a:hover { opacity: 1; }

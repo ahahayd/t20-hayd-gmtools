@@ -232,6 +232,7 @@
     "PerigoContador": "Sucessos",
     "PerigoMeta": "Meta",
     "PerigoMaximo": "Máximo",
+    "PerigoMaxRodadasDica": "Só um lembrete para o Mestre: não limita as rodadas e os jogadores não veem.",
     "PerigoAcoes": "Ações",
     "PerigoNovaRodada": "Nova rodada",
     "PerigoNovaRodadaDica": "Passa para a próxima rodada: guarda no histórico o que cada um fez, limpa as ações declaradas e sobe as CDs que aumentam.",
