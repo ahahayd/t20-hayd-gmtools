@@ -88,7 +88,7 @@ export async function importarPerigo(ator = null) {
       <div class="t20g-perigo-previa">${resumoDaLeitura(null)}</div>`,
     buttons: [
       { action: 'importar', label: t('PerigoImportar'), icon: 'fa-solid fa-file-import', default: true, callback: () => lido },
-      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => false }
     ],
     render: (_evento, dialogo) => {
       const raiz = dialogo.element;
@@ -180,7 +180,11 @@ function htmlResultado(resultado, gm, dados) {
   return `<span class="t20g-pg-resultado${classe}${gm ? ' editavel' : ''}"${editar}><i class="fa-solid fa-dice-d20"></i> ${resultado.total}</span>`;
 }
 
-/** Pede um número ao Mestre (vazio = sem resultado). Devolve undefined se cancelou. */
+/**
+ * Pede um número ao Mestre (vazio = sem resultado). Devolve { valor } ao salvar
+ * e null ao cancelar ou fechar (o DialogV2 devolve o nome do botão quando o
+ * callback não devolve nada, por isso o objeto).
+ */
 async function pedirResultado(titulo, valor) {
   return foundry.applications.api.DialogV2.wait({
     window: { title: titulo, icon: 'fa-solid fa-dice-d20' },
@@ -189,11 +193,11 @@ async function pedirResultado(titulo, valor) {
       <input type="number" name="total" value="${valor ?? ''}" autofocus></div></div>`,
     buttons: [
       { action: 'ok', label: game.i18n.localize('Save'), icon: 'fa-solid fa-check', default: true,
-        callback: (_e, b) => { const v = b.form.elements.total.value.trim(); return v === '' ? null : Number(v); } },
-      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => undefined }
+        callback: (_e, b) => { const v = b.form.elements.total.value.trim(); return { valor: v === '' ? null : Number(v) }; } },
+      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => false }
     ],
     rejectClose: false
-  }).catch(() => undefined);
+  }).then((r) => (r && typeof r === 'object' ? r : null)).catch(() => null);
 }
 
 function htmlParaTexto(html, comQuebras = false) {
@@ -248,7 +252,7 @@ async function rolarAcao(ator, acao, perigo = null, indice = null) {
       ${acao?.testeTexto ? `<p class="hint">${esc(t('PerigoTesteDaAcao', { teste: acao.testeTexto }))}</p>` : ''}`,
     buttons: [
       { action: 'rolar', label: t('PerigoRolar'), icon: 'fa-solid fa-dice-d20', default: true, callback: (_e, b) => b.form.elements.teste.value },
-      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => false }
     ],
     rejectClose: false
   }).catch(() => null);
@@ -306,7 +310,7 @@ async function editarAcao(acao = null) {
   const botoes = [
     { action: 'salvar', label: game.i18n.localize('Save'), icon: 'fa-solid fa-floppy-disk', default: true, callback: (_e, b) => lerFormulario(b.form) },
     ...(acao ? [{ action: 'apagar', label: t('PerigoApagarAcao'), icon: 'fa-solid fa-trash', callback: () => 'apagar' }] : []),
-    { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+    { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => false }
   ];
   return foundry.applications.api.DialogV2.wait({
     window: { title: acao ? t('PerigoEditarAcao', { nome: acao.nome }) : t('PerigoAcaoNova'), icon: 'fa-solid fa-pen' },
@@ -724,7 +728,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
               ${ids.map((id) => `<option value="${id}">${esc(game.folders.get(id)?.name ?? id)}</option>`).join('')}</select></div></div>`,
             buttons: [
               { action: 'ok', label: t('PerigoSelecionarGrupo'), icon: 'fa-solid fa-users', default: true, callback: (_e, b) => b.form.elements.grupo.value },
-              { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+              { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => false }
             ],
             rejectClose: false
           }).catch(() => null);
@@ -806,8 +810,9 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     const acao = estado.estrutura.acoes[indice];
     if (!registro || !acao) return;
     const atual = resultadoDe(registro, indice);
-    const valor = await pedirResultado(t('PerigoResultadoTitulo', { acao: acao.nome }), atual?.total);
-    if (valor === undefined) return;
+    const resposta = await pedirResultado(t('PerigoResultadoTitulo', { acao: acao.nome }), atual?.total);
+    if (!resposta) return;
+    const { valor } = resposta;
     definirResultado(registro, indice, { total: valor, cd: atual?.cd ?? acao.cd ?? null, msg: atual?.msg ?? null });
     await this.salvar(estado);
   }
@@ -818,8 +823,9 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     const estado = this.estado;
     const item = estado.historico[h]?.escolhas?.[e]?.acoes?.[a];
     if (!item) return;
-    const valor = await pedirResultado(t('PerigoResultadoTitulo', { acao: item.nome }), item.total);
-    if (valor === undefined) return;
+    const resposta = await pedirResultado(t('PerigoResultadoTitulo', { acao: item.nome }), item.total);
+    if (!resposta) return;
+    const { valor } = resposta;
     item.total = valor;
     await this.salvar(estado);
   }
@@ -892,7 +898,7 @@ async function exibirParaJogadores(perigo) {
     buttons: [
       { action: 'exibir', label: t('PerigoExibir'), icon: 'fa-solid fa-display', default: true,
         callback: (_e, b) => [...b.form.querySelectorAll('input[name=usuario]:checked')].map((c) => c.value) },
-      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => null }
+      { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => false }
     ],
     rejectClose: false
   }).catch(() => null);

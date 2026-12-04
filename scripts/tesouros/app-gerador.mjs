@@ -184,13 +184,13 @@ async function abrirDialogoVinculo(nome, candidatos = []) {
     buttons: [
       {
         action: 'vincular', label: loc('T20HaydGMTools.TesourosVincular'), icon: 'fa-solid fa-check', default: true,
-        callback: (ev, btn) => btn.form.elements.uuid.value || btn.form.elements.candidato?.value || null
+        callback: (ev, btn) => btn.form.elements.uuid.value || btn.form.elements.candidato?.value || false
       },
       {
         action: 'nenhum', label: loc('T20HaydGMTools.TesourosUsarSemVinculo'), icon: 'fa-solid fa-link-slash',
         callback: () => 'nenhum'
       },
-      { action: 'cancelar', label: loc('T20HaydGMTools.TesourosCancelar'), callback: () => null }
+      { action: 'cancelar', label: loc('T20HaydGMTools.TesourosCancelar'), callback: () => false }
     ],
     render: (ev, dialog) => {
       const el = dialog.element;
