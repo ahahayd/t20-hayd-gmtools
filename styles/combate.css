@@ -94,7 +94,14 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 }
 .t20g-pg-rodada-valor { display: flex; flex-direction: column; align-items: center; min-width: 64px; gap: 2px; }
 .t20g-pg-rodada-valor small { font-size: 0.75rem; color: var(--t20g-ink-3); font-weight: 500; }
-.t20g-pg-visivel { align-self: flex-start; }
+.t20g-pg-ativo { display: inline-flex; align-items: center; gap: var(--t20g-e2); align-self: flex-start; font-weight: 600; font-size: 0.8125rem; cursor: pointer; }
+.t20g-pg-ativo input { margin: 0; }
+.t20g-pg-placares { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--t20g-e3); }
+.t20g-pg-placar--falhas { border-left-color: var(--t20g-perigo); }
+.t20g-pg-placar--falhas .t20g-pg-placar-valor { color: var(--t20g-perigo); }
+.t20g-pg-notas { padding: var(--t20g-e2) var(--t20g-e3); background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2); }
+.t20g-pg-notas summary { cursor: pointer; font-size: 0.8125rem; color: var(--t20g-ink-2); display: flex; align-items: center; gap: var(--t20g-e2); }
+.t20g-pg-notas textarea { width: 100%; margin-top: var(--t20g-e2); min-height: 80px; resize: vertical; font-family: inherit; font-size: 0.8125rem; }
 .t20g-pg-detalhes { padding: var(--t20g-e2) var(--t20g-e3); background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2); }
 .t20g-pg-detalhes summary { cursor: pointer; font-size: 0.8125rem; color: var(--t20g-ink-2); }
 .t20g-pg-detalhes p { margin: var(--t20g-e2) 0 0; font-size: 0.8125rem; line-height: 1.45; }
@@ -121,10 +128,8 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-ocultar input { margin: 0; }
 .t20g-pg-acao-chips { display: flex; flex-wrap: wrap; gap: var(--t20g-e1); }
 .t20g-pg-acao-texto { margin: 0; font-size: 0.75rem; line-height: 1.4; color: var(--t20g-ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.t20g-pg-acao > footer { display: flex; align-items: center; justify-content: space-between; gap: var(--t20g-e2); margin-top: auto; }
-.t20g-pg-acao-quem { display: flex; gap: 2px; min-height: 22px; }
+.t20g-pg-acao-quem { display: flex; gap: 2px; margin-top: auto; }
 .t20g-pg-acao-quem img { width: 22px; height: 22px; border: 1px solid var(--t20g-line); border-radius: var(--t20g-r1); object-fit: cover; object-position: top; }
-.t20g-pg-acao-sucessos { display: inline-flex; align-items: center; gap: var(--t20g-e2); }
 .t20g-pg-cd input {
   width: 2.6em; height: 16px; padding: 0; margin: 0; border: 0; background: none; box-shadow: none;
   color: var(--t20g-ink); font: inherit; text-align: center;

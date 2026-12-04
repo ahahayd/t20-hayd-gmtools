@@ -123,9 +123,10 @@ function estadoDe(ator) {
   }
   // Campos novos, com padrão para fichas antigas.
   estado.contador ??= { valor: 0, meta: null };
+  estado.contadorFalhas ??= { valor: 0, meta: null };
+  estado.notas ??= '';
   estado.declaracoes ??= {};
   estado.participantes ??= [];
-  for (const acao of estado.estrutura.acoes ?? []) acao.sucessos ??= 0;
   return estado;
 }
 
@@ -218,6 +219,15 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     const ativoParaJogadores = perigoAtivoUuid() === this.ator.uuid;
     const contador = estado.contador;
 
+    const placar = (tipo, rotulo, dados) => `<section class="t20g-pg-placar t20g-pg-placar--${tipo}">
+        <span class="t20g-rotulo">${esc(rotulo)}</span>
+        <span class="t20g-pg-placar-valor">${Number(dados.valor) || 0}${dados.meta ? `<small> / ${dados.meta}</small>` : ''}</span>
+        ${gm ? `<span class="t20g-stepper t20g-pg-contador">
+            <button type="button" data-acao="${tipo}Menos" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
+            <button type="button" data-acao="${tipo}Mais" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
+          </span>
+          <label class="t20g-pg-meta">${esc(t('PerigoMeta'))} <input type="number" min="0" data-meta="${tipo}" value="${dados.meta ?? ''}" placeholder="—"></label>` : ''}
+      </section>`;
     const quemDeclarou = (i) => atores.filter((a) => Number(estado.declaracoes[a.uuid]) === i);
     const cartoes = visiveis.map((a) => `<article class="t20g-pg-acao${a.oculta ? ' oculta' : ''}">
         <header>
@@ -230,17 +240,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
           ${a.sucessosExigidos ? `<span class="t20g-chip t20g-chip--accent" data-tooltip="${esc(t('PerigoExige', { n: a.sucessosExigidos }))}"><i class="fa-solid fa-flag-checkered"></i> ${a.sucessosExigidos}</span>` : ''}
         </div>
         ${a.texto ? `<p class="t20g-pg-acao-texto">${esc(a.texto)}</p>` : ''}
-        <footer>
-          <span class="t20g-pg-acao-quem">${quemDeclarou(a.i).map((ator) => `<img src="${esc(ator.img)}" alt="" data-tooltip="${esc(ator.name)}">`).join('')}</span>
-          <span class="t20g-pg-acao-sucessos">
-            <span class="t20g-rotulo">${esc(t('PerigoSucessosAcao'))}</span>
-            ${gm ? `<span class="t20g-stepper t20g-pg-contador">
-                <button type="button" data-acao="acaoMenos" data-i="${a.i}" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
-                <span class="t20g-stepper__valor">${Number(a.sucessos) || 0}</span>
-                <button type="button" data-acao="acaoMais" data-i="${a.i}" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
-              </span>` : `<b>${Number(a.sucessos) || 0}</b>`}
-          </span>
-        </footer>
+        ${quemDeclarou(a.i).length ? `<footer class="t20g-pg-acao-quem">${quemDeclarou(a.i).map((ator) => `<img src="${esc(ator.img)}" alt="" data-tooltip="${esc(ator.name)}">`).join('')}</footer>` : ''}
       </article>`).join('');
 
     const linhas = atores.map((ator) => {
@@ -275,21 +275,20 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
           ${gm ? `<button type="button" class="t20g-btn t20g-btn--icone t20g-btn--pequeno" data-acao="rodadaMais" aria-label="+1"><i class="fa-solid fa-chevron-right"></i></button>` : ''}
         </div>
       </header>
-      ${gm ? `<button type="button" class="t20g-btn t20g-btn--pequeno t20g-pg-visivel${ativoParaJogadores ? ' t20g-btn--primario' : ''}" data-acao="alternarAtivo">
-          <i class="fa-solid ${ativoParaJogadores ? 'fa-eye' : 'fa-eye-slash'}"></i> ${esc(t(ativoParaJogadores ? 'PerigoAtivoSim' : 'PerigoAtivoNao'))}</button>` : ''}
+      ${gm ? `<label class="t20g-pg-ativo" data-tooltip="${esc(t('PerigoAtivoDica'))}">
+          <input type="checkbox" data-ativo ${ativoParaJogadores ? 'checked' : ''}> ${esc(t('PerigoAtivo'))}</label>` : ''}
       ${objetivo || efeito ? `<details class="t20g-pg-detalhes"><summary>${esc(t('PerigoObjetivoEfeito'))}</summary>
         ${objetivo ? `<p><span class="t20g-rotulo">${esc(t('PerigoObjetivo'))}</span> ${esc(objetivo)}</p>` : ''}
         ${efeito ? `<p><span class="t20g-rotulo">${esc(t('PerigoEfeito'))}</span> ${esc(efeito)}</p>` : ''}
       </details>` : ''}
-      <section class="t20g-pg-placar">
-        <span class="t20g-rotulo">${esc(t('PerigoContador'))}</span>
-        <span class="t20g-pg-placar-valor">${Number(contador.valor) || 0}${contador.meta ? `<small> / ${contador.meta}</small>` : ''}</span>
-        ${gm ? `<span class="t20g-stepper t20g-pg-contador">
-            <button type="button" data-acao="contadorMenos" aria-label="−1"><i class="fa-solid fa-minus"></i></button>
-            <button type="button" data-acao="contadorMais" aria-label="+1"><i class="fa-solid fa-plus"></i></button>
-          </span>
-          <label class="t20g-pg-meta">${esc(t('PerigoMeta'))} <input type="number" min="0" data-meta value="${contador.meta ?? ''}" placeholder="—"></label>` : ''}
-      </section>
+      <div class="t20g-pg-placares">
+        ${placar('sucessos', t('PerigoContador'), contador)}
+        ${placar('falhas', t('PerigoContadorFalhas'), estado.contadorFalhas)}
+      </div>
+      ${gm ? `<details class="t20g-pg-notas" ${estado.notas ? 'open' : ''}>
+          <summary><i class="fa-solid fa-note-sticky"></i> ${esc(t('PerigoNotas'))}</summary>
+          <textarea data-notas rows="4" placeholder="${esc(t('PerigoNotasDica'))}">${esc(estado.notas)}</textarea>
+        </details>` : ''}
       <section>
         <h3 class="t20g-rotulo t20g-pg-secao">${esc(t('PerigoAcoes'))}</h3>
         ${visiveis.length ? `<div class="t20g-pg-acoes">${cartoes}</div>` : `<p class="t20g-apoio">${esc(t('PerigoSemAcoesMonitor'))}</p>`}
@@ -330,9 +329,18 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       if (acao) acao.oculta = el.checked;
       await this.salvar(estado);
     }));
-    conteudo.querySelector('input[data-meta]')?.addEventListener('change', async (ev) => {
+    conteudo.querySelectorAll('input[data-meta]').forEach((el) => el.addEventListener('change', async () => {
       const estado = this.estado;
-      estado.contador.meta = Number(ev.currentTarget.value) || null;
+      const alvo = el.dataset.meta === 'falhas' ? estado.contadorFalhas : estado.contador;
+      alvo.meta = Number(el.value) || null;
+      await this.salvar(estado);
+    }));
+    conteudo.querySelector('input[data-ativo]')?.addEventListener('change', (ev) => {
+      game.settings.set(MODULE_ID, SETTING_ATIVO, ev.currentTarget.checked ? this.ator.uuid : '').catch(erro);
+    });
+    conteudo.querySelector('textarea[data-notas]')?.addEventListener('change', async (ev) => {
+      const estado = this.estado;
+      estado.notas = ev.currentTarget.value;
       await this.salvar(estado);
     });
   }
@@ -361,10 +369,19 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     if (!estado.participantes.length) estado.participantes = participantesPadrao();
     const acoes = estado.estrutura.acoes ?? [];
     switch (acao) {
-      case 'contadorMais': estado.contador.valor = (Number(estado.contador.valor) || 0) + 1; break;
-      case 'contadorMenos': estado.contador.valor = Math.max(0, (Number(estado.contador.valor) || 0) - 1); break;
-      case 'acaoMais': if (acoes[Number(i)]) acoes[Number(i)].sucessos = (Number(acoes[Number(i)].sucessos) || 0) + 1; break;
-      case 'acaoMenos': if (acoes[Number(i)]) acoes[Number(i)].sucessos = Math.max(0, (Number(acoes[Number(i)].sucessos) || 0) - 1); break;
+      case 'sucessosMais': {
+        estado.contador.valor = (Number(estado.contador.valor) || 0) + 1;
+        // Chegou à meta: o perigo sai da aba de Combate.
+        const meta = Number(estado.contador.meta);
+        if (meta && estado.contador.valor >= meta && perigoAtivoUuid() === this.ator.uuid) {
+          await game.settings.set(MODULE_ID, SETTING_ATIVO, '');
+          ui.notifications.info(t('PerigoMetaAtingida', { nome: this.ator.name }));
+        }
+        break;
+      }
+      case 'sucessosMenos': estado.contador.valor = Math.max(0, (Number(estado.contador.valor) || 0) - 1); break;
+      case 'falhasMais': estado.contadorFalhas.valor = (Number(estado.contadorFalhas.valor) || 0) + 1; break;
+      case 'falhasMenos': estado.contadorFalhas.valor = Math.max(0, (Number(estado.contadorFalhas.valor) || 0) - 1); break;
       case 'rodadaMais': estado.rodada += 1; break;
       case 'rodadaMenos': estado.rodada = Math.max(1, estado.rodada - 1); break;
       case 'remover':
@@ -377,8 +394,6 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         estado.participantes = [...new Set([...estado.participantes, ...novos])];
         break;
       }
-      case 'alternarAtivo':
-        return game.settings.set(MODULE_ID, SETTING_ATIVO, perigoAtivoUuid() === this.ator.uuid ? '' : this.ator.uuid);
       case 'zerar': {
         const confirmado = await foundry.applications.api.DialogV2.confirm({
           window: { title: t('PerigoZerar') }, content: `<p>${esc(t('PerigoZerarConfirmar'))}</p>`, rejectClose: false
@@ -386,8 +401,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         if (!confirmado) return;
         estado.rodada = 1;
         estado.contador.valor = 0;
+        estado.contadorFalhas.valor = 0;
         estado.declaracoes = {};
-        for (const a of acoes) a.sucessos = 0;
         break;
       }
       case 'importar':
