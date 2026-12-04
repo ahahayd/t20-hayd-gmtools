@@ -280,7 +280,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
   async _renderHTML() {
     const gm = game.user.isGM;
     const estado = this.estado;
-    if (!estado.participantes.length && gm) estado.participantes = participantesPadrao();
+    // Só na primeira vez: depois disso a lista é a que o Mestre deixou (inclusive vazia).
+    if (!estado.participantesDefinidos && !estado.participantes.length && gm) estado.participantes = participantesPadrao();
     const acoes = estado.estrutura.acoes ?? [];
     const visiveis = acoes.map((a, i) => ({ ...a, i })).filter((a) => gm || !a.oculta);
     const atores = (await Promise.all(estado.participantes.map((uuid) => fromUuid(uuid).catch(() => null)))).filter(Boolean);
@@ -468,7 +469,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
     }
     if (!game.user.isGM) return;
     const estado = this.estado;
-    if (!estado.participantes.length) estado.participantes = participantesPadrao();
+    if (!estado.participantesDefinidos && !estado.participantes.length) estado.participantes = participantesPadrao();
+    estado.participantesDefinidos = true;
     const acoes = estado.estrutura.acoes ?? [];
     switch (acao) {
       case 'sucessosMais': {
