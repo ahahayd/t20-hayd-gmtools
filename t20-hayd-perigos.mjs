@@ -217,6 +217,7 @@ async function editarAcao(acao = null) {
       ...(acao ?? {}),
       nome: form.elements.nome.value.trim() || t('PerigoAcaoNova'),
       texto: form.elements.texto.value.trim(),
+      textoJogadores: form.elements.textoJogadores.value.trim(),
       testes,
       pericias: testes.map(rotuloDoTeste),
       testeTexto: semTeste ? t('PerigoSemTeste') : testes.map(rotuloDoTeste).join(' ou '),
@@ -231,6 +232,7 @@ async function editarAcao(acao = null) {
     position: { width: 560 },
     content: `<div class="form-group"><label>${esc(t('PerigoCampoNome'))}</label><div class="form-fields"><input type="text" name="nome" value="${esc(acao?.nome ?? '')}"></div></div>
       <div class="form-group stacked"><label>${esc(t('PerigoCampoTexto'))}</label><textarea name="texto" rows="3">${esc(acao?.texto ?? '')}</textarea></div>
+      <div class="form-group stacked"><label>${esc(t('PerigoCampoTextoJogadores'))}</label><textarea name="textoJogadores" rows="3" placeholder="${esc(t('PerigoCampoTextoJogadoresDica'))}">${esc(acao?.textoJogadores ?? '')}</textarea></div>
       <div class="form-group"><label>${esc(t('PerigoCampoCd'))}</label><div class="form-fields"><input type="number" name="cd" min="0" value="${acao?.cd ?? ''}" placeholder="—"></div></div>
       <div class="form-group"><label>${esc(t('PerigoCampoExigidos'))}</label><div class="form-fields"><input type="number" name="exigidos" min="0" value="${acao?.sucessosExigidos ?? ''}" placeholder="—"></div></div>
       <div class="form-group"><label>${esc(t('PerigoCampoSemTeste'))}</label><div class="form-fields"><input type="checkbox" name="semTeste" ${acao?.semTeste ? 'checked' : ''}></div></div>
@@ -288,10 +290,12 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
           </span>
           <label class="t20g-pg-meta">${esc(t('PerigoMeta'))} <input type="number" min="0" data-meta="${tipo}" value="${dados.meta ?? ''}" placeholder="—"></label>` : ''}
       </section>`;
+    // Jogadores veem a versão escrita para eles, se houver.
+    const textoDe = (a) => (gm ? a.texto : (a.textoJogadores || a.texto)) ?? '';
     const quemDeclarou = (i) => atores.filter((a) => Number(estado.declaracoes[a.uuid]) === i);
     const cartoes = visiveis.map((a) => `<article class="t20g-pg-acao${a.oculta ? ' oculta' : ''}">
         <header>
-          <span class="t20g-pg-acao-nome" data-tooltip="${esc(a.texto)}">${esc(a.nome)}</span>
+          <span class="t20g-pg-acao-nome">${esc(a.nome)}</span>
           ${gm ? `<span class="t20g-pg-acao-ferramentas"><a data-acao="editarAcao" data-i="${a.i}" data-tooltip="${esc(t('PerigoEditarDica'))}"><i class="fa-solid fa-pen"></i></a>` : ''}
           ${gm ? `<label class="t20g-pg-ocultar" data-tooltip="${esc(t('PerigoOcultarDica'))}"><input type="checkbox" data-ocultar="${a.i}" ${a.oculta ? 'checked' : ''}> <i class="fa-solid fa-eye-slash"></i></label></span>` : ''}
         </header>
@@ -300,7 +304,8 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
           ${!a.semTeste && gm ? `<label class="t20g-chip t20g-pg-cd">CD <input type="number" data-cd="${a.i}" value="${a.cd ?? ''}" min="0" placeholder="—"></label>` : ''}
           ${a.sucessosExigidos ? `<span class="t20g-chip t20g-chip--accent" data-tooltip="${esc(t('PerigoExige', { n: a.sucessosExigidos }))}"><i class="fa-solid fa-flag-checkered"></i> ${a.sucessosExigidos}</span>` : ''}
         </div>
-        ${a.texto ? `<p class="t20g-pg-acao-texto">${esc(a.texto)}</p>` : ''}
+        ${textoDe(a) ? `<p class="t20g-pg-acao-texto" data-tooltip="${esc(textoDe(a))}" data-tooltip-direction="UP">${esc(textoDe(a))}</p>` : ''}
+        ${gm && a.textoJogadores ? `<p class="t20g-pg-acao-versao" data-tooltip="${esc(a.textoJogadores)}"><i class="fa-solid fa-user-pen"></i> ${esc(t('PerigoVersaoJogadores'))}</p>` : ''}
         ${quemDeclarou(a.i).length ? `<footer class="t20g-pg-acao-quem">${quemDeclarou(a.i).map((ator) => `<img src="${esc(ator.img)}" alt="" data-tooltip="${esc(ator.name)}">`).join('')}</footer>` : ''}
       </article>`).join('');
 
@@ -553,13 +558,28 @@ Hooks.on('renderCombatTracker', (app, html) => {
 
 /* ─── Botões ─────────────────────────────────────────────────────────────── */
 
-Hooks.on('getActorSheetHeaderButtons', (app, botoes) => {
-  if (!ativo() || !game.user.isGM || app.actor?.type !== 'hazard') return;
-  botoes.unshift(
-    { label: t('PerigoMonitor'), class: 't20g-perigo-monitor-btn', icon: 'fa-solid fa-list-check', onclick: () => abrirMonitor(app.actor) },
-    { label: t('PerigoImportar'), class: 't20g-perigo-importar-btn', icon: 'fa-solid fa-paste', onclick: () => importarPerigo(app.actor) }
-  );
-});
+/* Dentro da ficha de Perigo Complexo: abrir o monitor e importar o texto. */
+function barraNaFicha(app, html) {
+  const ator = app?.actor ?? app?.document;
+  if (!ativo() || !game.user.isGM || ator?.type !== 'hazard') return;
+  const raiz = html instanceof HTMLElement ? html : (html?.[0] ?? app?.element);
+  const corpo = raiz?.querySelector?.('.sheet-body');
+  if (!corpo || corpo.querySelector('.t20g-perigo-barra')) return;
+  const barra = document.createElement('div');
+  barra.className = 't20g-perigo-barra';
+  barra.innerHTML = `<button type="button" data-acao="monitor"><i class="fa-solid fa-list-check"></i> ${esc(t('PerigoAbrirMonitor'))}</button>
+    <button type="button" data-acao="importar"><i class="fa-solid fa-paste"></i> ${esc(t('PerigoImportar'))}</button>`;
+  barra.addEventListener('click', (ev) => {
+    const botao = ev.target.closest('button[data-acao]');
+    if (!botao) return;
+    ev.preventDefault();
+    if (botao.dataset.acao === 'monitor') abrirMonitor(ator);
+    else importarPerigo(ator);
+  });
+  corpo.prepend(barra);
+}
+Hooks.on('renderActorSheet', barraNaFicha);
+Hooks.on('renderActorSheetV2', barraNaFicha);
 
 Hooks.on('renderActorDirectory', (app, html) => {
   if (!ativo() || !game.user.isGM) return;

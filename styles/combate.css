@@ -134,7 +134,8 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-ocultar { display: inline-flex; align-items: center; gap: 3px; color: var(--t20g-ink-3); cursor: pointer; }
 .t20g-pg-ocultar input { margin: 0; }
 .t20g-pg-acao-chips { display: flex; flex-wrap: wrap; gap: var(--t20g-e1); }
-.t20g-pg-acao-texto { margin: 0; font-size: 0.75rem; line-height: 1.4; color: var(--t20g-ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.t20g-pg-acao-versao { margin: 0; font-size: 0.6875rem; color: var(--t20g-ink-3); display: flex; align-items: center; gap: 4px; cursor: help; }
+.t20g-pg-acao-texto { cursor: help; margin: 0; font-size: 0.75rem; line-height: 1.4; color: var(--t20g-ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .t20g-pg-acao-quem { display: flex; gap: 2px; margin-top: auto; }
 .t20g-pg-acao-quem img { width: 22px; height: 22px; border: 1px solid var(--t20g-line); border-radius: var(--t20g-r1); object-fit: cover; object-position: top; }
 .t20g-pg-cd input {
@@ -285,3 +286,7 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-recurso-cartao-acao button { flex: none; width: auto; margin: 0; }
 .t20g-recurso-cartao-dica { margin: 0; font-size: 0.85em; opacity: 0.75; }
 .t20g-criticos-mensagem:empty { display: none; }
+
+/* Barra da ficha de Perigo Complexo. */
+.t20g-perigo-barra { display: flex; gap: 6px; margin: 0 0 8px; }
+.t20g-perigo-barra button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; }
