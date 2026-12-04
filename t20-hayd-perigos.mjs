@@ -245,11 +245,13 @@ async function rolarAcao(ator, acao, perigo = null, indice = null) {
   const opcoes = `${primeiros ? `<optgroup label="${esc(t('PerigoTestesDaAcaoGrupo'))}">${primeiros}</optgroup>` : ''}
     <optgroup label="${esc(t('PerigoPericias'))}">${pericias.filter((p) => !ehDaAcao('pericia', p.chave)).map(opcaoPericia).join('')}</optgroup>
     <optgroup label="${esc(t('PerigoAtributos'))}">${atributos.filter((a) => !ehDaAcao('atributo', a.chave)).map(opcaoAtributo).join('')}</optgroup>`;
+  // A CD é segredo do Mestre no painel: o jogador vê só o nome do teste.
+  const dicaDoTeste = game.user.isGM ? acao?.testeTexto : (daAcao.map(rotuloDoTeste).join(' / ') || '');
   const escolha = await foundry.applications.api.DialogV2.wait({
     window: { title: t('PerigoRolarTitulo', { acao: acao?.nome ?? '' }), icon: 'fa-solid fa-dice-d20' },
     position: { width: 380 },
     content: `<div class="form-group"><label>${esc(t('PerigoTeste'))}</label><div class="form-fields"><select name="teste">${opcoes}</select></div></div>
-      ${acao?.testeTexto ? `<p class="hint">${esc(t('PerigoTesteDaAcao', { teste: acao.testeTexto }))}</p>` : ''}`,
+      ${dicaDoTeste ? `<p class="hint">${esc(t('PerigoTesteDaAcao', { teste: dicaDoTeste }))}</p>` : ''}`,
     buttons: [
       { action: 'rolar', label: t('PerigoRolar'), icon: 'fa-solid fa-dice-d20', default: true, callback: (_e, b) => b.form.elements.teste.value },
       { action: 'cancelar', label: game.i18n.localize('Cancel'), callback: () => false }
