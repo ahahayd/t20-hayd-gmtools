@@ -229,7 +229,7 @@ async function editarAcao(acao = null) {
   return foundry.applications.api.DialogV2.wait({
     window: { title: acao ? t('PerigoEditarAcao', { nome: acao.nome }) : t('PerigoAcaoNova'), icon: 'fa-solid fa-pen' },
     classes: ['t20g-pg-editor'],
-    position: { width: 560 },
+    position: { width: 640 },
     content: `<div class="form-group"><label>${esc(t('PerigoCampoNome'))}</label><div class="form-fields"><input type="text" name="nome" value="${esc(acao?.nome ?? '')}"></div></div>
       <div class="form-group stacked"><label>${esc(t('PerigoCampoTexto'))}</label><textarea name="texto" rows="3">${esc(acao?.texto ?? '')}</textarea></div>
       <div class="form-group stacked"><label>${esc(t('PerigoCampoTextoJogadores'))}</label><textarea name="textoJogadores" rows="3" placeholder="${esc(t('PerigoCampoTextoJogadoresDica'))}">${esc(acao?.textoJogadores ?? '')}</textarea></div>
