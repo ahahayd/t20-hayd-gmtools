@@ -103,9 +103,15 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-placares { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--t20g-e3); }
 .t20g-pg-placar--falhas { border-left-color: var(--t20g-perigo); }
 .t20g-pg-placar--falhas .t20g-pg-placar-valor { color: var(--t20g-perigo); }
-.t20g-pg-notas { padding: var(--t20g-e2) var(--t20g-e3); background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2); }
-.t20g-pg-notas summary { cursor: pointer; font-size: 0.8125rem; color: var(--t20g-ink-2); display: flex; align-items: center; gap: var(--t20g-e2); }
-.t20g-pg-notas textarea { width: 100%; margin-top: var(--t20g-e2); min-height: 80px; resize: vertical; font-family: inherit; font-size: 0.8125rem; }
+.t20g-pg-notas { display: flex; flex-direction: column; }
+.t20g-pg-notas textarea {
+  width: 100%; height: 150px; min-height: 150px; max-height: 150px; resize: none; overflow-y: auto;
+  padding: var(--t20g-e2) var(--t20g-e3); font-family: inherit; font-size: 0.8125rem; line-height: 1.45;
+  background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2); color: var(--t20g-ink);
+}
+/* Janela do perigo: limitada à tela, com rolagem própria quando o conteúdo cresce. */
+.t20g-perigo-monitor { max-height: 90vh; }
+.t20g-perigo-monitor .window-content { overflow-y: auto !important; min-height: 0; }
 .t20g-pg-detalhes { padding: var(--t20g-e2) var(--t20g-e3); background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2); }
 .t20g-pg-detalhes summary { cursor: pointer; font-size: 0.8125rem; color: var(--t20g-ink-2); }
 .t20g-pg-detalhes p { margin: var(--t20g-e2) 0 0; font-size: 0.8125rem; line-height: 1.45; }

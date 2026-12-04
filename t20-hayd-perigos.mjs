@@ -363,10 +363,10 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
         ${placar('sucessos', t('PerigoContador'), contador)}
         ${placar('falhas', t('PerigoContadorFalhas'), estado.contadorFalhas)}
       </div>
-      ${gm ? `<details class="t20g-pg-notas" ${estado.notas ? 'open' : ''}>
-          <summary><i class="fa-solid fa-note-sticky"></i> ${esc(t('PerigoNotas'))}</summary>
-          <textarea data-notas rows="4" placeholder="${esc(t('PerigoNotasDica'))}">${esc(estado.notas)}</textarea>
-        </details>` : ''}
+      ${gm ? `<section class="t20g-pg-notas">
+          <h3 class="t20g-rotulo t20g-pg-secao"><span><i class="fa-solid fa-note-sticky"></i> ${esc(t('PerigoNotas'))}</span></h3>
+          <textarea data-notas placeholder="${esc(t('PerigoNotasDica'))}">${esc(estado.notas)}</textarea>
+        </section>` : ''}
       <section>
         <h3 class="t20g-rotulo t20g-pg-secao">${esc(t('PerigoAcoes'))}
           ${gm ? `<button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--fantasma t20g-pg-nova" data-acao="novaAcao"><i class="fa-solid fa-plus"></i> ${esc(t('PerigoAcaoNova'))}</button>` : ''}</h3>
