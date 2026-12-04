@@ -189,14 +189,23 @@ const perigoAtivoUuid = () => {
 let testePendente = null;
 
 async function rolarAcao(ator, acao, perigo = null) {
-  const sugerido = testesDaAcao(acao)[0] ?? null;
+  const daAcao = testesDaAcao(acao);
+  const sugerido = daAcao[0] ?? null;
+  const ehDaAcao = (tipo, chave) => daAcao.some((x) => x.tipo === tipo && x.chave === chave);
   const pericias = Object.entries(ator.system?.pericias ?? {})
     .map(([chave, p]) => ({ chave, rotulo: game.i18n.localize(p?.label ?? CONFIG.T20?.pericias?.[chave]?.label ?? chave), valor: Number(p?.value) || 0 }))
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo));
   const atributos = Object.entries(CONFIG.T20?.atributos ?? {}).map(([chave, rotulo]) => ({ chave, rotulo: game.i18n.localize(rotulo?.label ?? rotulo) }));
   const marcado = (tipo, chave) => (sugerido?.tipo === tipo && sugerido.chave === chave ? 'selected' : '');
-  const opcoes = `<optgroup label="${esc(t('PerigoPericias'))}">${pericias.map((p) => `<option value="pericia:${p.chave}" ${marcado('pericia', p.chave)}>${esc(p.rotulo)} (${p.valor >= 0 ? '+' : ''}${p.valor})</option>`).join('')}</optgroup>
-    <optgroup label="${esc(t('PerigoAtributos'))}">${atributos.map((a) => `<option value="atributo:${a.chave}" ${marcado('atributo', a.chave)}>${esc(a.rotulo)}</option>`).join('')}</optgroup>`;
+  const opcaoPericia = (p) => `<option value="pericia:${p.chave}" ${marcado('pericia', p.chave)}>${esc(p.rotulo)} (${p.valor >= 0 ? '+' : ''}${p.valor})</option>`;
+  const opcaoAtributo = (a) => `<option value="atributo:${a.chave}" ${marcado('atributo', a.chave)}>${esc(a.rotulo)}</option>`;
+  // Primeiro os testes da ação, na ordem da ação; depois as listas completas sem eles.
+  const primeiros = daAcao.map(({ tipo, chave }) => (tipo === 'atributo'
+    ? opcaoAtributo(atributos.find((a) => a.chave === chave) ?? { chave, rotulo: rotuloDoTeste({ tipo, chave }) })
+    : opcaoPericia(pericias.find((p) => p.chave === chave) ?? { chave, rotulo: rotuloDoTeste({ tipo, chave }), valor: 0 }))).join('');
+  const opcoes = `${primeiros ? `<optgroup label="${esc(t('PerigoTestesDaAcaoGrupo'))}">${primeiros}</optgroup>` : ''}
+    <optgroup label="${esc(t('PerigoPericias'))}">${pericias.filter((p) => !ehDaAcao('pericia', p.chave)).map(opcaoPericia).join('')}</optgroup>
+    <optgroup label="${esc(t('PerigoAtributos'))}">${atributos.filter((a) => !ehDaAcao('atributo', a.chave)).map(opcaoAtributo).join('')}</optgroup>`;
   const escolha = await foundry.applications.api.DialogV2.wait({
     window: { title: t('PerigoRolarTitulo', { acao: acao?.nome ?? '' }), icon: 'fa-solid fa-dice-d20' },
     position: { width: 380 },
@@ -407,7 +416,7 @@ class MonitorDePerigo extends foundry.applications.api.ApplicationV2 {
       const pode = gm || ator.isOwner;
       const declaradas = acoesDeclaradas(estado, ator.uuid).filter((i) => acoes[i] && (gm || !acoes[i].oculta));
       const etiquetas = declaradas.map((i) => `<span class="t20g-chip t20g-pg-decl">${esc(acoes[i].nome)}
-          ${pode ? `<a data-acao="rolar" data-ator="${ator.uuid}" data-i="${i}" data-tooltip="${esc(t('PerigoRolar'))}"><i class="fa-solid fa-dice-d20"></i></a>
+          ${pode ? `<button type="button" class="t20g-btn t20g-btn--pequeno t20g-btn--primario t20g-pg-rolar" data-acao="rolar" data-ator="${ator.uuid}" data-i="${i}"><i class="fa-solid fa-dice-d20"></i> ${esc(t('PerigoRolar'))}</button>
             <a data-acao="tirarAcao" data-ator="${ator.uuid}" data-i="${i}" data-tooltip="${esc(t('PerigoTirarAcao'))}"><i class="fa-solid fa-xmark"></i></a>` : ''}</span>`).join('');
       const livres = visiveis.filter((a) => !declaradas.includes(a.i));
       return `<li class="t20g-pg-quem">

@@ -219,6 +219,7 @@
     "PerigoImportar": "Importar texto",
     "PerigoImportarDiretorio": "Perigo complexo",
     "PerigoLeituraVazia": "Nada lido ainda.",
+    "PerigoTestesDaAcaoGrupo": "Testes desta ação",
     "PerigoPreviaExtras": "Metas: {metas} · efeitos de rodada: {efeitos} · danos: {danos}",
     "PerigoPreviaMeta": "{n} sucessos",
     "PerigoPreviaFalhas": "máx. {n} falhas",

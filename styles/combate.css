@@ -317,7 +317,9 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
 .t20g-pg-nova-rodada { margin-left: 0; }
 .t20g-pg-placar--rodada .t20g-pg-meta { margin-left: auto; }
 .t20g-pg-declaradas { display: flex; flex-wrap: wrap; gap: 4px; flex: 2; min-width: 0; }
+.t20g-pg-decl { display: inline-flex; align-items: center; gap: 6px; }
 .t20g-pg-decl a { cursor: pointer; opacity: 0.7; }
+.t20g-pg-decl .t20g-pg-rolar { padding: 2px 10px; gap: 5px; font-weight: 700; }
 .t20g-pg-decl a:hover { opacity: 1; }
 .t20g-pg-nenhuma { font-size: 0.75rem; color: var(--t20g-ink-3); }
 .t20g-pg-quem select.t20g-pg-mais { width: auto; min-width: 120px; max-width: 30%; }
