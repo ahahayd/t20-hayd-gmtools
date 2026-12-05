@@ -19,7 +19,7 @@
 
 import {
   QUALIDADE_POR_PATAMAR, VALOR_POR_PATAMAR, cdDeExtracao, patamarDoNd, recursoDoD6, recursosDoTexto,
-  recursosPossiveis, unidadesPorTamanho
+  quantidadeDoNome, recursosPossiveis, unidadesPorTamanho
 } from './scripts/recursos.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
@@ -154,14 +154,17 @@ async function abrirExtracao(criatura) {
   const [origem, chave] = escolha.recurso.split(':');
   const especial = origem === 'especial' ? especiais[Number(chave)] : null;
   const quantidade = especial ? 1 : Math.max(1, unidades);
+  // "2d4 postas de kraken": a quantidade sai do dado no sucesso; o item leva só o nome.
+  const doNome = especial ? quantidadeDoNome(especial.nome) : null;
   const qualidade = t(`RecursoQualidade.${QUALIDADE_POR_PATAMAR[patamar]}`);
   const dados = {
     criaturaUuid: criatura.uuid,
     criatura: criatura.name,
     extratorId: extrator.id,
     cd: especial?.cd ?? cdNatural,
-    nome: especial?.nome ?? t('RecursoNomeItem', { recurso: t(`Recurso.${chave}`), criatura: criatura.name }),
+    nome: doNome?.nome || (especial?.nome ?? t('RecursoNomeItem', { recurso: t(`Recurso.${chave}`), criatura: criatura.name })),
     quantidade,
+    formulaQtd: doNome?.formula ?? null,
     preco: especial ? 0 : VALOR_POR_PATAMAR[patamar],
     tipo: especial ? 'especial' : chave,
     patamar,
@@ -198,6 +201,10 @@ async function resolver(dados, mensagem = null) {
   if (criatura) await criatura.setFlag(MODULE_ID, FLAG, true);
 
   if (sucesso) {
+    if (dados.formulaQtd) {
+      const f = dados.formulaQtd;
+      dados = { ...dados, quantidade: /d/i.test(f) ? (await new Roll(f).evaluate()).total : Number(f) };
+    }
     await extrator.createEmbeddedDocuments('Item', [{
       name: dados.nome,
       type: 'tesouro',

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TABELA_RECURSOS, cdDeExtracao, ndNumerico, patamarDoNd, recursoDoD6, recursosDoTexto, unidadesPorTamanho
+  TABELA_RECURSOS, cdDeExtracao, ndNumerico, patamarDoNd, quantidadeDoNome, recursoDoD6, recursosDoTexto, unidadesPorTamanho
 } from '../scripts/recursos.mjs';
 
 test('cada linha da Tabela 3-5 cobre o d6 inteiro, sem sobra', () => {
@@ -39,4 +39,10 @@ test('recursos especiais escritos na ficha', () => {
 test('recursos com categoria de tesouro e texto depois de "para extrair"', () => {
   const r = recursosDoTexto('Dobro, 1d6 peças de pena de kraken (CD 34 para extrair) e 2d4 postas de kraken (CD 34 para extrair, cada posta vale T$ 20 para preparar um sashimi de kraken).');
   assert.deepEqual(r, [{ nome: '1d6 peças de pena de kraken', cd: 34 }, { nome: '2d4 postas de kraken', cd: 34 }]);
+});
+
+test('quantidade no começo do nome do recurso', () => {
+  assert.deepEqual(quantidadeDoNome('2d4 postas de kraken'), { formula: '2d4', nome: 'postas de kraken' });
+  assert.deepEqual(quantidadeDoNome('3 dentes de dragão'), { formula: '3', nome: 'dentes de dragão' });
+  assert.deepEqual(quantidadeDoNome('pedaço de língua'), { formula: null, nome: 'pedaço de língua' });
 });

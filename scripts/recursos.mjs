@@ -63,6 +63,16 @@ export function recursosPossiveis(tipoCriatura) {
 }
 
 /**
+ * Quantidade no começo do nome do recurso: "2d4 postas de kraken" → fórmula
+ * "2d4" e nome "postas de kraken"; "3 dentes" → "3". Sem número, fórmula null.
+ */
+export function quantidadeDoNome(nome) {
+  const m = String(nome ?? '').match(/^(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)\s+(.+)$/i);
+  if (!m) return { formula: null, nome: String(nome ?? '') };
+  return { formula: m[1].replace(/\s+/g, ''), nome: m[2] };
+}
+
+/**
  * Recursos especiais escritos na ficha: "1d4 doses de veneno batráquio (CD 17
  * para extrair)". Devolve nome e CD de cada um.
  */
