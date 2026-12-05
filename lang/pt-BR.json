@@ -212,7 +212,7 @@
     "FalhaCriticaAguardando": "aguardando quem atacou rolar",
     "FalhaCriticaNoChat": "(resultado da tabela no chat)",
     "SettingPerigosName": "Perigos complexos: importador e monitor",
-    "SettingPerigosHint": "Botão Perigo complexo no diretório de atores: cole o texto do livro. A ficha ganha um monitor de rodadas.",
+    "SettingPerigosHint": "Na ficha de Perigo complexo: importar o texto do livro e abrir o painel de rodadas, ações e testes.",
     "PerigoImportarTitulo": "Importar perigo complexo",
     "PerigoImportarDica": "Cole o bloco do perigo como está no livro: o nome, a linha do ND, Objetivo, Efeito e as ações no formato Nome (Perícia CD 20). Confira a prévia abaixo antes de importar.",
     "PerigoImportarExemplo": "Nome do perigo\nND 4\nObjetivo ...\nEfeito ...\nAção (Perícia CD 20) ...",
