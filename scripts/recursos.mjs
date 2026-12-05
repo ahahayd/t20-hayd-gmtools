@@ -69,10 +69,14 @@ export function recursosPossiveis(tipoCriatura) {
 export function recursosDoTexto(texto) {
   const limpo = String(texto ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const achados = [];
-  const regex = /([^.;:()]*?)\s*\(CD\s*(\d+)\s+para\s+extrair\)/gi;
+  // "(CD 34 para extrair, cada posta vale T$ 20...)": o parêntese pode seguir depois de "extrair".
+  const regex = /([^.;:()]*?)\s*\(CD\s*(\d+)\s+para\s+extrair[^)]*\)/gi;
   let m;
   while ((m = regex.exec(limpo))) {
-    const nome = m[1].replace(/^(tesouro|e|,)\s+/i, '').replace(/^\s*(e|,)\s+/i, '').trim();
+    // Tira a categoria do tesouro ("Dobro, 1d6 peças...") e o "e" que liga os itens.
+    const nome = m[1].trim()
+      .replace(/^(tesouro\s+)?(nenhum|metade|padr[aã]o|dobro)\s*,\s*/i, '')
+      .replace(/^(tesouro|e|,)\s+/i, '').replace(/^\s*(e|,)\s+/i, '').trim();
     if (nome) achados.push({ nome, cd: Number(m[2]) });
   }
   return achados;

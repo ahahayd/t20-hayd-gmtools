@@ -35,3 +35,8 @@ test('recursos especiais escritos na ficha', () => {
   const r = recursosDoTexto('Tesouro 1d4 doses de veneno de sapo (CD 17 para extrair) e pedaço de língua (CD 17 para extrair).');
   assert.deepEqual(r, [{ nome: '1d4 doses de veneno de sapo', cd: 17 }, { nome: 'pedaço de língua', cd: 17 }]);
 });
+
+test('recursos com categoria de tesouro e texto depois de "para extrair"', () => {
+  const r = recursosDoTexto('Dobro, 1d6 peças de pena de kraken (CD 34 para extrair) e 2d4 postas de kraken (CD 34 para extrair, cada posta vale T$ 20 para preparar um sashimi de kraken).');
+  assert.deepEqual(r, [{ nome: '1d6 peças de pena de kraken', cd: 34 }, { nome: '2d4 postas de kraken', cd: 34 }]);
+});
