@@ -22,7 +22,13 @@
  *  - periciasAtr { chave, valor }    (perícias de um atributo: 'sab'...)
  *  - texto { texto, escolha? }       (efeito que o módulo só descreve;
  *                                     `escolha: 'habilidade'` pergunta qual
- *                                     habilidade na hora de comer)
+ *                                     habilidade na hora de comer). Números
+ *                                     que crescem com o +N numérico das
+ *                                     melhorias vão marcados no texto:
+ *                                     {n:5} bônus fixo (+1 por +1), {d:1d6}
+ *                                     dado (+1 dado por +1) e {m:3} metros
+ *                                     (+1,5m por +1). Sem marca, não muda:
+ *                                     custo e redução de PM nunca crescem.
  */
 
 const P = (id, nome, efeitos, ingredientes, custo, cd, preco) => ({ id, nome, efeitos, ingredientes, custo, cd, preco, fonte: 'HdA' });
@@ -47,14 +53,14 @@ export const PRATOS = [
   P('pavao', 'Pavão celestial', [{ tipo: 'dado', dado: '1d4', texto: 'em testes de perícias de Inteligência, Sabedoria ou Carisma', alvos: ['int', 'sab', 'car'] }], ['Açúcar das fadas', 'Carne de caça', 'Fruta'], 85, 30, 150),
   P('pizza', 'Pizza', [{ tipo: 'resistencia', valor: 1 }], ['Farinha', 'Fruta', 'Queijo'], 10, 20, 6),
   P('porco', 'Porco deheoni', [{ tipo: 'ataque', alvo: 'cac', valor: 1 }], ['Porco', 'Fruta', 'Legume'], 12, 20, 36),
-  P('pratoAventureiro', 'Prato do aventureiro', [{ tipo: 'texto', texto: 'Na próxima noite de sono, +1 PV recuperado por nível.' }], ['Ave', 'Legume'], 5, 15, 2),
+  P('pratoAventureiro', 'Prato do aventureiro', [{ tipo: 'texto', texto: 'Na próxima noite de sono, +{n:1} PV recuperado(s) por nível.' }], ['Ave', 'Legume'], 5, 15, 2),
   P('saladaSalistick', 'Salada de Salistick', [{ tipo: 'deslocamento', valor: 1.5 }], ['Ave', 'Fruta', 'Legume'], 8, 20, 4),
   P('saladaElfica', 'Salada élfica', [{ tipo: 'ataque', alvo: 'ad', valor: 1 }], ['Fruta', 'Legume', 'Verdura'], 5, 20, 4),
   P('saladaImperial', 'Salada imperial', [{ tipo: 'pericia', chave: 'inic', valor: 2 }], ['Porco', 'Queijo', 'Verdura'], 15, 20, 6),
   P('sashimi', 'Sashimi', [{ tipo: 'dano', alvo: 'ad', valor: 2 }], ['Peixe', 'Molho tamuraniano'], 37, 25, 60),
   P('sopaCogumelos', 'Sopa de cogumelos', [{ tipo: 'pericia', chave: 'mist', valor: 2 }], ['Cogumelo', 'Legume', 'Verdura'], 7, 20, 6),
-  P('sopaPeixe', 'Sopa de peixe', [{ tipo: 'texto', texto: 'Na próxima noite de sono, +1 PM recuperado por nível.' }], ['Verdura', 'Peixe'], 8, 15, 3),
-  P('tortaMaca', 'Torta de maçã', [{ tipo: 'texto', texto: 'Resistência a veneno +5.' }], ['Farinha', 'Fruta'], 4, 20, 2)
+  P('sopaPeixe', 'Sopa de peixe', [{ tipo: 'texto', texto: 'Na próxima noite de sono, +{n:1} PM recuperado(s) por nível.' }], ['Verdura', 'Peixe'], 8, 15, 3),
+  P('tortaMaca', 'Torta de maçã', [{ tipo: 'texto', texto: 'Resistência a veneno +{n:5}.' }], ['Farinha', 'Fruta'], 4, 20, 2)
 ];
 
 /**
@@ -79,44 +85,44 @@ const divino = (id, nome, texto, preco, deus) => N(id, nome, [{ tipo: 'texto', t
 
 PRATOS.push(
   // Heróis de Arton, p. 235 (equipamento, fora da regra opcional).
-  N('bagaCeleste', 'Baga celeste cozida', [{ tipo: 'texto', texto: 'Todo dano de queda que você sofre é reduzido em −1d6.' }], 15, 'HdA'),
+  N('bagaCeleste', 'Baga celeste cozida', [{ tipo: 'texto', texto: 'Todo dano de queda que você sofre é reduzido em −{d:1d6}.' }], 15, 'HdA'),
   N('cozidoPimenta', 'Cozido de pimenta', [{ tipo: 'pericia', chave: 'fort', valor: 1 }], 10, 'HdA'),
-  N('manjarSombras', 'Manjar de sombras', [{ tipo: 'texto', texto: 'Você ignora os próximos 10 pontos de dano de trevas que sofrer.' }], 20, 'HdA'),
+  N('manjarSombras', 'Manjar de sombras', [{ tipo: 'texto', texto: 'Você ignora os próximos {n:10} pontos de dano de trevas que sofrer.' }], 20, 'HdA'),
 
   // Ameaças de Arton, p. 397.
-  N('banqueteCanceronte', 'Banquete de canceronte', [{ tipo: 'texto', texto: '1d4+1 dados de auxílio (d4; d6 se preparado por alguém com Mestre Cuca). Ao fazer um teste de perícia, gaste um e some o resultado.' }], 36, 'AdA'),
+  N('banqueteCanceronte', 'Banquete de canceronte', [{ tipo: 'texto', texto: '1d4+{n:1} dados de auxílio (d4; d6 se preparado por alguém com Mestre Cuca). Ao fazer um teste de perícia, gaste um e some o resultado.' }], 36, 'AdA'),
   N('cocAuTriz', 'Coc-au-triz', [{ tipo: 'texto', texto: 'O custo de uma habilidade à escolha diminui em −1 PM.', escolha: 'habilidade' }], 54, 'AdA'),
   N('cozidoSerpe', 'Cozido de serpe', [{ tipo: 'pericias', valor: 1 }], 12, 'AdA', {
     nota: 'Preparo é um teste estendido de Ofício (cozinheiro) CD 20: 3 sucessos antes de 3 falhas. Na falha, quem cozinha é envenenado (1d12 PV por rodada por 3 rodadas; Fortitude CD 20 reduz para 1 rodada).',
     cdBasica: 20
   }),
-  N('gorloggEnsopado', 'Gorlogg ensopado', [{ tipo: 'texto', texto: 'Na próxima noite de sono, +1 PV e +1 PM recuperados por nível.' }], 6, 'AdA'),
+  N('gorloggEnsopado', 'Gorlogg ensopado', [{ tipo: 'texto', texto: 'Na próxima noite de sono, +{n:1} PV e +{n:1} PM recuperados por nível.' }], 6, 'AdA'),
   N('omeleteMonstruosa', 'Omelete monstruosa', [{ tipo: 'dano', alvo: 'geral', valor: 2 }, { tipo: 'periciasAtr', chave: 'sab', valor: -2 }], 3, 'AdA', {
     nota: 'Feita com ovos de dragão, vira +5 e −5 (e uma dragoa furiosa vem atrás).'
   }),
   N('sashimiKraken', 'Sashimi de kraken', [{ tipo: 'pericia', chave: 'dipl', valor: 2 }, { tipo: 'pmTemp', valor: 5 }], 60, 'AdA'),
 
   // Deuses de Arton, pp. 52-53: pratos divinos, só devotos do deus preparam.
-  divino('abracoNoite', 'Abraço da noite', 'Até o fim do dia, pode usar Carícia Sombria uma vez (se já tem o poder, uma vez causando 4d6 de trevas em vez de 2d6). Mortos-vivos também recebem o benefício.', 3, 'Tenebra'),
-  divino('assadoEntranhas', 'Assado de entranhas', 'Uma vez até o fim do dia, +1 nas rolagens de dano com armas corpo a corpo por uma cena. Pode ser fabricado com Sobrevivência.', 2, 'Megalokk'),
-  divino('bencaoMares', 'Bênção dos mares', 'Uma vez até o fim do dia, deslocamento de natação igual ao seu deslocamento por uma cena (se já tem, +3m nele).', 4, 'Oceano'),
+  divino('abracoNoite', 'Abraço da noite', 'Até o fim do dia, pode usar Carícia Sombria uma vez (se já tem o poder, uma vez causando {d:4d6} de trevas em vez de 2d6). Mortos-vivos também recebem o benefício.', 3, 'Tenebra'),
+  divino('assadoEntranhas', 'Assado de entranhas', 'Uma vez até o fim do dia, +{n:1} nas rolagens de dano com armas corpo a corpo por uma cena. Pode ser fabricado com Sobrevivência.', 2, 'Megalokk'),
+  divino('bencaoMares', 'Bênção dos mares', 'Uma vez até o fim do dia, deslocamento de natação igual ao seu deslocamento por uma cena (se já tem, +{m:3} nele).', 4, 'Oceano'),
   divino('bolinhoJade', 'Bolinho de jade', 'Até o fim do dia, pode usar Kiai Divino uma vez (se já tem o poder, uma vez sem pagar PM).', 4, 'Lin-Wu'),
   divino('bombasSaber', 'Bombas de saber', 'Uma vez até o fim do dia, ao fazer um teste de perícia, recebe os benefícios de ser treinado nela.', 4, 'Tanna-Toh'),
-  divino('caldoLena', 'Caldo de Lena', 'Quando recebe cura mágica de luz, recupera +2 PV.', 3, 'Lena'),
+  divino('caldoLena', 'Caldo de Lena', 'Quando recebe cura mágica de luz, recupera +{n:2} PV.', 3, 'Lena'),
   divino('coragemSangue', 'Coragem de sangue', 'Uma vez até o fim do dia, ao fazer a ação agredir, pode executar um ataque extra.', 4, 'Arsenal'),
   divino('deleiteMagico', 'Deleite mágico', 'Escolha uma magia de 1º círculo: até o fim do dia, pode lançá-la uma vez, sem aprimoramentos, por 2 PM (atributo-chave Sabedoria).', 18, 'Wynna'),
   divino('frescorNimb', 'Frescor de Nimb', 'Sorteie um deus: você recebe o benefício do prato divino dele (se sair Nimb, role de novo duas vezes, repetindo sempre que sair Nimb).', 1, 'Nimb'),
-  divino('joiaDeserto', 'Joia do deserto', 'Uma vez até o fim do dia, uma arma corpo a corpo de corte empunhada se cobre de chamas: +1d6 de fogo (+2d6 contra mortos-vivos) até acertar três ataques ou o fim da cena.', 5, 'Azgher'),
+  divino('joiaDeserto', 'Joia do deserto', 'Uma vez até o fim do dia, uma arma corpo a corpo de corte empunhada se cobre de chamas: +{d:1d6} de fogo (+{d:2d6} contra mortos-vivos) até acertar três ataques ou o fim da cena.', 5, 'Azgher'),
   divino('justosKhalmyr', 'Justos de Khalmyr', 'Até o fim do dia, ao fazer um teste de perícia, pode gastar o efeito para escolher 10 nele.', 2, 'Khalmyr'),
   divino('justosVirtuosos', 'Justos virtuosos', 'Uma vez no dia, quando um inimigo em alcance curto usa uma habilidade, você pode ser afetado por ela como se fosse aliado dele (se aplicável).', 6, 'Sszzaas'),
   divino('manjarPaz', 'Manjar da paz', 'Uma vez no dia, quando uma criatura em alcance curto faz um ataque, ela rola dois dados e usa o pior.', 7, 'Marah'),
-  divino('ouroDragao', 'Ouro de dragão', 'Uma vez até o fim do dia, +1 em testes de ataque por uma cena.', 6, 'Kallyadranoch'),
+  divino('ouroDragao', 'Ouro de dragão', 'Uma vez até o fim do dia, +{n:1} em testes de ataque por uma cena.', 6, 'Kallyadranoch'),
   divino('ovosRaposa', 'Ovos de raposa', 'Uma vez no dia, pode rolar de novo um teste de Enganação ou Ladinagem recém-feito.', 3, 'Hyninn'),
   divino('paoThwor', 'Pão de Thwor', 'Uma vez até o fim do dia, ao fazer um teste de Fortitude ou de perícia baseada em Força, pode rolá-lo de novo.', 1, 'Thwor'),
   divino('presenteTerra', 'Presente da terra', 'Uma vez até o fim do dia, pode rolar de novo um teste de Adestramento ou Sobrevivência recém-feito. Pode ser fabricado com Sobrevivência.', 3, 'Allihanna'),
   divino('renascerGentil', 'Renascer gentil', 'A primeira vez até o fim do dia em que seus PV cairiam a 0 ou menos por dano, ficam em 1.', 30, 'Thyatis'),
-  divino('sufleRubro', 'Suflê rubro', 'No início de cada cena de ação, role 1d6: ímpar, fica fascinado na primeira rodada; par, +5 num teste de perícia à escolha até o fim do seu próximo turno.', 3, 'Aharadak'),
-  divino('tesouroValkaria', 'Tesouro de Valkaria', 'Uma vez no dia, +5 em um teste de resistência contra efeitos de movimento.', 2, 'Valkaria')
+  divino('sufleRubro', 'Suflê rubro', 'No início de cada cena de ação, role 1d6: ímpar, fica fascinado na primeira rodada; par, +{n:5} num teste de perícia à escolha até o fim do seu próximo turno.', 3, 'Aharadak'),
+  divino('tesouroValkaria', 'Tesouro de Valkaria', 'Uma vez no dia, +{n:5} em um teste de resistência contra efeitos de movimento.', 2, 'Valkaria')
 );
 
 /** Ícones de comida que vêm com o Foundry (public/icons/consumables). */
@@ -188,12 +194,42 @@ export const INGREDIENTES = {
   'Ovo de monstro': 50, Peixe: 7, Porco: 8, Queijo: 6, Verdura: 1
 };
 
+/** Ícone de cada ingrediente na Feira e no item que vai para a ficha (ícones do Foundry). */
+const ICONES_INGREDIENTE = {
+  'Açúcar das fadas': 'commodities/gems/powder-raw-white.webp',
+  Ave: 'consumables/meat/chicken-breast-raw-pink.webp',
+  'Avelã de Norba': 'consumables/nuts/hazelnuts-group-orange.webp',
+  Carne: 'consumables/meat/steak-raw-red-pink.webp',
+  'Carne de caça': 'consumables/meat/hock-leg-red-brown.webp',
+  Cereal: 'consumables/grains/wheat-gold.webp',
+  Cogumelo: 'consumables/mushrooms/bell-shiitake-brown.webp',
+  Especiarias: 'consumables/food/spice-anise-pod.webp',
+  Farinha: 'consumables/grains/sack-rice-flour-brown.webp',
+  Fruta: 'consumables/fruit/apple-ripe-red.webp',
+  Gorad: 'consumables/food/dried-fruit-candy-brown.webp',
+  Legume: 'consumables/vegetable/root-carrot-orange.webp',
+  Leite: 'consumables/drinks/water-jug-clay-brown.webp',
+  'Molho tamuraniano': 'consumables/drinks/alcohol-jug-spirits-brown.webp',
+  Óleo: 'consumables/drinks/alcohol-spirits-bottle-green.webp',
+  'Ovo de monstro': 'consumables/eggs/egg-speckled-green.webp',
+  Peixe: 'consumables/meat/fish-whole-blue.webp',
+  Porco: 'consumables/meat/side-pork-fat-skin-pink.webp',
+  Queijo: 'consumables/food/cheese-wheel-round-yellow.webp',
+  Verdura: 'consumables/vegetable/cabbage-head-leafy-green.webp'
+};
+export const iconeDoIngrediente = (nome) => (ICONES_INGREDIENTE[nome] ? `icons/${ICONES_INGREDIENTE[nome]}` : ICONE_PADRAO);
+
+/** Cada ingrediente ocupa 0,5 espaço (HdA p. 305). */
+export const ESPACOS_INGREDIENTE = 0.5;
+
 /**
  * Melhorias do cozinheiro (e do comensal). `numerico` soma ao bônus numérico,
  * `temporarios` multiplica PV/PM temporários, `cd` soma à CD, `custo` ao custo.
+ * `ingredientes` é o que a melhoria gasta do inventário (o resto do custo sai
+ * em T$).
  */
 export const MELHORIAS = [
-  { id: 'tempero', avancada: true, nome: 'Tempero especial', fonte: 'HdA p. 308', numerico: 1, temporarios: 1.5, cd: 5, custo: 100, dica: 'Uma porção de especiarias: +1 nos bônus numéricos (e em dados) e +50% nos PV/PM temporários. CD +5.' },
+  { id: 'tempero', avancada: true, nome: 'Tempero especial', fonte: 'HdA p. 308', numerico: 1, temporarios: 1.5, cd: 5, custo: 100, ingredientes: ['Especiarias'], dica: 'Uma porção de especiarias: +1 nos bônus numéricos (e em dados) e +50% nos PV/PM temporários. CD +5.' },
   { id: 'mestreCuca', nome: 'Mestre Cuca (inventor)', fonte: 'LB p. 69', numerico: 1, dica: 'As comidas que você cozinha têm o bônus numérico aumentado em +1.' },
   { id: 'nucleo', grupo: 'monstruoso', nome: 'Núcleo de Temperatura (ingrediente monstruoso)', fonte: 'HdA p. 188', numerico: 1, dica: 'Os bônus numéricos e em dados do prato aumentam em +1.' },
   { id: 'chefHynne', nome: 'Chef Hynne (origem)', fonte: 'HdA p. 48', diasExtras: 1, dica: 'O benefício dura mais 1 dia.' },

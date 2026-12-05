@@ -25,9 +25,11 @@ test('Tempero especial: +1 no numérico, +50% nos temporários, CD +5 e especiar
   assert.deepEqual(cdECusto({ pratos: [prato('sashimi')], melhorias: ['tempero'] }), { cd: 30, custo: 137 });
 });
 
-test('Mestre Cuca e Núcleo somam ao numérico e ao dado', () => {
+test('Mestre Cuca e Núcleo somam ao numérico; no dado, cada +1 é mais um dado', () => {
   const ef = aplicarMelhorias(prato('batata').efeitos, ['mestreCuca', 'nucleo']);
-  assert.equal(textoDoEfeito(ef[0]), '+1d6+2 em um teste à escolha até o fim do dia');
+  // +2 numérico num dado de um teste só: dois usos a mais do mesmo 1d6.
+  assert.equal(textoDoEfeito(ef[0]), '+1d6 em 3 testes à escolha até o fim do dia');
+  assert.equal(textoDoEfeito(aplicarMelhorias(prato('batata').efeitos, ['mestreCuca'])[0]), '+1d6 em 2 testes à escolha até o fim do dia');
 });
 
 test('dois pratos: bônus iguais não se acumulam, CD do Ás da Cozinha é a maior +5', () => {
@@ -80,12 +82,12 @@ test('escolhas na hora de comer: atributo do Banquete e habilidade do Bolo do Pa
   assert.match(textoDoEfeito(escolhidos[1]), /Habilidade: Bola de Fogo\./);
 });
 
-test('Manjar e Pavão: o dado entra nas perícias dos três atributos, com o extra das melhorias', () => {
+test('Manjar e Pavão: o dado entra nas perícias dos três atributos, com um dado a mais por +1 das melhorias', () => {
   const ef = aplicarMelhorias(prato('manjar').efeitos, ['mestreCuca']);
   assert.deepEqual(mudancasDoEfeito(ef).map((m) => [m.key, m.value]), [
-    ['system.modificadores.pericias.atr.for', '1d4+1'],
-    ['system.modificadores.pericias.atr.des', '1d4+1'],
-    ['system.modificadores.pericias.atr.con', '1d4+1']
+    ['system.modificadores.pericias.atr.for', '2d4'],
+    ['system.modificadores.pericias.atr.des', '2d4'],
+    ['system.modificadores.pericias.atr.con', '2d4']
   ]);
   assert.equal(mudancasDoEfeito(prato('batata').efeitos).length, 0);
 });
@@ -113,4 +115,61 @@ test('efeitos novos: todas as perícias, perícias de um atributo e dano geral',
   assert.equal(textoDoEfeito(omelete.efeitos[0]), '+2 em rolagens de dano');
   assert.deepEqual(mudancasDoEfeito(prato('cozidoSerpe').efeitos).map((m) => m.key), ['system.modificadores.pericias.geral']);
   assert.equal(new Set(PRATOS.map((p) => p.id)).size, PRATOS.length);
+});
+
+test('Manjar com melhoria: o texto mostra 2d4, não 1d4+1', () => {
+  const ef = aplicarMelhorias(prato('manjar').efeitos, ['mestreCuca']);
+  assert.equal(textoDoEfeito(ef[0]), '+2d4 em testes de perícias de Força, Destreza ou Constituição');
+});
+
+test('o +N numérico vale para todos os bônus dos pratos juntados (Javali + Banquete com +3)', () => {
+  const ef = aplicarMelhorias(juntarEfeitos(prato('javali').efeitos, prato('banquete').efeitos), ['tempero', 'mestreCuca', 'nucleo']);
+  assert.deepEqual(ef.map((e) => [e.tipo, e.valor]), [['defesa', 5], ['atributo', 4]]);
+  const escolhido = aplicarEscolhas(ef, { 1: 'for' });
+  assert.deepEqual(mudancasDoEfeito(escolhido).map((m) => [m.key, m.value]), [
+    ['system.attributes.defesa.bonus', '5'],
+    ['system.atributos.for.bonus', '4']
+  ]);
+});
+
+
+test('o +N numérico também cresce nos números marcados dos textos, no deslocamento e em dados; a redução de PM não', () => {
+  const com = (id, melhorias = ['mestreCuca']) => aplicarMelhorias(prato(id).efeitos, melhorias).map((e) => textoDoEfeito(e));
+  assert.deepEqual(com('tortaMaca', []), ['Resistência a veneno +5.']);
+  assert.deepEqual(com('tortaMaca'), ['Resistência a veneno +6.']);
+  assert.deepEqual(com('gorloggEnsopado', ['mestreCuca', 'nucleo']), ['Na próxima noite de sono, +3 PV e +3 PM recuperados por nível.']);
+  assert.match(com('bagaCeleste')[0], /reduzido em −2d6\./);
+  assert.match(com('bencaoMares')[0], /\+4,5m nele/);
+  assert.match(com('joiaDeserto')[0], /\+2d6 de fogo \(\+3d6 contra mortos-vivos\)/);
+  assert.deepEqual(com('saladaSalistick'), ['+3m no deslocamento']);
+  assert.match(com('ensopado').join(' '), /-1,5m|−1,5m|-3m/);
+  assert.deepEqual(com('boloPanteao'), ['O custo de uma habilidade à escolha diminui em −1 PM (mínimo 1).']);
+  for (const p of PRATOS) for (const e of p.efeitos) assert.doesNotMatch(textoDoEfeito(e), /[{}]/, p.nome);
+});
+
+test('gasto do preparo: ingredientes somados, Tempero vira Especiarias, o resto sai em T$', async () => {
+  const { gastoDoPreparo, precoNaFeira } = await import('../scripts/culinaria/regras.mjs');
+  const g = gastoDoPreparo({ pratos: [prato('paoQueijo'), prato('pizza')], melhorias: ['tempero', 'gorad'] });
+  assert.deepEqual(g.ingredientes, { Farinha: 2, Queijo: 2, Fruta: 1, Especiarias: 1 });
+  assert.equal(g.dinheiro, 10);
+  assert.equal(precoNaFeira(g.ingredientes), 2 + 12 + 3 + 100);
+  // Prato sem receita na Culinária Avançada: paga a matéria-prima em T$.
+  const [divino] = pratosDisponiveis([prato('caldoLena')], true);
+  assert.deepEqual(gastoDoPreparo({ pratos: [divino] }), { ingredientes: {}, dinheiro: 1 });
+});
+
+test('o que falta no inventário ignora acento e caixa; baixa esvazia as pilhas menores primeiro', async () => {
+  const { ingredientesQueFaltam, ingredienteDoNome, baixaNasPilhas } = await import('../scripts/culinaria/regras.mjs');
+  assert.deepEqual(ingredientesQueFaltam({ Óleo: 2, Legume: 1, Farinha: 1 }, { oleo: 1, 'LEGUME ': 3 }), { Óleo: 1, Farinha: 1 });
+  assert.equal(ingredienteDoNome('carne de caca'), 'Carne de caça');
+  assert.equal(ingredienteDoNome('Espada longa'), null);
+  assert.deepEqual(baixaNasPilhas([{ id: 'a', qtd: 5 }, { id: 'b', qtd: 1 }], 3), { atualizar: [{ id: 'a', qtd: 3 }], apagar: ['b'] });
+  assert.equal(baixaNasPilhas([{ id: 'a', qtd: 1 }], 2), null);
+});
+
+test('pagar na Feira: T$ em moedas, sem pagar o que não tem', async () => {
+  const { moedasDepoisDePagar } = await import('../scripts/culinaria/regras.mjs');
+  assert.deepEqual(moedasDepoisDePagar({ to: 1, tp: 2, tc: 5 }, 3.5), { to: 0, tp: 9, tc: 0 });
+  assert.equal(moedasDepoisDePagar({ tp: 2 }, 3), null);
+  assert.deepEqual(moedasDepoisDePagar({ to: 1, tp: 2, tc: 5 }, 0), { to: 1, tp: 2, tc: 5 });
 });

@@ -12,6 +12,14 @@
  * escolha (o atributo do Banquete dos heróis, a habilidade do Bolo do Panteão)
  * perguntam na hora de comer.
  *
+ * Com a Culinária Avançada, a lousa ganha a aba Feira (os ingredientes da
+ * Tabela 4-7, pagos em T$ e guardados como consumíveis na ficha do
+ * cozinheiro) e o balcão a opção "Descontar ingredientes do inventário"
+ * (escolha de cada jogador). Ligada, cada teste de Ofício é um preparo: os
+ * ingredientes saem do inventário (e o que faltar pode ser comprado na hora);
+ * servir sem rolar também gasta. Prato sem ingredientes na tabela paga a
+ * matéria-prima em T$.
+ *
  * Visual: a janela é uma cozinha (styles/cozinha.css, assets/cozinha/). À
  * esquerda, o fogão de tijolos com o cardápio numa lousa e a fornalha acesa;
  * à direita, as fichas de receita pregadas na parede e o balcão embaixo. O
@@ -21,17 +29,22 @@
  * Regras em scripts/culinaria/.
  */
 
-import { COMBINACOES, ICONE_PADRAO, MELHORIAS, PRATOS } from './scripts/culinaria/dados.mjs';
 import {
-  aplicarEscolhas, aplicarMelhorias, cdECusto, consolidarTemporarios, diasDeDuracao, escolhasPendentes, juntarEfeitos,
-  mudancasDoEfeito, pratosDisponiveis, pratosPermitidos, textoDoEfeito
+  COMBINACOES, ESPACOS_INGREDIENTE, ICONE_PADRAO, INGREDIENTES, MELHORIAS, PRATOS, iconeDoIngrediente
+} from './scripts/culinaria/dados.mjs';
+import {
+  aplicarEscolhas, aplicarMelhorias, baixaNasPilhas, cdECusto, consolidarTemporarios, diasDeDuracao, escolhasPendentes,
+  gastoDoPreparo, ingredienteDoNome, ingredientesQueFaltam, juntarEfeitos, moedasDepoisDePagar, mudancasDoEfeito,
+  pratosDisponiveis, pratosPermitidos, precoNaFeira, textoDoEfeito
 } from './scripts/culinaria/regras.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const SETTING = 'culinaria';
 const SETTING_PRATOS = 'culinariaPratos';
 const SETTING_AVANCADA = 'culinariaAvancada';
+const SETTING_DESCONTAR = 'culinariaDescontar';
 const FLAG_PRATO = 'prato';
+const FLAG_INGREDIENTE = 'ingrediente';
 
 const esc = (valor) => foundry.utils.escapeHTML(String(valor ?? ''));
 const t = (chave, dados) => (dados
@@ -93,6 +106,128 @@ function totalDaRolagem(resultado) {
   return typeof rolagem?.total === 'number' ? rolagem.total : null;
 }
 
+/* ─── Ingredientes no inventário (Culinária Avançada) ───────────────────── */
+
+/** Descontar ingredientes ao cozinhar? Escolha de cada jogador (client). */
+function descontar() {
+  try { return !!game.settings.get(MODULE_ID, SETTING_DESCONTAR); }
+  catch { return true; }
+}
+
+/** T$ com vírgula e sem casa decimal à toa. */
+const tibares = (valor) => String(Math.round((Number(valor) || 0) * 10) / 10).replace('.', ',');
+
+/** Dinheiro do personagem em T$ (TO = 10 T$, TC = 0,1 T$). */
+function bolsa(ator) {
+  const d = ator?.system?.dinheiro ?? {};
+  return (Number(d.to) || 0) * 10 + (Number(d.tp) || 0) + (Number(d.tc) || 0) / 10;
+}
+
+/**
+ * Pilhas de cada ingrediente no inventário: { nome: [{ id, qtd }] }. Vale o
+ * item comprado na Feira (marcado) e qualquer item físico com o nome de um
+ * ingrediente da Tabela 4-7, com ou sem acento.
+ */
+function pilhasDeIngredientes(ator) {
+  const pilhas = {};
+  for (const item of ator?.items ?? []) {
+    if (typeof item.system?.qtd !== 'number') continue;
+    const nome = item.getFlag(MODULE_ID, FLAG_INGREDIENTE) ?? ingredienteDoNome(item.name);
+    if (!nome || !(nome in INGREDIENTES)) continue;
+    (pilhas[nome] ??= []).push({ id: item.id, qtd: item.system.qtd, marcado: !!item.getFlag(MODULE_ID, FLAG_INGREDIENTE) });
+  }
+  return pilhas;
+}
+
+const estoqueDeIngredientes = (ator) => Object.fromEntries(Object.entries(pilhasDeIngredientes(ator))
+  .map(([nome, pilhas]) => [nome, pilhas.reduce((s, p) => s + p.qtd, 0)]));
+
+/** "2× Farinha, Queijo" */
+const listaDeIngredientes = (lista) => Object.entries(lista)
+  .map(([nome, qtd]) => (qtd > 1 ? `${qtd}× ${nome}` : nome)).join(', ');
+
+function dadosDoIngrediente(nome, qtd) {
+  return {
+    name: nome,
+    type: 'consumivel',
+    img: iconeDoIngrediente(nome),
+    system: {
+      tipo: 'material', qtd, preco: INGREDIENTES[nome], espacos: ESPACOS_INGREDIENTE,
+      description: { value: `<p>${esc(t('CozinhaFeiraDescricao'))}</p>` }
+    },
+    flags: { [MODULE_ID]: { [FLAG_INGREDIENTE]: nome } }
+  };
+}
+
+const atualizarMoedas = (ator, moedas) => ator.update(
+  { 'system.dinheiro.to': moedas.to, 'system.dinheiro.tp': moedas.tp, 'system.dinheiro.tc': moedas.tc },
+  // A loja não posta o cartão de dinheiro dela: a Feira posta o próprio.
+  { t20lojaInterno: true }
+);
+
+/** Compra na Feira: paga em T$ e soma as quantidades nas pilhas do inventário. */
+async function comprarIngredientes(ator, lista) {
+  const itens = Object.entries(lista).filter(([nome, qtd]) => qtd > 0 && nome in INGREDIENTES);
+  if (!itens.length) return true;
+  if (!ator?.isOwner) { ui.notifications.warn(t('CozinhaSemPermissao', { nome: ator?.name ?? '' })); return false; }
+  const preco = precoNaFeira(Object.fromEntries(itens));
+  const moedas = moedasDepoisDePagar(ator.system?.dinheiro, preco);
+  if (!moedas) { ui.notifications.warn(t('CozinhaFeiraSemDinheiro', { nome: ator.name, preco: tibares(preco) })); return false; }
+
+  await atualizarMoedas(ator, moedas);
+  const pilhas = pilhasDeIngredientes(ator);
+  const atualizar = [];
+  const criar = [];
+  for (const [nome, qtd] of itens) {
+    // Soma na pilha da Feira; sem ela, na primeira com o mesmo nome.
+    const pilha = pilhas[nome]?.find((p) => p.marcado) ?? pilhas[nome]?.[0];
+    if (pilha) atualizar.push({ _id: pilha.id, 'system.qtd': pilha.qtd + qtd });
+    else criar.push(dadosDoIngrediente(nome, qtd));
+  }
+  if (atualizar.length) await ator.updateEmbeddedDocuments('Item', atualizar);
+  if (criar.length) await ator.createEmbeddedDocuments('Item', criar);
+
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor: ator }),
+    content: `<div class="t20g-feira-chat"><i class="fa-solid fa-basket-shopping"></i>
+      ${esc(t('CozinhaFeiraComprou', { lista: listaDeIngredientes(Object.fromEntries(itens)), preco: tibares(preco) }))}</div>`
+  });
+  return true;
+}
+
+/**
+ * Tira do inventário o que o preparo gasta (e paga em T$ a parte sem
+ * ingrediente). Tudo ou nada: se faltar algo, não mexe em nada.
+ */
+async function gastarIngredientes(ator, gasto) {
+  const pilhas = pilhasDeIngredientes(ator);
+  const atualizar = [];
+  const apagar = [];
+  for (const [nome, qtd] of Object.entries(gasto.ingredientes)) {
+    const baixa = baixaNasPilhas(pilhas[nome] ?? [], qtd);
+    if (!baixa) return false;
+    atualizar.push(...baixa.atualizar.map((p) => ({ _id: p.id, 'system.qtd': p.qtd })));
+    apagar.push(...baixa.apagar);
+  }
+  const moedas = gasto.dinheiro > 0 ? moedasDepoisDePagar(ator.system?.dinheiro, gasto.dinheiro) : null;
+  if (gasto.dinheiro > 0 && !moedas) {
+    ui.notifications.warn(t('CozinhaSemDinheiroPreparo', { nome: ator.name, preco: tibares(gasto.dinheiro) }));
+    return false;
+  }
+  if (atualizar.length) await ator.updateEmbeddedDocuments('Item', atualizar);
+  if (apagar.length) await ator.deleteEmbeddedDocuments('Item', apagar);
+  if (moedas) await atualizarMoedas(ator, moedas);
+  return true;
+}
+
+/** Texto do que o preparo gastou, para o aviso e o cartão do chat. */
+function textoDoGasto(gasto) {
+  const partes = [];
+  if (Object.keys(gasto.ingredientes).length) partes.push(listaDeIngredientes(gasto.ingredientes));
+  if (gasto.dinheiro > 0) partes.push(`T$ ${tibares(gasto.dinheiro)}`);
+  return partes.join(' e ');
+}
+
 /** Os ingredientes monstruosos são circunstanciais: ficam num grupo recolhido. */
 const ehMonstruoso = (m) => m.grupo === 'monstruoso';
 const nomeDaMelhoria = (m) => (ehMonstruoso(m) ? m.nome.replace(/\s*\(ingrediente monstruoso\)/i, '') : m.nome);
@@ -112,7 +247,9 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
 
   estado = {
     busca: '', pratos: ['batata'], combinacoes: [], melhorias: [], poderes: 1, patamar: 1,
-    cozinheiro: '', teste: null, verMonstruosos: null, verCriador: false,
+    cozinheiro: '', teste: null, verMonstruosos: null, verCriador: false, filtros: [], verFiltros: false,
+    // Aba da lousa (cardápio ou feira) e o preparo cujos ingredientes já saíram.
+    aba: 'cardapio', gastoFeito: null,
     criador: { nome: '', cd: 20, custo: 0, icone: ICONE_PADRAO, efeitos: [{ tipo: 'pericia', chave: 'perc', valor: 2 }] }
   };
 
@@ -152,9 +289,65 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
     e.melhorias = e.melhorias.filter((m) => validas.has(m));
   }
 
-  resultado() {
+  pratosUsados() {
     this.ajustarPratos();
-    const usados = this.estado.pratos.slice(0, this.espacos()).filter(Boolean).map((id) => this.pratoPorId(id)).filter(Boolean);
+    return this.estado.pratos.slice(0, this.espacos()).filter(Boolean).map((id) => this.pratoPorId(id)).filter(Boolean);
+  }
+
+  /** O que este preparo gasta (só na Culinária Avançada). */
+  gasto() {
+    if (!avancada()) return null;
+    const usados = this.pratosUsados();
+    return usados.length ? gastoDoPreparo({ pratos: usados, melhorias: this.estado.melhorias }) : null;
+  }
+
+  /** Identifica o preparo: mudou prato, melhoria ou cozinheiro, é outro preparo. */
+  assinatura() {
+    const e = this.estado;
+    return JSON.stringify([this.pratosUsados().map((p) => `${p.id}:${p.custo}`), [...e.melhorias].sort(), e.cozinheiro]);
+  }
+
+  /**
+   * Antes de cozinhar com o desconto ligado: confere o inventário e, se
+   * faltar ingrediente, oferece comprar o que falta na Feira. Devolve o gasto
+   * (para descontar depois) ou null se não dá para cozinhar.
+   */
+  async conferirIngredientes(ator) {
+    const gasto = this.gasto();
+    if (!gasto) return null;
+    const faltam = ingredientesQueFaltam(gasto.ingredientes, estoqueDeIngredientes(ator));
+    if (Object.keys(faltam).length) {
+      const preco = precoNaFeira(faltam);
+      const comprar = await foundry.applications.api.DialogV2.confirm({
+        window: { title: t('CozinhaFaltamTitulo'), icon: 'fa-solid fa-basket-shopping' },
+        content: `<p>${esc(t('CozinhaFaltam', { nome: ator.name }))}</p>
+          <ul>${Object.entries(faltam).map(([nome, qtd]) => `<li>${qtd > 1 ? `${qtd}× ` : ''}${esc(nome)} (T$ ${tibares(INGREDIENTES[nome] * qtd)})</li>`).join('')}</ul>
+          <p>${esc(t('CozinhaFaltamComprar', { preco: tibares(preco) }))}</p>`,
+        yes: { label: t('CozinhaFaltamSim'), icon: 'fa-solid fa-cart-shopping' },
+        no: { label: t('CozinhaFaltamNao'), icon: 'fa-solid fa-xmark' },
+        rejectClose: false
+      }).catch(() => false);
+      if (comprar !== true) return null;
+      if (!await comprarIngredientes(ator, faltam)) return null;
+    }
+    if (gasto.dinheiro > 0 && bolsa(ator) < gasto.dinheiro) {
+      ui.notifications.warn(t('CozinhaSemDinheiroPreparo', { nome: ator.name, preco: tibares(gasto.dinheiro) }));
+      return null;
+    }
+    return gasto;
+  }
+
+  /** Desconta o gasto e lembra que este preparo já foi pago. */
+  async descontarGasto(ator, gasto) {
+    if (!await gastarIngredientes(ator, gasto)) return false;
+    this.estado.gastoFeito = { assinatura: this.assinatura(), gasto };
+    const lista = textoDoGasto(gasto);
+    if (lista) ui.notifications.info(t('CozinhaGastou', { nome: ator.name, lista }));
+    return true;
+  }
+
+  resultado() {
+    const usados = this.pratosUsados();
     if (!usados.length) return null;
     const efeitos = consolidarTemporarios(aplicarMelhorias(juntarEfeitos(...usados.map((p) => p.efeitos)), this.estado.melhorias, {
       poderesDistincao: this.estado.poderes, patamar: this.estado.patamar
@@ -176,12 +369,10 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
     const fagulhas = [1, 2, 3, 4, 5].map((n) => `<span class="t20g-coz-fagulha t20g-coz-fagulha-${n}"></span>`).join('');
     const vapor = [1, 2, 3].map((n) => `<span class="t20g-coz-vapor t20g-coz-vapor-${n}"></span>`).join('');
     return `<section class="t20g-coz-fogao">
-        <div class="t20g-coz-lousa">
-          <header class="t20g-coz-lousa-titulo"><i class="fa-solid fa-utensils"></i> ${esc(t('CozinhaCardapio'))}</header>
-          ${lista}
-        </div>
+        <div class="t20g-coz-lousa">${lista}</div>
         <div class="t20g-coz-faixa" aria-hidden="true">
           <div class="t20g-coz-panela">${vapor}</div>
+          <div class="t20g-coz-ganchos"></div>
         </div>
         <div class="t20g-coz-chapa" aria-hidden="true"></div>
         <div class="t20g-coz-fornalha" aria-hidden="true">
@@ -195,11 +386,74 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
       </section>`;
   }
 
-  htmlDaLista() {
+  /**
+   * Miolo da lousa: o título e a lista. Com a Culinária Avançada, o título
+   * vira duas abas de giz, Cardápio e Feira.
+   */
+  htmlDaLousa() {
+    const e = this.estado;
+    if (!avancada()) e.aba = 'cardapio';
+    const aba = (id, icone, rotulo) => `<button type="button" role="tab" data-acao="aba" data-aba="${id}"
+        aria-selected="${e.aba === id}" class="${e.aba === id ? 'ativo' : ''}"><i class="fa-solid ${icone}"></i> ${esc(rotulo)}</button>`;
+    const titulo = avancada()
+      ? `<header class="t20g-coz-lousa-titulo t20g-coz-abas" role="tablist">
+          ${aba('cardapio', 'fa-utensils', t('CozinhaCardapio'))}${aba('feira', 'fa-basket-shopping', t('CozinhaFeira'))}</header>`
+      : `<header class="t20g-coz-lousa-titulo"><i class="fa-solid fa-utensils"></i> ${esc(t('CozinhaCardapio'))}</header>`;
+    return `<div class="t20g-coz-lousa-miolo" data-slot="lista" data-aba="${e.aba}">
+        ${titulo}
+        ${e.aba === 'feira' ? this.htmlDaFeira() : this.htmlDoCardapio()}
+      </div>`;
+  }
+
+  /** A Feira: os ingredientes da Tabela 4-7 para o cozinheiro comprar. */
+  htmlDaFeira() {
+    const ator = game.actors.get(this.estado.cozinheiro);
+    if (!ator) return `<div class="t20g-cozinha-lista"><p class="t20g-coz-vazio">${esc(t('CozinhaFeiraSemCozinheiro'))}</p></div>`;
+    const estoque = estoqueDeIngredientes(ator);
+    const pede = this.gasto()?.ingredientes ?? {};
+    const faltam = ingredientesQueFaltam(pede, estoque);
+    const precoFalta = precoNaFeira(faltam);
+    const itens = Object.entries(INGREDIENTES).map(([nome, preco]) => {
+      const tem = estoque[nome] ?? 0;
+      const precisa = pede[nome] ?? 0;
+      const marca = precisa ? (tem >= precisa ? 'receita' : 'receita falta') : '';
+      return `<li class="${marca}">
+        <img src="${esc(iconeDoIngrediente(nome))}" alt="">
+        <div class="t20g-coz-item">
+          <div class="t20g-cozinha-nome">${esc(nome)}</div>
+          <div class="t20g-cozinha-meta"><span>T$ ${tibares(preco)}</span><span>${esc(t('CozinhaFeiraTem', { n: tem }))}</span>
+            ${precisa ? `<span class="t20g-coz-feira-pede">${esc(t('CozinhaFeiraReceita', { n: precisa }))}</span>` : ''}</div>
+        </div>
+        <div class="t20g-coz-feira-compra">
+          <input type="number" min="1" max="99" step="1" value="${Math.max(1, precisa - tem)}" data-qtd-ingrediente="${esc(nome)}"
+            aria-label="${esc(t('CozinhaFeiraQtd'))}">
+          <button type="button" data-acao="comprar" data-ingrediente="${esc(nome)}" data-tooltip="${esc(t('CozinhaFeiraComprar'))}"
+            aria-label="${esc(`${t('CozinhaFeiraComprar')} ${nome}`)}"><i class="fa-solid fa-cart-plus"></i></button>
+        </div>
+      </li>`;
+    }).join('');
+    const receita = Object.keys(pede).length
+      ? (precoFalta
+        ? `<button type="button" class="t20g-coz-feira-falta" data-acao="comprarFalta"><i class="fa-solid fa-basket-shopping"></i> ${esc(t('CozinhaFeiraFalta', { preco: tibares(precoFalta) }))}</button>`
+        : `<p class="t20g-coz-feira-ok"><i class="fa-solid fa-circle-check"></i> ${esc(t('CozinhaFeiraTemTudo', { nome: ator.name }))}</p>`)
+      : '';
+    return `<div class="t20g-cozinha-lista t20g-coz-feira">
+        <div class="t20g-coz-feira-bolsa"><i class="fa-solid fa-sack-dollar"></i> ${esc(t('CozinhaFeiraBolsa', { nome: ator.name }))}
+          <strong>T$ ${tibares(bolsa(ator))}</strong></div>
+        ${receita}
+        <ul>${itens}</ul>
+        <p class="t20g-coz-feira-dica">${esc(t('CozinhaFeiraDica'))}</p>
+      </div>`;
+  }
+
+  htmlDoCardapio() {
     const e = this.estado;
     const busca = e.busca.toLowerCase();
-    const lista = todosOsPratos().filter((p) => !busca || p.nome.toLowerCase().includes(busca)
-      || p.efeitos.some((ef) => texto(ef).toLowerCase().includes(busca)));
+    const disponiveis = todosOsPratos();
+    // Filtro da lousa: sem nada marcado, tudo; marcado, o que bate com qualquer marca.
+    const passaFiltro = (p) => !e.filtros.length || e.filtros.some((f) => (f === 'avancada' ? p.avancada : p.fonte === f));
+    const lista = disponiveis.filter((p) => passaFiltro(p) && (!busca || p.nome.toLowerCase().includes(busca)
+      || p.efeitos.some((ef) => texto(ef).toLowerCase().includes(busca))));
     const itens = lista.map((p) => `<li data-prato="${esc(p.id)}" class="${e.pratos.includes(p.id) ? 'ativo' : ''}">
         <img src="${esc(p.icone || ICONE_PADRAO)}" alt="">
         <div class="t20g-coz-item">
@@ -216,10 +470,37 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
           ${p.fonte === 'custom' && game.user.isGM ? `<a data-acao="apagar" data-prato="${esc(p.id)}" data-tooltip="${esc(t('CozinhaApagar'))}"><i class="fa-solid fa-trash"></i></a>` : ''}
         </div>
       </li>`).join('');
-    return `<div class="t20g-cozinha-lista" data-slot="lista">
-        <label class="t20g-coz-busca"><i class="fa-solid fa-magnifying-glass"></i>
-          <input type="search" data-campo-estado="busca" value="${esc(e.busca)}" placeholder="${esc(t('CozinhaBuscar'))}"></label>
+    return `<div class="t20g-cozinha-lista">
+        <div class="t20g-coz-busca-linha">
+          <label class="t20g-coz-busca"><i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" data-campo-estado="busca" value="${esc(e.busca)}" placeholder="${esc(t('CozinhaBuscar'))}"></label>
+          <button type="button" class="t20g-coz-filtro-botao ${e.filtros.length ? 'ativo' : ''}" data-acao="filtros"
+            aria-expanded="${e.verFiltros}" data-tooltip="${esc(t('CozinhaFiltrar'))}"><i class="fa-solid fa-filter"></i>${e.filtros.length ? `<span>${e.filtros.length}</span>` : ''}</button>
+        </div>
+        ${e.verFiltros ? this.htmlDosFiltros(disponiveis) : ''}
         ${itens ? `<ul>${itens}</ul>` : `<p class="t20g-coz-vazio">${esc(t('CozinhaVazio'))}</p>`}
+      </div>`;
+  }
+
+  /** Painel do filtro: livros que têm prato na lista, os criados na mesa e a Culinária Avançada. */
+  htmlDosFiltros(disponiveis) {
+    const e = this.estado;
+    const conta = (f) => disponiveis.filter((p) => (f === 'avancada' ? p.avancada : p.fonte === f)).length;
+    const opcao = (f, rotulo) => {
+      const n = conta(f);
+      return n ? `<label class="t20g-coz-filtro"><input type="checkbox" data-filtro="${f}" ${e.filtros.includes(f) ? 'checked' : ''}>
+        <span>${esc(rotulo)}</span><small>${n}</small></label>` : '';
+    };
+    const livros = [...Object.entries(NOMES_FONTE).map(([f, nome]) => opcao(f, nome)), opcao('custom', t('CozinhaPersonalizados'))].join('');
+    const regra = opcao('avancada', t('CozinhaFiltroAvancada'));
+    return `<div class="t20g-coz-filtros">
+        <div class="t20g-coz-filtros-titulo">${esc(t('CozinhaFiltroLivros'))}</div>
+        <div class="t20g-coz-filtros-grade">${livros}</div>
+        ${regra ? `<div class="t20g-coz-filtros-titulo">${esc(t('CozinhaFiltroRegra'))}</div><div class="t20g-coz-filtros-grade">${regra}</div>` : ''}
+        <div class="t20g-coz-filtros-rodape">
+          <span>${esc(t('CozinhaFiltroDica'))}</span>
+          ${e.filtros.length ? `<a data-acao="limparFiltros"><i class="fa-solid fa-eraser"></i> ${esc(t('CozinhaFiltroLimpar'))}</a>` : ''}
+        </div>
       </div>`;
   }
 
@@ -252,10 +533,7 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
 
     const teste = e.teste && r ? (e.teste.total >= r.cd ? 'ok' : 'falha') : null;
 
-    // O varal mora dentro da área que rola: é peça da parede como as fichas,
-    // e as pontas dos utensílios descem por cima da primeira ficha.
     return `<div class="t20g-cozinha-preparo" data-slot="preparo">
-        <div class="t20g-coz-varal" aria-hidden="true"></div>
         <article class="t20g-coz-ficha">
           <h3 class="t20g-coz-ficha-titulo"><i class="fa-solid fa-scroll"></i> ${esc(t('CozinhaReceita'))}</h3>
           <div class="t20g-coz-campos">
@@ -269,6 +547,22 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
           </div>
         </article>
 
+        ${r ? `<article class="t20g-coz-ficha t20g-coz-pronto">
+          <header>
+            <img src="${esc(r.icone)}" alt="">
+            <div><span class="t20g-coz-rotulo">${esc(t('CozinhaPratoPronto'))}</span><strong>${esc(r.nome)}</strong></div>
+          </header>
+          <ul class="t20g-coz-efeitos">${r.efeitos.map((ef) => `<li>${esc(texto(ef))}</li>`).join('')}</ul>
+          <div class="t20g-coz-selos">
+            <span><i class="fa-solid fa-bullseye"></i> CD ${r.cd}</span>
+            <span><i class="fa-solid fa-coins"></i> ${esc(t('CozinhaSeloCusto', { custo: r.custo }))}</span>
+            <span><i class="fa-solid fa-hourglass-half"></i> ${esc(t('CozinhaSeloDias', { dias: r.dias }))}</span>
+          </div>
+          ${this.htmlDosIngredientes()}
+          ${teste ? `<div class="t20g-cozinha-teste ${teste}"><i class="fa-solid ${teste === 'ok' ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
+            ${esc(t(teste === 'ok' ? 'CozinhaTesteOk' : 'CozinhaTesteFalha', { total: e.teste.total, cd: r.cd, nome: e.teste.nome }))}</div>` : ''}
+        </article>` : ''}
+
         <article class="t20g-coz-ficha">
           <h3 class="t20g-coz-ficha-titulo"><i class="fa-solid fa-mortar-pestle"></i> ${esc(t('CozinhaMelhorias'))}</h3>
           <div class="t20g-coz-temperos">${this.htmlDasMelhorias(comuns)}</div>
@@ -281,23 +575,9 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
           </details>
         </article>
 
-        ${r ? `<article class="t20g-coz-ficha t20g-coz-pronto">
-          <header>
-            <img src="${esc(r.icone)}" alt="">
-            <div><span class="t20g-coz-rotulo">${esc(t('CozinhaPratoPronto'))}</span><strong>${esc(r.nome)}</strong></div>
-          </header>
-          <ul class="t20g-coz-efeitos">${r.efeitos.map((ef) => `<li>${esc(texto(ef))}</li>`).join('')}</ul>
-          <div class="t20g-coz-selos">
-            <span><i class="fa-solid fa-bullseye"></i> CD ${r.cd}</span>
-            <span><i class="fa-solid fa-coins"></i> ${esc(t('CozinhaSeloCusto', { custo: r.custo }))}</span>
-            <span><i class="fa-solid fa-hourglass-half"></i> ${esc(t('CozinhaSeloDias', { dias: r.dias }))}</span>
-          </div>
-          ${teste ? `<div class="t20g-cozinha-teste ${teste}"><i class="fa-solid ${teste === 'ok' ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
-            ${esc(t(teste === 'ok' ? 'CozinhaTesteOk' : 'CozinhaTesteFalha', { total: e.teste.total, cd: r.cd, nome: e.teste.nome }))}</div>` : ''}
-        </article>` : ''}
-
         <details class="t20g-coz-ficha t20g-cozinha-criador" data-detalhe="verCriador" ${e.verCriador || e.pratos.includes('__criador') ? 'open' : ''}>
-          <summary class="t20g-coz-ficha-titulo"><i class="fa-solid fa-pen-ruler"></i> ${esc(t('CozinhaCriador'))}</summary>
+          <summary class="t20g-coz-ficha-titulo"><i class="fa-solid fa-pen-ruler"></i> ${esc(t('CozinhaCriador'))}
+            <a class="t20g-coz-info" data-acao="ajudaCriador" data-tooltip="${esc(t('CozinhaAjuda.botao'))}" aria-label="${esc(t('CozinhaAjuda.botao'))}"><i class="fa-solid fa-circle-info"></i></a></summary>
           <div class="t20g-coz-criador-topo">
             <a class="t20g-coz-icone" data-acao="icone" data-tooltip="${esc(t('CozinhaIcone'))}"><img src="${esc(e.criador.icone || ICONE_PADRAO)}" alt=""></a>
             <div class="t20g-coz-campos">
@@ -318,12 +598,44 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
       </div>`;
   }
 
+  /**
+   * Ingredientes do preparo na ficha do prato, com quanto o cozinheiro tem de
+   * cada um (Culinária Avançada).
+   */
+  htmlDosIngredientes() {
+    const gasto = this.gasto();
+    if (!gasto) return '';
+    const ator = game.actors.get(this.estado.cozinheiro);
+    const estoque = estoqueDeIngredientes(ator);
+    const desconta = descontar();
+    const chips = Object.entries(gasto.ingredientes).map(([nome, precisa]) => {
+      const tem = estoque[nome] ?? 0;
+      const estado = tem >= precisa ? 'ok' : 'falta';
+      return `<li class="${desconta ? estado : ''}" data-tooltip="${esc(t('CozinhaIngredienteTem', { nome: ator?.name ?? '', tem, precisa }))}">
+          <img src="${esc(iconeDoIngrediente(nome))}" alt=""> ${precisa > 1 ? `${precisa}× ` : ''}${esc(nome)}
+          ${desconta ? `<small>${Math.min(tem, precisa)}/${precisa}</small>` : ''}</li>`;
+    }).join('');
+    return `<div class="t20g-coz-ingredientes">
+        <span class="t20g-coz-rotulo">${esc(t('CozinhaIngredientes'))}</span>
+        ${chips ? `<ul>${chips}</ul>` : ''}
+        ${gasto.dinheiro > 0 ? `<p>${esc(t('CozinhaDinheiroExtra', { valor: tibares(gasto.dinheiro) }))}</p>` : ''}
+        ${desconta ? '' : `<p class="t20g-coz-nao-desconta"><i class="fa-solid fa-circle-info"></i> ${esc(t('CozinhaNaoDesconta'))}</p>`}
+      </div>`;
+  }
+
   htmlDoBalcao(cozinheiros) {
     const e = this.estado;
+    const opcaoDescontar = avancada()
+      ? `<label class="t20g-coz-descontar" data-tooltip="${esc(t('CozinhaDescontarDica'))}">
+          <input type="checkbox" data-descontar ${descontar() ? 'checked' : ''}> <span>${esc(t('CozinhaDescontar'))}</span></label>`
+      : '';
     return `<div class="t20g-coz-balcao" data-slot="balcao">
-        <label class="t20g-coz-cozinheiro"><span>${esc(t('CozinhaCozinheiro'))}</span>
-          <select data-campo-estado="cozinheiro">
-            ${cozinheiros.map((a) => `<option value="${a.id}" ${a.id === e.cozinheiro ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+        <div class="t20g-coz-balcao-quem">
+          <label class="t20g-coz-cozinheiro"><span>${esc(t('CozinhaCozinheiro'))}</span>
+            <select data-campo-estado="cozinheiro">
+              ${cozinheiros.map((a) => `<option value="${a.id}" ${a.id === e.cozinheiro ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+          ${opcaoDescontar}
+        </div>
         <div class="t20g-cozinha-botoes">
           <button type="button" data-acao="rolar"><i class="fa-solid fa-dice-d20"></i> ${esc(t('CozinhaRolar'))}</button>
           <button type="button" class="t20g-coz-servir" data-acao="postar"><i class="fa-solid fa-bell-concierge"></i> ${esc(t('CozinhaPostar'))}</button>
@@ -337,7 +649,7 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
     if (!e.cozinheiro && cozinheiros.length) e.cozinheiro = (game.user.character ?? cozinheiros[0]).id;
     const div = document.createElement('div');
     div.className = 't20g-cozinha-corpo';
-    div.innerHTML = `${this.htmlDoFogao(this.htmlDaLista())}
+    div.innerHTML = `${this.htmlDoFogao(this.htmlDaLousa())}
       <section class="t20g-coz-bancada">
         ${this.htmlDoPreparo(this.resultado())}
         ${this.htmlDoBalcao(cozinheiros)}
@@ -351,14 +663,16 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
     if (atual) {
       // Troca só os blocos dinâmicos: o fogão (e o fogo) continuam onde estão.
       const rolagem = {
+        aba: atual.querySelector('[data-slot="lista"]')?.dataset.aba,
         lista: atual.querySelector('.t20g-cozinha-lista ul')?.scrollTop ?? 0,
         preparo: atual.querySelector('.t20g-cozinha-preparo')?.scrollTop ?? 0
       };
       for (const novo of resultado.querySelectorAll('[data-slot]')) {
         atual.querySelector(`[data-slot="${novo.dataset.slot}"]`)?.replaceWith(novo);
       }
+      // Trocou de aba (cardápio ↔ feira): a lista nova começa do topo.
       const ul = atual.querySelector('.t20g-cozinha-lista ul');
-      if (ul) ul.scrollTop = rolagem.lista;
+      if (ul && atual.querySelector('[data-slot="lista"]')?.dataset.aba === rolagem.aba) ul.scrollTop = rolagem.lista;
       const preparo = atual.querySelector('.t20g-cozinha-preparo');
       if (preparo) preparo.scrollTop = rolagem.preparo;
     } else {
@@ -392,6 +706,11 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
       e.teste = null;
       this.render();
     }));
+    conteudo.querySelectorAll('[data-filtro]').forEach((el) => el.addEventListener('change', () => {
+      const f = el.dataset.filtro;
+      e.filtros = el.checked ? [...new Set([...e.filtros, f])] : e.filtros.filter((x) => x !== f);
+      this.render();
+    }));
     conteudo.querySelectorAll('[data-melhoria]').forEach((el) => el.addEventListener('change', () => {
       e.melhorias = el.checked ? [...new Set([...e.melhorias, el.dataset.melhoria])] : e.melhorias.filter((m) => m !== el.dataset.melhoria);
       e.teste = null;
@@ -402,6 +721,16 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
       e.pratos[0] = el.dataset.prato;
       e.teste = null;
       this.render();
+    }));
+    conteudo.querySelector('[data-descontar]')?.addEventListener('change', async (ev) => {
+      await game.settings.set(MODULE_ID, SETTING_DESCONTAR, ev.currentTarget.checked);
+      this.render();
+    });
+    // Enter na quantidade da Feira compra, como clicar no carrinho.
+    conteudo.querySelectorAll('[data-qtd-ingrediente]').forEach((el) => el.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      this.agir({ acao: 'comprar', ingrediente: el.dataset.qtdIngrediente }).catch((err) => console.error(`${MODULE_ID} | Feira`, err));
     }));
     conteudo.querySelectorAll('[data-criador]').forEach((el) => el.addEventListener('change', () => {
       e.criador[el.dataset.criador] = el.value;
@@ -421,9 +750,24 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
     }));
   }
 
-  async agir({ acao, prato, i }) {
+  async agir({ acao, prato, i, aba, ingrediente }) {
     const e = this.estado;
     switch (acao) {
+      case 'aba': e.aba = aba === 'feira' ? 'feira' : 'cardapio'; e.verFiltros = false; break;
+      case 'comprar': {
+        const ator = game.actors.get(e.cozinheiro);
+        const campo = this.element?.querySelector(`[data-qtd-ingrediente="${CSS.escape(ingrediente ?? '')}"]`);
+        const qtd = Math.max(1, Math.min(99, Math.floor(Number(campo?.value) || 1)));
+        if (!ator) return ui.notifications.warn(t('CozinhaFeiraSemCozinheiro'));
+        await comprarIngredientes(ator, { [ingrediente]: qtd });
+        break;
+      }
+      case 'comprarFalta': {
+        const ator = game.actors.get(e.cozinheiro);
+        if (!ator) return ui.notifications.warn(t('CozinhaFeiraSemCozinheiro'));
+        await comprarIngredientes(ator, ingredientesQueFaltam(this.gasto()?.ingredientes ?? {}, estoqueDeIngredientes(ator)));
+        break;
+      }
       case 'segundo': {
         // Próximo espaço livre; sem espaço, falta marcar um poder de juntar.
         const livre = Array.from({ length: this.espacos() }, (_, j) => j).find((j) => j > 0 && !e.pratos[j]);
@@ -434,6 +778,9 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
       case 'novoEfeito': e.criador.efeitos.push({ tipo: 'pericia', chave: 'perc', valor: 2 }); break;
       case 'removerEfeito': e.criador.efeitos.splice(Number(i), 1); break;
       case 'usarCriador': e.pratos[0] = '__criador'; break;
+      case 'filtros': e.verFiltros = !e.verFiltros; break;
+      case 'ajudaCriador': return ajudaDoCriador();
+      case 'limparFiltros': e.filtros = []; break;
       case 'icone': {
         const Picker = foundry.applications.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
         new Picker({
@@ -476,11 +823,18 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
         const ator = game.actors.get(e.cozinheiro);
         const pericia = oficioDeCozinheiro(ator);
         if (!ator || !pericia) return ui.notifications.warn(t('CozinhaSemOficio'));
+        // Cada teste é um preparo: os ingredientes saem mesmo se o prato não sair.
+        // Confere (e compra o que falta) antes; desconta só se a rolagem aconteceu.
+        const gasto = descontar() ? await this.conferirIngredientes(ator) : null;
+        if (descontar() && this.gasto() && !gasto) break;
         const total = totalDaRolagem(await ator.rollPericia(pericia, { event: new MouseEvent('click'), message: true }));
-        if (total !== null) e.teste = { total, nome: ator.name };
+        if (total !== null) {
+          if (gasto && !await this.descontarGasto(ator, gasto)) break;
+          e.teste = { total, nome: ator.name };
+        }
         break;
       }
-      case 'postar': return this.postar();
+      case 'postar': await this.postar(); break;
       default: return;
     }
     this.render();
@@ -489,14 +843,24 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
   async postar() {
     const r = this.resultado();
     if (!r) return;
-    const cozinheiro = game.actors.get(this.estado.cozinheiro);
-    const teste = this.estado.teste;
+    const e = this.estado;
+    const cozinheiro = game.actors.get(e.cozinheiro);
+    const teste = e.teste;
+    // Serviu sem rolar (ou mudou a receita depois do teste): o preparo gasta agora.
+    if (descontar() && this.gasto() && e.gastoFeito?.assinatura !== this.assinatura()) {
+      if (!cozinheiro) return ui.notifications.warn(t('CozinhaFeiraSemCozinheiro'));
+      const gasto = await this.conferirIngredientes(cozinheiro);
+      if (!gasto || !await this.descontarGasto(cozinheiro, gasto)) return this.render();
+    }
+    const gastou = e.gastoFeito?.assinatura === this.assinatura() ? textoDoGasto(e.gastoFeito.gasto) : '';
+    // Postado, o preparo acabou: servir de novo é cozinhar de novo.
+    e.gastoFeito = null;
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: cozinheiro }),
       content: `<div class="t20g-prato-chat">
           <header><img src="${esc(r.icone)}" alt=""><h3>${esc(r.nome)}</h3></header>
           <ul>${r.efeitos.map((ef) => `<li>${esc(texto(ef))}</li>`).join('')}</ul>
-          <div class="t20g-prato-meta">${esc(t('CozinhaChatMeta', { dias: r.dias }))}${teste ? ` · ${esc(t('CozinhaChatTeste', { total: teste.total, cd: r.cd }))}` : ''}</div>
+          <div class="t20g-prato-meta">${esc(t('CozinhaChatMeta', { dias: r.dias }))}${teste ? ` · ${esc(t('CozinhaChatTeste', { total: teste.total, cd: r.cd }))}` : ''}${gastou ? ` · ${esc(t('CozinhaChatGastos', { lista: gastou }))}` : ''}</div>
           <button type="button" class="t20g-prato-comer"><i class="fa-solid fa-utensils"></i> ${esc(t('CozinhaComer'))}</button>
         </div>`,
       flags: { [MODULE_ID]: { [FLAG_PRATO]: { nome: r.nome, icone: r.icone, efeitos: r.efeitos, dias: r.dias } } }
@@ -504,11 +868,47 @@ class PainelCozinha extends foundry.applications.api.ApplicationV2 {
   }
 }
 
+/**
+ * Janela de ajuda do criador de pratos: o que cada tipo de efeito faz (o que
+ * entra na ficha sozinho e o que só fica descrito), como as melhorias mexem
+ * nos números e as marcas {n:}, {d:} e {m:} do texto livre.
+ */
+function ajudaDoCriador() {
+  const a = (chave) => t(`CozinhaAjuda.${chave}`);
+  const tipos = TIPOS_CRIADOR.map((tipo) => `<li><strong>${esc(t(`CozinhaTipo.${tipo}`))}</strong> ${esc(a(`tipos.${tipo}`))}</li>`).join('');
+  const marca = (m) => `<li><code>${esc(a(`marcas.${m}.codigo`))}</code> ${esc(a(`marcas.${m}.texto`))}</li>`;
+  return foundry.applications.api.DialogV2.prompt({
+    window: { title: a('titulo'), icon: 'fa-solid fa-circle-info' },
+    classes: ['t20g-coz-ajuda'],
+    position: { width: 560 },
+    content: `<p>${esc(a('intro'))}</p>
+      <h4><i class="fa-solid fa-list"></i> ${esc(a('tiposTitulo'))}</h4>
+      <ul>${tipos}</ul>
+      <h4><i class="fa-solid fa-mortar-pestle"></i> ${esc(a('melhoriasTitulo'))}</h4>
+      <p>${esc(a('melhorias'))}</p>
+      <h4><i class="fa-solid fa-hashtag"></i> ${esc(a('marcasTitulo'))}</h4>
+      <p>${esc(a('marcasIntro'))}</p>
+      <ul>${['n', 'd', 'm'].map(marca).join('')}</ul>
+      <p class="hint">${esc(a('marcasSem'))}</p>`,
+    ok: { label: a('ok'), icon: 'fa-solid fa-check' },
+    rejectClose: false
+  }).catch(() => null);
+}
+
 let painel = null;
 export function abrirCozinha() {
   painel ??= new PainelCozinha();
   return painel.render({ force: true });
 }
+
+/* Inventário ou dinheiro do cozinheiro mudou (compra, ficha, outro jogador):
+   a Feira e a ficha do prato mostram as quantidades novas. */
+const reRenderizar = foundry.utils.debounce(() => { if (painel?.rendered) painel.render(); }, 150);
+const doCozinheiro = (ator) => !!ator && painel?.rendered && ator.id === painel.estado.cozinheiro;
+for (const gancho of ['createItem', 'updateItem', 'deleteItem']) {
+  Hooks.on(gancho, (item) => { if (doCozinheiro(item.parent)) reRenderizar(); });
+}
+Hooks.on('updateActor', (ator, mudancas) => { if (mudancas?.system?.dinheiro && doCozinheiro(ator)) reRenderizar(); });
 
 /* ─── Comer ──────────────────────────────────────────────────────────────── */
 
@@ -629,6 +1029,9 @@ Hooks.once('init', () => {
   game.settings.register(MODULE_ID, SETTING_PRATOS, {
     scope: 'world', config: false, type: Array, default: [],
     onChange: () => foundry.applications.instances?.get('t20g-cozinha')?.render()
+  });
+  game.settings.register(MODULE_ID, SETTING_DESCONTAR, {
+    scope: 'client', config: false, type: Boolean, default: true
   });
   game.settings.register(MODULE_ID, SETTING_AVANCADA, {
     name: 'T20HaydGMTools.SettingCulinariaAvancadaName',

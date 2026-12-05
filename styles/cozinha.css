@@ -5,10 +5,11 @@
    A janela é uma cozinha de taverna, montada em peças soltas sobre a
    parede de tábuas (mesma ideia do tema Tenda da t20-hayd-loja):
    · à esquerda, o FOGÃO de tijolos: o cardápio numa lousa com moldura
-     de madeira, o caldeirão fumegando na chapa de ferro e a fornalha
-     acesa embaixo, com a soleira de pedra;
-   · à direita, a BANCADA: o varal de utensílios no alto, as fichas de
-     receita (pergaminho pregado na parede) e o balcão de carvalho.
+     de madeira, o caldeirão fumegando na chapa de ferro ao lado dos
+     utensílios pendurados nos tijolos, e a fornalha acesa embaixo, com a
+     soleira de pedra;
+   · à direita, a BANCADA: as fichas de receita (pergaminho pregado na
+     parede), começando na altura do topo do fogão, e o balcão de carvalho.
 
    Regras que o tema não quebra:
    1. fonte — nenhuma família é trocada;
@@ -165,6 +166,31 @@
 }
 .t20g-coz-lousa-titulo i { color: var(--coz-giz-amarelo); margin-right: 4px; }
 
+/* Miolo da lousa (título + lista), trocado a cada render. */
+.t20g-coz-lousa-miolo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* Abas de giz (Culinária Avançada): Cardápio | Feira. A aba escolhida fica
+   escrita em giz cheio e sublinhada; a outra, em giz apagado. */
+.t20g-coz-abas { display: flex; justify-content: center; gap: 6px; padding: 4px 4px 0; }
+.t20g-cozinha .window-content .t20g-coz-abas button {
+  flex: 0 1 auto;
+  min-height: 32px;
+  padding: 0 14px 4px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--coz-giz-apagado);
+  font-size: 1em;
+  font-weight: 700;
+  text-shadow: none;
+}
+.t20g-cozinha .window-content .t20g-coz-abas button:hover { border-color: transparent; box-shadow: none; color: var(--coz-giz); }
+.t20g-cozinha .window-content .t20g-coz-abas button.ativo { border-bottom-color: var(--coz-giz-amarelo); color: var(--coz-giz); }
+.t20g-cozinha .window-content .t20g-coz-abas button i { margin-right: 2px; color: inherit; }
+.t20g-cozinha .window-content .t20g-coz-abas button.ativo i { color: var(--coz-giz-amarelo); }
+
 .t20g-cozinha-lista {
   flex: 1;
   min-height: 0;
@@ -197,6 +223,91 @@
 }
 .t20g-cozinha .t20g-coz-busca input::placeholder { color: var(--coz-giz-apagado); }
 .t20g-coz-busca:focus-within { border-color: var(--coz-giz-amarelo); }
+
+/* ── Filtro da lousa: botão de funil ao lado da busca e painel de giz
+   por cima da lista (livros, criados na mesa e Culinária Avançada). */
+.t20g-cozinha-lista { position: relative; }
+.t20g-coz-busca-linha { display: flex; align-items: stretch; gap: 6px; }
+.t20g-coz-busca-linha .t20g-coz-busca { flex: 1; min-width: 0; }
+.t20g-cozinha .window-content button.t20g-coz-filtro-botao {
+  position: relative;
+  flex: none;
+  width: 32px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px dashed rgba(239, 234, 220, 0.4);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow: none;
+  color: var(--coz-giz-apagado);
+  text-shadow: none;
+}
+.t20g-cozinha .window-content button.t20g-coz-filtro-botao:hover,
+.t20g-cozinha .window-content button.t20g-coz-filtro-botao[aria-expanded="true"] {
+  border-color: var(--coz-giz-amarelo);
+  color: var(--coz-giz);
+  box-shadow: none;
+}
+.t20g-cozinha .window-content button.t20g-coz-filtro-botao.ativo { border-style: solid; border-color: var(--coz-giz-amarelo); color: var(--coz-giz-amarelo); }
+.t20g-coz-filtro-botao span {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--coz-giz-amarelo);
+  color: #253029;
+  font-size: 0.72em;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.t20g-coz-filtros {
+  position: absolute;
+  z-index: 3;
+  top: 46px;
+  left: 10px;
+  right: 10px;
+  padding: 9px 11px 8px;
+  border: 1px dashed rgba(239, 234, 220, 0.45);
+  border-radius: 5px;
+  background: #1f2823 var(--coz-lousa) 0 0 / 400px 400px repeat;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.65);
+  color: var(--coz-giz);
+}
+.t20g-coz-filtros-titulo {
+  margin: 2px 0 4px;
+  color: var(--coz-giz-amarelo);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.t20g-coz-filtros-titulo + .t20g-coz-filtros-grade + .t20g-coz-filtros-titulo { margin-top: 8px; }
+.t20g-coz-filtros-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 2px 10px; }
+.t20g-coz-filtro {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+  color: var(--coz-giz);
+  font-size: 0.92em;
+  cursor: pointer;
+}
+.t20g-coz-filtro input[type="checkbox"] { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--coz-giz-amarelo); }
+.t20g-coz-filtro small { margin-left: auto; color: var(--coz-giz-apagado); font-size: 0.85em; }
+.t20g-coz-filtros-rodape {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(239, 234, 220, 0.25);
+  color: var(--coz-giz-apagado);
+  font-size: 0.82em;
+}
+.t20g-coz-filtros-rodape a { margin-left: auto; color: var(--coz-giz-fraco); cursor: pointer; white-space: nowrap; }
+.t20g-coz-filtros-rodape a:hover { color: var(--coz-giz-amarelo); }
 
 .t20g-cozinha-lista ul {
   flex: 1;
@@ -262,12 +373,54 @@
 .t20g-coz-item-acoes a:hover { color: var(--coz-giz); background-color: rgba(239, 234, 220, 0.12); }
 .t20g-coz-vazio { margin: 20px 8px; text-align: center; font-style: italic; color: var(--coz-giz-apagado); }
 
+/* ── Feira: ingredientes em giz, com quantidade e carrinho ──── */
+.t20g-coz-feira-bolsa {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--coz-giz-fraco);
+}
+.t20g-coz-feira-bolsa i { color: var(--coz-giz-amarelo); }
+.t20g-coz-feira-bolsa strong { margin-left: auto; color: var(--coz-giz); }
+.t20g-cozinha .window-content button.t20g-coz-feira-falta {
+  width: 100%;
+  border: 1px dashed var(--coz-giz-amarelo);
+  background: rgba(240, 220, 148, 0.1);
+  box-shadow: none;
+  color: var(--coz-giz-amarelo);
+  text-shadow: none;
+}
+.t20g-cozinha .window-content button.t20g-coz-feira-falta:hover { background: rgba(240, 220, 148, 0.18); box-shadow: none; }
+.t20g-coz-feira-ok { margin: 0; color: #a9d8a0; font-size: 0.92em; }
+.t20g-coz-feira-dica { margin: 0; color: var(--coz-giz-apagado); font-size: 0.8em; font-style: italic; }
+.t20g-coz-feira li { cursor: default; align-items: center; }
+/* Ingrediente que a receita pede: circulado em amarelo; se falta, em rosa. */
+.t20g-coz-feira li.receita { border-color: rgba(240, 220, 148, 0.6); }
+.t20g-coz-feira li.receita.falta { border-color: rgba(242, 163, 143, 0.75); }
+.t20g-coz-feira-pede { color: var(--coz-giz-amarelo); font-weight: 600; }
+.t20g-coz-feira li.falta .t20g-coz-feira-pede { color: #f2a38f; }
+.t20g-coz-feira-compra { display: flex; align-items: center; gap: 4px; }
+.t20g-cozinha .t20g-coz-feira-compra input {
+  width: 3.2em;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px dashed rgba(239, 234, 220, 0.45);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow: none;
+  color: var(--coz-giz);
+  text-align: center;
+}
+.t20g-cozinha .t20g-coz-feira-compra input:focus { border-color: var(--coz-giz-amarelo); outline: none; }
+.t20g-cozinha .window-content .t20g-coz-feira-compra button { width: 32px; min-height: 28px; padding: 0; }
+
 /* ── Caldeirão na chapa ─────────────────────────────────────── */
 .t20g-coz-faixa {
   position: relative;
   z-index: 2;
   flex: none;
-  height: 50px;
+  /* Altura dos utensílios pendurados (~90px) + respiro; a lousa cede o resto. */
+  height: 94px;
   pointer-events: none;
 }
 .t20g-coz-panela {
@@ -293,6 +446,20 @@
 }
 .t20g-coz-vapor-2 { left: 22px; animation-delay: 1.2s; }
 .t20g-coz-vapor-3 { left: 42px; animation-delay: 2.4s; }
+
+/* Utensílios pendurados nos tijolos, à direita do caldeirão: a haste
+   com os suportes, os ganchos e os seis utensílios vêm todos no desenho
+   (assets/cozinha/utensilios.svg, recortes da arte do usuário), mostrado
+   a 1/6 (~235x90 px). Com o fogão estreito, o `contain` encolhe o conjunto
+   para caber entre o caldeirão e a borda, em vez de passar por cima dele. */
+.t20g-coz-ganchos {
+  position: absolute;
+  left: 108px;
+  right: 4px;
+  top: 2px;
+  height: 90px;
+  background: url("../assets/cozinha/utensilios.svg") center top / contain no-repeat;
+}
 
 .t20g-coz-chapa {
   position: relative;
@@ -451,26 +618,10 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* Com o padding de 2px da área que rola, a primeira ficha começa na
+     mesma altura do topo do fogão. */
+  margin-top: -2px;
 }
-/* Varal de utensílios, ~1,45× o desenho (360x78), primeira peça da área
-   que rola. As pontas (a frigideira é a mais baixa, y 75 de 78) descem
-   ~30px por cima da primeira ficha: a margem de baixo é
-   75s − 30 − 78s − 14 (o gap) = −3s − 44 ≈ −48px. Mudar a largura máxima
-   ou o gap pede refazer essa conta. Fica acima das fichas (z-index) e não
-   pega clique. */
-.t20g-coz-varal {
-  position: relative;
-  z-index: 2;
-  flex: none;
-  align-self: center;
-  width: min(100%, 520px);
-  aspect-ratio: 360 / 78;
-  margin: -4px 0 -48px;
-  background: url("../assets/cozinha/utensilios.svg") 0 0 / 100% 100% no-repeat;
-  pointer-events: none;
-}
-/* A primeira ficha desce o título para baixo das pontas dos utensílios. */
-.t20g-coz-varal + .t20g-coz-ficha { padding-top: 44px; }
 
 .t20g-cozinha-preparo {
   flex: 1;
@@ -478,7 +629,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 4px 8px 14px 2px;
+  padding: 2px 8px 14px 2px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgba(244, 233, 208, 0.4) transparent;
@@ -692,6 +843,29 @@
   border-radius: 4px;
   font-weight: 600;
 }
+/* Ingredientes do preparo na ficha do prato. */
+.t20g-coz-ingredientes { margin-top: 9px; padding-top: 8px; border-top: 1px dashed rgba(51, 38, 26, 0.38); }
+.t20g-coz-ingredientes ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 0; padding: 0; list-style: none; }
+.t20g-coz-ingredientes li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 3px;
+  border: 1px solid rgba(91, 71, 43, 0.32);
+  border-radius: 12px;
+  background: rgba(91, 71, 43, 0.1);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.t20g-coz-ingredientes li img { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--coz-escuro); object-fit: cover; }
+.t20g-coz-ingredientes li small { color: var(--coz-tinta-fraca); font-weight: 700; }
+.t20g-coz-ingredientes li.ok { border-color: rgba(46, 125, 50, 0.5); background: rgba(46, 125, 50, 0.12); }
+.t20g-coz-ingredientes li.ok small { color: #1f5a24; }
+.t20g-coz-ingredientes li.falta { border-color: rgba(176, 58, 46, 0.55); background: rgba(176, 58, 46, 0.1); }
+.t20g-coz-ingredientes li.falta small { color: #8a2a20; }
+.t20g-coz-ingredientes p { margin: 6px 0 0; color: var(--coz-tinta-fraca); font-size: 0.85em; line-height: 1.35; }
+.t20g-coz-ingredientes .t20g-coz-nao-desconta i { color: var(--coz-cobre); }
+
 .t20g-cozinha-teste.ok { border: 1px solid rgba(46, 125, 50, 0.5); background: rgba(46, 125, 50, 0.14); color: #1f5a24; }
 .t20g-cozinha-teste.falha { border: 1px solid rgba(176, 58, 46, 0.5); background: rgba(176, 58, 46, 0.12); color: #8a2a20; }
 
@@ -712,9 +886,16 @@
 .t20g-coz-icone:hover img { box-shadow: 0 0 0 2px var(--coz-cobre); }
 .t20g-cozinha-numeros { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 6px; }
 .t20g-cozinha-numeros label { display: flex; align-items: center; gap: 6px; }
-.t20g-cozinha-criador-linha { display: flex; align-items: center; gap: 5px; margin: 5px 0; }
-.t20g-cozinha-criador-linha input[type="text"] { flex: 1; }
-.t20g-cozinha-criador-linha input[type="number"] { width: 4.5em; }
+/* Linha de efeito do criador. O select do Foundry vem com largura 100% e
+   engolia a linha (o dado e o texto livre ficavam com poucos pixels): os
+   selects ficam no tamanho do conteúdo, o dado tem largura fixa e o texto
+   fica com o resto, descendo para a linha de baixo se faltar espaço. */
+.t20g-cozinha-criador-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 5px 0; }
+.t20g-cozinha .t20g-cozinha-criador-linha select { flex: 0 1 auto; width: auto; max-width: 100%; }
+.t20g-cozinha .t20g-cozinha-criador-linha input[data-campo="dado"] { flex: none; width: 4.5em; text-align: center; }
+.t20g-cozinha .t20g-cozinha-criador-linha input[data-campo="texto"] { flex: 1 1 12em; }
+.t20g-cozinha .t20g-cozinha-criador-linha input[type="number"] { flex: none; width: 4.5em; }
+.t20g-cozinha-criador-linha a { margin-left: auto; }
 .t20g-cozinha-criador-linha a { padding: 0 4px; color: var(--coz-tinta-fraca); cursor: pointer; }
 .t20g-cozinha-criador-linha a:hover { color: #8a2a20; }
 .t20g-cozinha-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -775,6 +956,20 @@
   background: linear-gradient(#c89a63, #a5753f 55%, #6e4a24);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 4px rgba(0, 0, 0, 0.5);
 }
+.t20g-coz-balcao-quem { display: flex; flex-direction: column; gap: 6px; flex: 1 1 210px; min-width: 0; }
+/* Na coluna, o flex-basis de 210px do rótulo viraria altura e esticava o balcão. */
+.t20g-coz-balcao-quem .t20g-coz-cozinheiro { flex: none; }
+.t20g-coz-descontar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--coz-creme);
+  font-size: 0.9em;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  cursor: pointer;
+}
+.t20g-coz-descontar input[type="checkbox"] { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--coz-latao); }
 .t20g-coz-cozinheiro { display: flex; align-items: center; gap: 8px; flex: 1 1 210px; min-width: 0; }
 .t20g-coz-cozinheiro span { color: var(--coz-creme); font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
 .t20g-coz-cozinheiro select { flex: 1; }
@@ -819,6 +1014,20 @@
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
 }
 .t20g-prato-chat .t20g-prato-comer:hover { border-color: #c6a04a; }
+
+/* Compra na Feira, no chat. */
+.t20g-feira-chat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid rgba(91, 71, 43, 0.55);
+  border-radius: 4px;
+  background: url("../assets/cozinha/pergaminho.svg") 0 0 / 400px 400px repeat;
+  color: #33261a;
+  line-height: 1.35;
+}
+.t20g-feira-chat i { color: #8a4a1c; }
 
 /* ════ Animações ═══════════════════════════════════════════════ */
 /* --esp é 1 ou -1: espelha a chama sem precisar de um segundo keyframe. */
@@ -870,3 +1079,22 @@
 }
 .t20g-cozinha-meta .t20g-coz-deus { display: inline-flex; align-items: center; gap: 3px; }
 .t20g-cozinha-meta .t20g-coz-nota { cursor: help; }
+
+/* Botão de ajuda no título do criador e a janela de ajuda (DialogV2 comum,
+   no tema do Foundry, então só espaçamento, sem as cores da cozinha). */
+.t20g-cozinha-criador > summary .t20g-coz-info {
+  margin-left: auto;
+  padding: 0 4px;
+  color: var(--coz-tinta-fraca);
+  font-size: 0.95em;
+  cursor: help;
+}
+.t20g-cozinha-criador > summary .t20g-coz-info:hover { color: var(--coz-cobre); }
+.t20g-cozinha .t20g-cozinha-criador > summary::after { margin-left: 8px; }
+.t20g-coz-ajuda .window-content { gap: 6px; }
+.t20g-coz-ajuda h4 { display: flex; align-items: center; gap: 7px; margin: 10px 0 4px; }
+.t20g-coz-ajuda ul { margin: 0; padding-left: 18px; }
+.t20g-coz-ajuda li { margin: 3px 0; line-height: 1.4; }
+.t20g-coz-ajuda p { margin: 4px 0; line-height: 1.4; }
+.t20g-coz-ajuda code { padding: 0 4px; border-radius: 3px; font-weight: 700; white-space: nowrap; }
+
