@@ -1,19 +1,23 @@
 /**
  * Quanto cada função do módulo custa ao mundo — sem Foundry, testável.
  *
- * - baixo: só trabalha quando você abre ou usa a função (janelas, geradores,
- *   opções de comportamento);
- * - médio: participa de toda mensagem do chat ou de toda ficha aberta;
- * - alto: acompanha o jogo o tempo todo (movimento de tokens, turnos, efeitos)
- *   ou refaz as contas a cada tecla digitada.
+ * - irrelevante: só trabalha quando você abre ou usa a função (janelas,
+ *   geradores, opções de comportamento);
+ * - baixo: participa de toda mensagem do chat ou de toda ficha aberta;
+ * - médio: acompanha o jogo o tempo todo (movimento de tokens, turnos,
+ *   efeitos) ou refaz as contas a cada tecla digitada;
+ * - alto: reservado para o que pesar de verdade na mesa. Hoje nada chega lá:
+ *   medido em 2026-11-16, mesmo as funções que acompanham o jogo inteiro
+ *   gastam poucos milissegundos por evento. Um "alto" sem motivo assustava
+ *   Mestres a ponto de desligarem tudo.
  */
 
-/** Impacto das opções visíveis nas configurações. O que não está aqui é baixo. */
+/** Impacto das opções visíveis nas configurações. O que não está aqui é irrelevante. */
 export const IMPACTO_CONFIG = {
-  automacoesEnabled: 'alto',
-  previewDano: 'alto',
-  metagameMenu: 'medio',
-  partySheetEnabled: 'medio'
+  automacoesEnabled: 'medio',
+  previewDano: 'medio',
+  metagameMenu: 'baixo',
+  partySheetEnabled: 'baixo'
 };
 
 /**
@@ -66,8 +70,12 @@ export function temEtiquetaDeImpacto(chave) {
   return !SEM_ETIQUETA_DE_IMPACTO.has(chave);
 }
 
-export const IMPACTO_PADRAO = 'baixo';
-export const IMPACTO_CHAVES = { baixo: 'ImpactoBaixo', medio: 'ImpactoMedio', alto: 'ImpactoAlto' };
+/** Os níveis, do mais leve ao mais pesado. */
+export const NIVEIS = ['irrelevante', 'baixo', 'medio', 'alto'];
+export const IMPACTO_PADRAO = 'irrelevante';
+export const IMPACTO_CHAVES = {
+  irrelevante: 'ImpactoIrrelevante', baixo: 'ImpactoBaixo', medio: 'ImpactoMedio', alto: 'ImpactoAlto'
+};
 
 /**
  * As funções que ligam e desligam, na ordem em que aparecem para o Mestre.
@@ -75,25 +83,25 @@ export const IMPACTO_CHAVES = { baixo: 'ImpactoBaixo', medio: 'ImpactoMedio', al
  * num objeto e só a chave `ativo` liga e desliga o conjunto.
  */
 export const FUNCOES = [
-  { chave: 'automacoesEnabled', nivel: 'alto' },
-  { chave: 'previewDano', nivel: 'alto' },
-  { chave: 'metagame', nivel: 'medio', campo: 'ativo', rotulo: 'MetaMenuNome' },
-  { chave: 'partySheetEnabled', nivel: 'medio' },
-  { chave: 'mensagensDano', nivel: 'baixo' },
-  { chave: 'reguaEfeitos', nivel: 'baixo' },
-  { chave: 'criacaoAtivo', nivel: 'baixo' },
-  { chave: 'niveisAtivo', nivel: 'baixo' },
-  { chave: 'manobraUso', nivel: 'baixo' },
-  { chave: 'flanqueamento', nivel: 'baixo' },
-  { chave: 'penalidadeArmaduraUso', nivel: 'baixo' },
-  { chave: 'custoPmTotal', nivel: 'baixo' },
-  { chave: 'jogadoresReroll', nivel: 'baixo' },
-  { chave: 'jogadoresManual', nivel: 'baixo' },
-  { chave: 'fontesRolagem', nivel: 'baixo' },
-  { chave: 'limparZeros', nivel: 'baixo' }
+  { chave: 'automacoesEnabled', nivel: 'medio' },
+  { chave: 'previewDano', nivel: 'medio' },
+  { chave: 'metagame', nivel: 'baixo', campo: 'ativo', rotulo: 'MetaMenuNome' },
+  { chave: 'partySheetEnabled', nivel: 'baixo' },
+  { chave: 'mensagensDano', nivel: 'irrelevante' },
+  { chave: 'reguaEfeitos', nivel: 'irrelevante' },
+  { chave: 'criacaoAtivo', nivel: 'irrelevante' },
+  { chave: 'niveisAtivo', nivel: 'irrelevante' },
+  { chave: 'manobraUso', nivel: 'irrelevante' },
+  { chave: 'flanqueamento', nivel: 'irrelevante' },
+  { chave: 'penalidadeArmaduraUso', nivel: 'irrelevante' },
+  { chave: 'custoPmTotal', nivel: 'irrelevante' },
+  { chave: 'jogadoresReroll', nivel: 'irrelevante' },
+  { chave: 'jogadoresManual', nivel: 'irrelevante' },
+  { chave: 'fontesRolagem', nivel: 'irrelevante' },
+  { chave: 'limparZeros', nivel: 'irrelevante' }
 ];
 
-const ORDEM = { baixo: 1, medio: 2, alto: 3 };
+const ORDEM = Object.fromEntries(NIVEIS.map((nivel, i) => [nivel, i + 1]));
 
 export function nivelDaConfiguracao(chave) {
   return IMPACTO_CONFIG[chave] ?? IMPACTO_PADRAO;

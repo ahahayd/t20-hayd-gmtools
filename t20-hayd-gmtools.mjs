@@ -45,6 +45,8 @@ import './t20-hayd-culinaria.mjs';
 import './t20-hayd-penalidade.mjs';
 // Correção opcional do "Custo de Mana Total" do sistema. Mesmo motivo acima.
 import './t20-hayd-custo-pm.mjs';
+// Otimizações da preparação de fichas do sistema. Mesmo motivo acima.
+import './t20-hayd-desempenho.mjs';
 // Mensagens de dano/cura/mana com visual próprio e Desfazer. Mesmo motivo acima.
 import './t20-hayd-mensagens-dano.mjs';
 // Janela de presets na primeira abertura do mundo. Mesmo motivo acima.
@@ -1583,7 +1585,7 @@ const CATEGORIAS_CONFIG = [
   // As regras opcionais ficam num submenu próprio (t20-hayd-regras-opcionais.mjs).
   { rotulo: 'CatCombate',     icone: 'fa-swords',         chaves: ['regrasOpcionaisMenu'] },
   { rotulo: 'CatFerramentas', icone: 'fa-ruler-combined', chaves: ['reguaEfeitos', 'mensagensDano', 'previewDano', 'manobraUso', 'flanqueamento', 'penalidadeArmaduraUso'] },
-  { rotulo: 'CatCorrecoes',   icone: 'fa-screwdriver-wrench', chaves: ['custoPmTotal', 'limparZeros'] }
+  { rotulo: 'CatCorrecoes',   icone: 'fa-screwdriver-wrench', chaves: ['custoPmTotal', 'limparZeros', 'desempenhoSistema'] }
 ];
 
 /**

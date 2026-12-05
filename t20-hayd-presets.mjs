@@ -7,7 +7,7 @@
  * alterado, e as opções continuam todas nas configurações do módulo.
  */
 
-import { FUNCOES, IMPACTO_CHAVES, ligadasNoPreset } from './scripts/impacto.mjs';
+import { FUNCOES, IMPACTO_CHAVES, NIVEIS, ligadasNoPreset } from './scripts/impacto.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const SETTING = 'presetsEscolhidos';
@@ -38,9 +38,10 @@ export async function aplicarPreset(teto) {
 }
 
 function listaDeFuncoes() {
-  const porNivel = { alto: [], medio: [], baixo: [] };
+  const porNivel = Object.fromEntries(NIVEIS.map((nivel) => [nivel, []]));
   for (const funcao of FUNCOES) porNivel[funcao.nivel]?.push(rotuloDaFuncao(funcao));
-  return ['baixo', 'medio', 'alto'].map((nivel) => `<li>
+  // Nível sem nenhuma função (hoje, o alto) não aparece: seria uma linha vazia.
+  return NIVEIS.filter((nivel) => porNivel[nivel].length).map((nivel) => `<li>
       <span class="t20g-impacto t20g-impacto-${nivel}">${esc(t(IMPACTO_CHAVES[nivel]))}</span>
       ${esc(porNivel[nivel].join(', '))}
       <small>${esc(t(`${IMPACTO_CHAVES[nivel]}Dica`))}</small>
@@ -58,8 +59,8 @@ async function perguntar() {
     rejectClose: false,
     buttons: [
       { action: 'alto', label: t('PresetTudo'), icon: 'fa-solid fa-gauge-high', default: true },
-      { action: 'medio', label: t('PresetMedio'), icon: 'fa-solid fa-gauge' },
-      { action: 'baixo', label: t('PresetBaixo'), icon: 'fa-solid fa-gauge-simple-low' },
+      { action: 'baixo', label: t('PresetBaixo'), icon: 'fa-solid fa-gauge' },
+      { action: 'irrelevante', label: t('PresetIrrelevante'), icon: 'fa-solid fa-gauge-simple-low' },
       { action: 'nada', label: t('PresetDepois'), icon: 'fa-solid fa-xmark' }
     ]
   });

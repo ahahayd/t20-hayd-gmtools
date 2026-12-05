@@ -203,19 +203,24 @@ O efeito entra na ficha na primeira vez que a janela de uso de uma arma corpo a 
 
 Na janela de uso de qualquer item com custo em PM (magia, poder, arma, equipamento ou consumível), o sistema soma só o custo dos aprimoramentos e ignora o custo base do próprio item. Com esta opção ligada, o *Custo de Mana Total* passa a incluir o custo base, para todos os jogadores do mundo. Recomendado ligar, a menos que a sua versão do sistema já tenha corrigido isso.
 
+### Preparação de fichas mais leve
+
+A cada mudança numa ficha (PV, PM, um item, um efeito), o Tormenta20 refaz as contas dela em todos os jogadores conectados, não só em quem mexeu. Com esta opção ligada (padrão), as perícias são somadas direto, sem interpretar fórmulas de rolagem, e os rótulos de acerto e dano dos itens só são montados quando alguém abre a ficha ou usa o item. Os valores não mudam; o que cai é o trabalho de cada navegador a cada atualização, o que ajuda principalmente em mesas cheias e em computadores e celulares mais fracos. A soma direta das perícias só entra nas versões do sistema em que foi conferida (1.5.015 e 1.6.5); nas demais, as perícias seguem o cálculo do sistema.
+
 ### Mensagens de dano, cura e mana com Desfazer
 
 O cartão que o sistema envia ao aplicar dano, cura, PV/PM temporários ou gastar mana vira uma linha simples, com o retrato do personagem e o valor. Um botão **Desfazer** (e depois **Refazer**) corrige um clique errado na hora. O botão aparece para o Mestre e para quem aplicou a mudança, se for dono da ficha.
 
 ### Primeira configuração e impacto de cada função
 
-Na primeira vez que o módulo roda em um mundo, o Mestre escolhe por onde começar: ligar tudo, ligar só até o impacto médio, só as funções leves, ou decidir depois. Nada é apagado com essa escolha: todas as opções continuam nas configurações, cada uma com uma etiqueta de impacto.
+Na primeira vez que o módulo roda em um mundo, o Mestre escolhe por onde começar: ligar tudo, ligar só até o impacto baixo, só as de impacto irrelevante, ou decidir depois. Nada é apagado com essa escolha: todas as opções continuam nas configurações, cada uma com uma etiqueta de impacto.
 
 | Impacto | O que significa |
 | --- | --- |
-| Baixo | Só trabalha quando você abre ou usa a função. Manter ligado praticamente não custa nada. |
-| Médio | Participa de toda mensagem do chat ou de toda ficha aberta. Custo pequeno, mas constante. |
-| Alto | Acompanha o jogo o tempo todo (movimento de tokens, turnos e efeitos) ou refaz as contas a cada tecla. Se a mesa ficar lenta, comece desligando estas. |
+| Irrelevante | Só trabalha quando você abre ou usa a função. Ligado, não custa nada. |
+| Baixo | Participa de toda mensagem do chat ou de toda ficha aberta, numa conta pequena. |
+| Médio | Acompanha o jogo o tempo todo (movimento de tokens, turnos e efeitos) ou refaz as contas a cada tecla, ainda em poucos milissegundos por evento. Se a mesa ficar lenta, comece desligando estas. |
+| Alto | Reservado para o que pesar de verdade. Hoje nenhuma função do módulo chega lá. |
 
 ### Definição de atributos
 
@@ -244,7 +249,7 @@ Ao criar um Personagem de Jogador, abre uma janela que conduz pelas etapas do Li
 
 O Mestre escolhe em *Fontes do Assistente de Criação* quais compêndios (do sistema, de módulos como os suplementos, e do mundo) e se os itens do mundo entram nas listas. Com o **T20 Hayd UI**, cada poder e magia criado já leva a anotação de origem (raça, origem, devoção, 1º nível) da Ficha Hayd.
 
-O assistente e o planejador são de **impacto baixo**: só trabalham com a janela aberta. Fora dela, o que roda é uma checagem ao criar um ator e outra ao abrir ou redesenhar uma ficha (para trocar entre os botões *Criar personagem* e *Níveis*), na casa de milésimos de milissegundo. O Mestre desliga cada um no mundo pelas chaves *Assistente de Criação de Personagem* e *Planejador de Níveis*, na categoria Criação das configurações.
+O assistente e o planejador são de **impacto irrelevante**: só trabalham com a janela aberta. Fora dela, o que roda é uma checagem ao criar um ator e outra ao abrir ou redesenhar uma ficha (para trocar entre os botões *Criar personagem* e *Níveis*), na casa de milésimos de milissegundo. O Mestre desliga cada um no mundo pelas chaves *Assistente de Criação de Personagem* e *Planejador de Níveis*, na categoria Criação das configurações.
 
 ### Planejador de Níveis
 
@@ -270,7 +275,7 @@ Em *Configurar → Configurações → T20 Hayd GMTools*, as opções ficam agru
 | Ficha do Grupo | Liga a ficha, visibilidade de vida/mana, confirmação de transferências e avisos no chat |
 | Assistente de Criação | Quando o assistente aparece (ao criar, só pelo botão ou desligado), a fórmula do dinheiro inicial e as fontes de raças, classes, poderes, magias e itens; e os atributos iniciais: método padrão da campanha, pontos sugeridos e as tabelas de custo/conversão personalizadas |
 | Ferramentas de mesa | A **régua para efeitos**, a **prévia da rolagem** e as **mensagens de dano com Desfazer** |
-| Correções do sistema | A **correção do custo de mana** |
+| Correções do sistema | A **correção do custo de mana** e a **preparação de fichas mais leve** |
 
 ---
 

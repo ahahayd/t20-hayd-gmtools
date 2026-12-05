@@ -2438,6 +2438,7 @@ select.t20g-manobra-tamanho { width: auto; height: 22px; margin-left: 4px; }
   white-space: nowrap;
   cursor: help;
 }
+.t20g-impacto-irrelevante { --t20g-impacto-cor: #607d8b; }
 .t20g-impacto-baixo { --t20g-impacto-cor: #2e7d32; }
 .t20g-impacto-medio { --t20g-impacto-cor: #b7791f; }
 .t20g-impacto-alto  { --t20g-impacto-cor: #b3261e; }

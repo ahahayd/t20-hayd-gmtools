@@ -1,17 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FUNCOES, IMPACTO_CONFIG, SEM_ETIQUETA_DE_IMPACTO, ligadasNoPreset, nivelDaConfiguracao, temEtiquetaDeImpacto } from '../scripts/impacto.mjs';
+import { FUNCOES, IMPACTO_CONFIG, NIVEIS, SEM_ETIQUETA_DE_IMPACTO, ligadasNoPreset, nivelDaConfiguracao, temEtiquetaDeImpacto } from '../scripts/impacto.mjs';
 
 const ligadas = (teto) => ligadasNoPreset(teto).filter(f => f.ligada).map(f => f.chave);
 
 test('o preset liga tudo até o teto e nada acima dele', () => {
-  const baixo = ligadasNoPreset('baixo');
-  assert.ok(baixo.every(f => f.ligada === (f.nivel === 'baixo')));
-
-  const medio = ligadasNoPreset('medio');
-  assert.ok(medio.every(f => f.ligada === (f.nivel !== 'alto')));
-
-  assert.ok(ligadasNoPreset('alto').every(f => f.ligada));
+  for (const [i, teto] of NIVEIS.entries()) {
+    const permitidos = NIVEIS.slice(0, i + 1);
+    assert.ok(ligadasNoPreset(teto).every(f => f.ligada === permitidos.includes(f.nivel)), teto);
+  }
 });
 
 test('cada preset é um superconjunto do anterior', () => {
@@ -28,16 +25,20 @@ test('teto desconhecido não liga nada — não adivinha', () => {
   assert.deepEqual(ligadas(undefined), []);
 });
 
-test('configuração sem impacto declarado é baixo', () => {
-  assert.equal(nivelDaConfiguracao('reguaEfeitos'), 'baixo');
-  assert.equal(nivelDaConfiguracao('automacoesEnabled'), 'alto');
-  assert.equal(nivelDaConfiguracao('metagameMenu'), 'medio');
-  // Todo nível declarado tem de ser um dos três
-  assert.ok(Object.values(IMPACTO_CONFIG).every(n => ['baixo', 'medio', 'alto'].includes(n)));
+test('configuração sem impacto declarado é irrelevante', () => {
+  assert.equal(nivelDaConfiguracao('reguaEfeitos'), 'irrelevante');
+  assert.equal(nivelDaConfiguracao('automacoesEnabled'), 'medio');
+  assert.equal(nivelDaConfiguracao('metagameMenu'), 'baixo');
+  assert.ok(Object.values(IMPACTO_CONFIG).every(n => NIVEIS.includes(n)));
+});
+
+test('nada é impacto alto hoje: medido, nenhuma função pesa de verdade', () => {
+  assert.ok(Object.values(IMPACTO_CONFIG).every(n => n !== 'alto'));
+  assert.ok(FUNCOES.every(f => f.nivel !== 'alto'));
 });
 
 test('toda função do preset declara um nível conhecido', () => {
-  assert.ok(FUNCOES.every(f => ['baixo', 'medio', 'alto'].includes(f.nivel)));
+  assert.ok(FUNCOES.every(f => NIVEIS.includes(f.nivel)));
   assert.equal(new Set(FUNCOES.map(f => f.chave)).size, FUNCOES.length);
 });
 
