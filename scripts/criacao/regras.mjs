@@ -31,7 +31,8 @@ export const DIVINDADES = [
   { nome: 'Tenebra', dominio: 'Trevas' },
   { nome: 'Thwor', dominio: 'Goblinóides' },
   { nome: 'Thyatis', dominio: 'Ressurreição' },
-  { nome: 'Valkaria', dominio: 'Ambição' },
+  // Um poder de Valkaria nos compêndios do sistema vem com domínio "Libertadora".
+  { nome: 'Valkaria', dominio: 'Ambição', outros: ['Libertadora'] },
   { nome: 'Wynna', dominio: 'Magia' }
 ];
 
