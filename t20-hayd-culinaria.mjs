@@ -1023,7 +1023,7 @@ Hooks.once('init', () => {
     scope: 'world',
     config: true,
     type: Boolean,
-    default: false,
+    default: true,
     onChange: () => ui.controls?.render?.()
   });
   game.settings.register(MODULE_ID, SETTING_PRATOS, {
