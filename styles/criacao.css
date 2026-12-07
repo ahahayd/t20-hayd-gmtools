@@ -2015,6 +2015,8 @@ a.header-button.t20g-cc-header { animation: t20g-atr-pulso 1.6s ease-in-out infi
 .t20g-cc-idade-campos input[type=number] { width: 5em; }
 .t20g-cc-idade-campos select { width: auto; }
 .t20g-cc-idade-efeitos { margin: 6px 0; padding-left: 18px; }
+.t20g-cc-idade-mods { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.t20g-cc-troca-titulo { display: flex; align-items: center; gap: 6px; margin: 14px 0 0; }
 .t20g-cc-idade-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 16px; margin-top: 6px; }
 /* Mesmo padrão do "Posso comprar": caixa nativa com a cor do tema, alinhada ao texto. */
 .t20g-cc-idade-check { display: inline-flex; align-items: center; gap: var(--t20g-e2); margin: 0; cursor: pointer; }

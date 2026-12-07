@@ -1,17 +1,16 @@
 <header class="t20g-cc-cab">
   <span class="t20g-rotulo">Etapa {{numero}} · opcional</span>
-  <h2>Complicação</h2>
-  <p class="t20g-apoio">Regra opcional do Heróis de Arton: você pode pegar um poder de complicação e, em troca,
-    recebe um poder geral à sua escolha. Aqui também fica a idade do personagem. Sem complicação e com idade jovem, pule esta etapa.</p>
+  <h2>Idade e complicação</h2>
+  <p class="t20g-apoio">Duas escolhas opcionais. Com idade jovem e sem complicação, pule esta etapa.</p>
 </header>
 
 <section class="t20g-cc-secao t20g-cc-idade">
-  <h3 class="t20g-cc-secao-titulo"><i class="fa-solid fa-hourglass-half"></i> Idade</h3>
+  <h3 class="t20g-cc-secao-titulo"><i class="fa-solid fa-hourglass-half"></i> 1 · Idade</h3>
   {{#if idade.lb}}
-  <p class="t20g-apoio">Envelhecimento do Livro Básico (p. 108): a partir de maduro (45 anos), o personagem perde atributos físicos e ganha mentais.
-    Raças longevas multiplicam essas idades. Digite a idade em anos para a faixa ser escolhida pela raça, ou escolha a faixa direto.</p>
+  <p class="t20g-apoio">Envelhecimento do Livro Básico (p. 108): a partir de maduro, o personagem perde atributos físicos e ganha mentais.
+    Digite a idade em anos para a faixa ser escolhida pela raça, ou escolha a faixa direto.</p>
   {{else}}
-  <p class="t20g-apoio">Regra opcional de Idades Variadas (Heróis de Arton, p. 288). Jovem é a idade padrão e não muda nada.
+  <p class="t20g-apoio">Idades Variadas (Heróis de Arton, p. 288). Jovem é a idade padrão e não muda nada.
     Digite a idade em anos para a faixa ser escolhida pela raça, ou escolha a faixa direto.</p>
   {{/if}}
   <div class="t20g-cc-idade-campos">
@@ -21,7 +20,8 @@
     </select></label>
     {{#if idade.adulto}}<label class="t20g-cc-idade-check"><input type="checkbox" data-campo="idadeJaVi" {{#if idade.jaViCoisas}}checked{{/if}}> Já Vi Coisas (poder geral extra e uma complicação)</label>{{/if}}
   </div>
-  {{#if idade.efeitos.length}}<ul class="t20g-cc-idade-efeitos">{{#each idade.efeitos}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
+  {{#if idade.modsAtributos.length}}<div class="t20g-cc-idade-mods">{{#each idade.modsAtributos}}<span class="t20g-chip">{{this}}</span>{{/each}}</div>{{/if}}
+  {{#if idade.extras.length}}<ul class="t20g-cc-idade-efeitos">{{#each idade.extras}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
   {{#if idade.complicacoes.length}}
   <p class="t20g-apoio">Complicações de idade: {{idade.marcadas}} de {{idade.exigidas}}. Os efeitos se acumulam.</p>
   <div class="t20g-cc-idade-lista">
@@ -33,13 +33,11 @@
 </section>
 
 <section class="t20g-cc-secao">
-  <h3 class="t20g-cc-secao-titulo"><i class="fa-solid fa-skull"></i> Complicação</h3>
-  <p class="t20g-apoio">O poder de complicação. Na lista ao lado, a aba Complicações traz todos.</p>
+  <h3 class="t20g-cc-secao-titulo"><i class="fa-solid fa-skull"></i> 2 · Complicação</h3>
+  <p class="t20g-apoio">Regra opcional do Heróis de Arton: pegue um poder de complicação e, em troca, receba um poder geral à sua escolha.
+    Na lista ao lado, a aba Complicações traz todos.</p>
   {{> "modules/t20-hayd-gmtools/templates/criacao/partes/zona.hbs" zona}}
-</section>
-
-<section class="t20g-cc-secao">
-  <h3 class="t20g-cc-secao-titulo"><i class="fa-solid fa-bolt"></i> Poder geral em troca</h3>
-  <p class="t20g-apoio">O poder geral que a complicação te dá. Use a aba Gerais ao lado, dividida por categoria.</p>
+  <h4 class="t20g-rotulo t20g-cc-troca-titulo"><i class="fa-solid fa-bolt"></i> Poder geral em troca</h4>
+  <p class="t20g-apoio">Use a aba Gerais ao lado, dividida por categoria.</p>
   {{> "modules/t20-hayd-gmtools/templates/criacao/partes/zona.hbs" zonaTroca}}
 </section>
