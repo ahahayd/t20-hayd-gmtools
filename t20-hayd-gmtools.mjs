@@ -1581,7 +1581,7 @@ const CATEGORIAS_CONFIG = [
   { rotulo: 'CatTesouros',    icone: 'fa-sack-dollar',    chaves: ['tesourosGeradorMenu', 'tesourosVinculosMenu', 'tesourosLivrosMenu', 'tesourosHomebrewMenu'] },
   { rotulo: 'CatParty',       icone: 'fa-users',          chaves: ['partyManager', 'partySheetEnabled', 'visibility', 'requireConfirmation', 'chatMode', 'lojaCompat', 'encontrosMetodoComposto'] },
   // Os atributos iniciais são a primeira etapa do assistente: uma categoria só.
-  { rotulo: 'CatCriacao',     icone: 'fa-wand-magic-sparkles', chaves: ['criacaoAtivo', 'criacaoAoCriar', 'criacaoDinheiroInicial', 'criacaoFontesMenu', 'atributosMetodoPadrao', 'atributosPontos', 'atributosMultiNegativos', 'atributosCustosMenu', 'atributosConversaoMenu', 'niveisAtivo'] },
+  { rotulo: 'CatCriacao',     icone: 'fa-wand-magic-sparkles', chaves: ['criacaoAtivo', 'criacaoAoCriar', 'criacaoDinheiroInicial', 'criacaoIdadeRegra', 'criacaoFontesMenu', 'atributosMetodoPadrao', 'atributosPontos', 'atributosMultiNegativos', 'atributosCustosMenu', 'atributosConversaoMenu', 'niveisAtivo'] },
   // As regras opcionais ficam num submenu próprio (t20-hayd-regras-opcionais.mjs).
   { rotulo: 'CatCombate',     icone: 'fa-swords',         chaves: ['regrasOpcionaisMenu'] },
   { rotulo: 'CatFerramentas', icone: 'fa-ruler-combined', chaves: ['reguaEfeitos', 'mensagensDano', 'previewDano', 'manobraUso', 'flanqueamento', 'penalidadeArmaduraUso'] },

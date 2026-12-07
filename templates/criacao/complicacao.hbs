@@ -7,8 +7,13 @@
 
 <section class="t20g-cc-secao t20g-cc-idade">
   <h3 class="t20g-cc-secao-titulo"><i class="fa-solid fa-hourglass-half"></i> Idade</h3>
+  {{#if idade.lb}}
+  <p class="t20g-apoio">Envelhecimento do Livro Básico (p. 108): a partir de maduro (45 anos), o personagem perde atributos físicos e ganha mentais.
+    Raças longevas multiplicam essas idades. Digite a idade em anos para a faixa ser escolhida pela raça, ou escolha a faixa direto.</p>
+  {{else}}
   <p class="t20g-apoio">Regra opcional de Idades Variadas (Heróis de Arton, p. 288). Jovem é a idade padrão e não muda nada.
     Digite a idade em anos para a faixa ser escolhida pela raça, ou escolha a faixa direto.</p>
+  {{/if}}
   <div class="t20g-cc-idade-campos">
     <label>Anos <input type="number" min="1" class="t20g-campo" data-campo="idadeAnos" value="{{idade.anos}}" placeholder="—"></label>
     <label>Faixa <select class="t20g-campo" data-campo="idadeFaixa">

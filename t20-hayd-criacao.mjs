@@ -85,6 +85,16 @@ Hooks.once('init', () => {
     scope: 'world', config: true, type: String, default: '4d6'
   });
 
+  game.settings.register(MODULE_ID, 'criacaoIdadeRegra', {
+    name: 'Regra de idade',
+    hint: 'Livro Básico (p. 108): maduro e velho trocam atributos físicos por mentais. Heróis de Arton (p. 288): Idades Variadas, com faixas, níveis extras e complicações de idade.',
+    scope: 'world', config: true, type: String, default: 'hda',
+    choices: {
+      hda: 'Idades Variadas (Heróis de Arton)',
+      lb: 'Envelhecimento (Livro Básico)'
+    }
+  });
+
   game.settings.registerMenu(MODULE_ID, 'criacaoFontesMenu', {
     name: 'Fontes do Assistente de Criação',
     label: 'Escolher fontes',

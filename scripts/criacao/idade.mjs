@@ -51,9 +51,15 @@ export function multiplicadorDaRaca(nomeDaRaca = '') {
 }
 
 /** Faixa etária de uma idade em anos, para a raça. */
-export function faixaPorIdade(anos, nomeDaRaca = '') {
+export function faixaPorIdade(anos, nomeDaRaca = '', regra = 'hda') {
   const idade = Number(anos);
   if (!Number.isFinite(idade) || idade <= 0) return null;
+  if (regra === 'lb') {
+    const mult = multiplicadorLB(nomeDaRaca);
+    let escolhida = FAIXAS_LB[0];
+    for (const f of FAIXAS_LB) if (idade >= f.de * mult) escolhida = f;
+    return escolhida.id;
+  }
   const { todas, adulto } = multiplicadorDaRaca(nomeDaRaca);
   const limite = (f) => (['adulto', 'maduro', 'velho', 'anciao'].includes(f.id) ? f.de * adulto : f.de * todas);
   let escolhida = FAIXAS_ETARIAS[0];
@@ -61,8 +67,37 @@ export function faixaPorIdade(anos, nomeDaRaca = '') {
   return escolhida.id;
 }
 
-export function faixa(id) {
-  return FAIXAS_ETARIAS.find((f) => f.id === id) ?? FAIXAS_ETARIAS.find((f) => f.id === 'jovem');
+/**
+ * Envelhecimento do Livro Básico (p. 108), a alternativa às Idades Variadas:
+ * só troca atributos físicos por mentais, sem complicações nem níveis extras.
+ * Os modificadores são cumulativos (velho = For/Des/Con −3, Int/Sab/Car +2).
+ */
+export const FAIXAS_LB = [
+  { id: 'jovem', rotulo: 'Jovem', de: 0, ate: 44, atributos: {}, niveis: 0, complicacoes: 0, especiais: [] },
+  {
+    id: 'maduro', rotulo: 'Maduro', de: 45, ate: 69, atributos: { for: -1, des: -1, con: -1, int: 1, sab: 1, car: 1 },
+    niveis: 0, complicacoes: 0, especiais: ['Envelhecimento (Livro Básico, p. 108).']
+  },
+  {
+    id: 'velho', rotulo: 'Velho', de: 70, ate: Infinity, atributos: { for: -3, des: -3, con: -3, int: 2, sab: 2, car: 2 },
+    niveis: 0, complicacoes: 0, especiais: ['Envelhecimento (Livro Básico, p. 108). Longevidade máxima: 70 + 2d20 anos.']
+  }
+];
+
+/** Regras de idade: 'hda' (Idades Variadas, Heróis de Arton) ou 'lb' (Envelhecimento, Livro Básico). */
+export const faixasDaRegra = (regra = 'hda') => (regra === 'lb' ? FAIXAS_LB : FAIXAS_ETARIAS);
+
+/** Raças longevas do Livro Básico (p. 108): categorias de envelhecimento x2 ou x5. */
+function multiplicadorLB(nomeDaRaca = '') {
+  const nome = String(nomeDaRaca);
+  if (/\b(an[aã]o|an[oõ]es|qareen)/i.test(nome)) return 2;
+  if (/\b(dahllan|elf[oa]s?\b|golem|osteon|s[ií]lfide)/i.test(nome) && !/meio-elf/i.test(nome)) return 5;
+  return 1;
+}
+
+export function faixa(id, regra = 'hda') {
+  const lista = faixasDaRegra(regra);
+  return lista.find((f) => f.id === id) ?? lista.find((f) => f.id === 'jovem');
 }
 
 const M = (key, value) => ({ key, mode: 2, value: String(value), priority: 20 });
@@ -95,16 +130,18 @@ export const COMPLICACOES_IDADE = [
 ];
 
 /** Quantas complicações de idade a faixa pede (adulto: só se quiser o poder extra). */
-export function complicacoesExigidas(idFaixa, jaViCoisas = false) {
-  const f = faixa(idFaixa);
+export function complicacoesExigidas(idFaixa, jaViCoisas = false, regra = 'hda') {
+  const f = faixa(idFaixa, regra);
   return f.complicacoes + (jaViCoisas ? (f.complicacoesOpcionais ?? 0) : 0);
 }
 
 const TAMANHOS = ['min', 'peq', 'med', 'gra', 'eno', 'col'];
 
 /** Efeitos ativos da faixa e das complicações escolhidas. */
-export function efeitosDaIdade({ faixaId, complicacoes = [], tamanho = 'med' }) {
-  const f = faixa(faixaId);
+export function efeitosDaIdade({ faixaId, complicacoes = [], tamanho = 'med', regra = 'hda' }) {
+  const f = faixa(faixaId, regra);
+  // Livro Básico: só os atributos; complicações de idade não existem nessa regra.
+  if (regra === 'lb') complicacoes = [];
   const efeitos = [];
   const mudancas = Object.entries(f.atributos).map(([atr, v]) => M(`system.atributos.${atr}.value`, v));
   if (f.id === 'crianca') {
