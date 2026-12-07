@@ -14,14 +14,14 @@
     <label>Faixa <select class="t20g-campo" data-campo="idadeFaixa">
       {{#each idade.faixas}}<option value="{{id}}" {{#if sel}}selected{{/if}}>{{rotulo}}</option>{{/each}}
     </select></label>
-    {{#if idade.adulto}}<label><input type="checkbox" class="t20g-campo" data-campo="idadeJaVi" {{#if idade.jaViCoisas}}checked{{/if}}> Já Vi Coisas (poder geral extra e uma complicação)</label>{{/if}}
+    {{#if idade.adulto}}<label class="t20g-cc-idade-check"><input type="checkbox" data-campo="idadeJaVi" {{#if idade.jaViCoisas}}checked{{/if}}> Já Vi Coisas (poder geral extra e uma complicação)</label>{{/if}}
   </div>
   {{#if idade.efeitos.length}}<ul class="t20g-cc-idade-efeitos">{{#each idade.efeitos}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
   {{#if idade.complicacoes.length}}
   <p class="t20g-apoio">Complicações de idade: {{idade.marcadas}} de {{idade.exigidas}}. Os efeitos se acumulam.</p>
   <div class="t20g-cc-idade-lista">
     {{#each idade.complicacoes}}
-    <label data-tooltip="{{texto}}"><input type="checkbox" class="t20g-campo" data-campo="idadeComplicacao" value="{{id}}" {{#if sel}}checked{{/if}}> {{nome}}</label>
+    <label class="t20g-cc-idade-check" data-tooltip="{{texto}}"><input type="checkbox" data-campo="idadeComplicacao" value="{{id}}" {{#if sel}}checked{{/if}}> {{nome}}</label>
     {{/each}}
   </div>
   {{/if}}
