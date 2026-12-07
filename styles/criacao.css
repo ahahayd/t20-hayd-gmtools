@@ -2010,8 +2010,21 @@ a.header-button.t20g-cc-header { animation: t20g-atr-pulso 1.6s ease-in-out infi
 .t20g-criacao.t20g-ui .t20g-cc .t20g-nv-obtido-selo-tirar:hover { background: var(--t20g-s3); color: var(--t20g-ink); }
 
 /* Idades Variadas na etapa Complicação. */
-.t20g-cc-idade-campos { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.t20g-cc-idade-campos { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 8px 0; }
+.t20g-cc-idade-campos > label { display: inline-flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
 .t20g-cc-idade-campos input[type=number] { width: 5em; }
+.t20g-cc-idade-campos select { width: auto; }
 .t20g-cc-idade-efeitos { margin: 6px 0; padding-left: 18px; }
-.t20g-cc-idade-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 10px; }
-.t20g-cc-idade-lista label { display: flex; align-items: center; gap: 4px; }
+.t20g-cc-idade-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-top: 6px; }
+.t20g-cc-idade-lista label {
+  display: flex; align-items: center; gap: 8px; margin: 0;
+  min-height: 34px; padding: 4px 10px; border-radius: var(--t20g-r1, 6px);
+  background: var(--t20g-s1); border: 1px solid var(--t20g-line);
+  cursor: pointer; line-height: 1.2;
+}
+.t20g-cc-idade-lista label:hover { border-color: var(--t20g-accent); }
+.t20g-cc-idade-lista label:has(input:checked) { border-color: var(--t20g-accent); background: color-mix(in srgb, var(--t20g-accent) 14%, var(--t20g-s1)); }
+/* Caixas pequenas e alinhadas: o estilo de campo (.t20g-campo) deixava os quadrados enormes. */
+.t20g-criacao.t20g-ui .t20g-cc .t20g-cc-idade input[type=checkbox] {
+  flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0;
+}
