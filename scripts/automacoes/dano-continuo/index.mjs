@@ -319,7 +319,10 @@ export async function rolar(ator, id) {
 
   let roll;
   try {
-    roll = await new Roll(formula, {}, { type: 'damage', title: inst.rotulo }).evaluate();
+    // Sem `title`: o sistema acha a rolagem pelo título do bloco .roll, que numa
+    // rolagem comum do chat vem vazio. Com título, a busca falha e ele aplica o
+    // total só com a RD geral, ignorando a RD do tipo (ácido, fogo...).
+    roll = await new Roll(formula, {}, { type: 'damage' }).evaluate();
   } catch (err) {
     console.error(`${MODULE_ID} | Dano contínuo: fórmula inválida`, formula, err);
     return ui.notifications.error(`${inst.rotulo}: a fórmula "${formula}" não pôde ser rolada.`);

@@ -364,7 +364,8 @@ async function rolarDanoDoPerigo(perigo, dano) {
   const nome = dano.nome || perigo?.name || '';
   const tipo = tiposDeDano().find((tp) => tp.chave === dano.tipo)?.rotulo;
   let rolagem;
-  try { rolagem = await new Roll(formulaComTipo(dano.formula, dano.tipo), {}, { type: 'damage', title: nome }).evaluate(); }
+  // Sem `title`: com ele o sistema não acha a rolagem ao aplicar e ignora a RD do tipo.
+  try { rolagem = await new Roll(formulaComTipo(dano.formula, dano.tipo), {}, { type: 'damage' }).evaluate(); }
   catch { return ui.notifications.warn(t('PerigoDanoFormulaInvalida', { formula: dano.formula })); }
   await rolagem.toMessage({
     speaker: perigo ? ChatMessage.getSpeaker({ actor: perigo }) : ChatMessage.getSpeaker(),
