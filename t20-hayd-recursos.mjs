@@ -2,7 +2,7 @@
  * T20 Hayd GMTools | Extrair recursos de criaturas
  *
  * Botão "Extrair recursos" na linha Tesouro da ficha de ameaças (a do sistema
- * e a Ficha de Ameaça da UI) e no HUD do token (só Mestre). A janela mostra o
+ * e a Ficha de Ameaça da UI) (só Mestre). A janela mostra o
  * que a criatura pode render: o recurso natural pela Tabela 3-5 (Ameaças de
  * Arton, p. 401), escolhido ou sorteado, e os recursos especiais escritos na
  * ficha ("(CD 17 para extrair)").
@@ -302,7 +302,7 @@ Hooks.once('ready', () => {
   });
 });
 
-/* ─── Botões: linha Tesouro das fichas e HUD ─────────────────────────────── */
+/* ─── Botões: linha Tesouro das fichas ──────────────────────────────────── */
 
 function botaoDeExtrair(criatura, classe) {
   const feito = !!criatura.getFlag(MODULE_ID, FLAG);
@@ -351,32 +351,6 @@ function aoRenderizarFicha(app, html) {
 
 Hooks.on('renderActorSheet', aoRenderizarFicha);
 Hooks.on('renderActorSheetV2', aoRenderizarFicha);
-
-Hooks.on('renderTokenHUD', (hud, html) => {
-  if (!ativo() || !game.user.isGM) return;
-  const criatura = hud?.document?.actor;
-  const el = html?.querySelector ? html : (html?.[0] ?? null);
-  const coluna = el?.querySelector('.col.left');
-  if (criatura?.type !== 'npc' || !coluna || coluna.querySelector('.t20g-hud-recursos')) return;
-  const feito = !!criatura.getFlag(MODULE_ID, FLAG);
-  const botao = document.createElement('button');
-  botao.type = 'button';
-  botao.className = `control-icon t20g-hud-recursos${feito ? ' active' : ''}`;
-  botao.innerHTML = '<i class="fa-solid fa-scissors" inert></i>';
-  botao.dataset.tooltip = t(feito ? 'RecursoHudFeito' : 'RecursoHud');
-  botao.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    abrirExtracao(criatura).catch((err) => console.error(`${MODULE_ID} | Extrair recursos`, err));
-  });
-  botao.addEventListener('contextmenu', async (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    await criatura.unsetFlag(MODULE_ID, FLAG);
-    hud.render();
-  });
-  coluna.appendChild(botao);
-});
 
 Hooks.once('init', () => {
   game.settings.register(MODULE_ID, SETTING, {
