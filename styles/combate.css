@@ -298,6 +298,15 @@ select.t20g-mirado-parte option:hover, select.t20g-mirado-parte option:checked, 
   margin: 0 0 0 auto; padding: 2px 9px; line-height: 1.5; font-size: 0.85em; white-space: nowrap;
 }
 .t20g-recurso-ficha.feito { opacity: 0.6; }
+/* Na ficha de ameaça do hayd-ui os botões genéricos não ganham cor: segue o .ha-botao-automacoes. */
+.hayd-ameaca .ha-ficha .t20g-recurso-ficha-ui {
+  color: var(--ha-texto);
+  background: linear-gradient(180deg, var(--ha-acento-bg-forte), var(--ha-acento-bg));
+  border: 1px solid var(--ha-acento-borda);
+  clip-path: var(--ha-chanfro-sm);
+  cursor: pointer;
+}
+.hayd-ameaca .ha-ficha .t20g-recurso-ficha-ui:hover { background: var(--ha-acento); color: var(--ha-sobre-acento); }
 .t20g-recurso-cartao-resumo { display: flex; align-items: baseline; gap: 8px; }
 .t20g-recurso-cd { font-size: 0.85em; opacity: 0.7; }
 .t20g-recurso-cartao-acao { display: flex; gap: 6px; align-items: center; }
