@@ -162,7 +162,25 @@ function tipoDeDano(rolls) {
 function multiplicadorDoItem(message) {
   const ator = ChatMessage.getSpeakerActor(message.speaker);
   const id = String(message.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
-  return Number(ator?.items?.get(id)?.system?.criticoX) || 2;
+  const item = ator?.items?.get(id);
+  let mult = Number(item?.system?.criticoX) || 2;
+  // Efeitos de uso aplicados no ataque (ex.: aprimoramento Maciço, +1 no multiplicador).
+  const usados = message.flags?.tormenta20?.onUseEffects ?? [];
+  if (!item || !usados.length) return mult;
+  for (const ef of [...(item.effects ?? []), ...(ator.effects ?? [])]) {
+    const changes = (ef.changes ?? []).filter((ch) => ch.key === 'criticoX');
+    if (!changes.length) continue;
+    const nomes = [`${item.name} - ${ef.name}`, ef.name, ef.sourceName];
+    const uso = usados.find((u) => nomes.includes(u.description));
+    if (!uso) continue;
+    const qtd = Number(uso.qty) || 1;
+    for (const ch of changes) {
+      const v = String(ch.value ?? '').trim();
+      if (v.startsWith('=')) mult = Number(v.slice(1)) || mult;
+      else mult += (Number(v) || 0) * qtd;
+    }
+  }
+  return mult;
 }
 
 Hooks.on('preCreateChatMessage', (message) => {
