@@ -29,6 +29,8 @@ import './t20-hayd-regras-opcionais.mjs';
 import './t20-hayd-fortificacao.mjs';
 // Aviso de limite de PM na janela de uso. Mesmo motivo acima.
 import './t20-hayd-limite-pm.mjs';
+// Aviso "Nenhum alvo marcado" na janela de uso de arma.
+import './t20-hayd-aviso-alvo.mjs';
 // Aba Tormenta 20 na configuração da cena (terrenos, Área de Tormenta). Mesmo motivo acima.
 import './t20-hayd-cena.mjs';
 // Regras de morte opcionais (lesões, Morte Alternativa, Desafiando a Morte). Mesmo motivo acima.
@@ -783,19 +785,20 @@ async function substituicoesDeDanoPorCritico(message, index, novaAtaque, ataqueO
  * Rerola a rolagem de índice `index`: mesma fórmula e bônus, dados novos, sem
  * gastar mana novamente. Símbolo de rerolagem (⟳).
  */
-async function rerolarResultado(message, index) {
+async function rerolarResultado(message, index, { indicador, flags } = {}) {
   const original = message?.rolls?.[index];
-  if (!original || typeof original.reroll !== 'function') return;
+  if (!original || typeof original.reroll !== 'function') return null;
   const totalAnterior = original.total;
   const nova = await original.reroll();
   const subs = [{
-    index, nova, totalAnterior, animar: true,
-    indicador: { icone: 'fa-rotate', dica: game.i18n.localize('T20HaydGMTools.TipRerolled') },
+    index, nova, totalAnterior, animar: true, flags,
+    indicador: indicador ?? { icone: 'fa-rotate', dica: game.i18n.localize('T20HaydGMTools.TipRerolled') },
     classesTotal: classesDeDestaqueAtaque(message, nova)
   }];
   // Se o ataque virou/deixou de ser crítico, recalcula o dano automaticamente.
   subs.push(...await substituicoesDeDanoPorCritico(message, index, nova, original));
   await aplicarNovasRolagens(message, subs);
+  return { nova, totalAnterior };
 }
 
 /**
@@ -1355,6 +1358,8 @@ Hooks.once('init', () => {
   game.settings.register(MODULE_ID, 'metagameMigrado', {
     scope: 'world', config: false, type: Boolean, default: false
   });
+  const mod = game.modules.get(MODULE_ID);
+  if (mod) mod.api = { ...(mod.api ?? {}), rerolagem: { rerolar: rerolarResultado } };
   console.log(`T20 Hayd GMTools | v${game.modules.get(MODULE_ID)?.version ?? '?'} inicializado`);
 });
 

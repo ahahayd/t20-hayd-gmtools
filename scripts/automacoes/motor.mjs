@@ -190,7 +190,8 @@ async function sincronizarEfeito(item) {
  */
 async function ajustarContador(item, delta) {
   const def = definicaoDe(item);
-  if (!def?.contador) return;
+  // Ações com teto por cena usam o contador só para guardar a contagem: zerar pode
+  if (!def?.contador && !(delta === null && def?.acao?.limiteCena)) return;
 
   const atual = valorContador(item);
   let novo;
@@ -524,26 +525,84 @@ async function executarAcao(item) {
   const pv = recuperar('pv', def.acao.pv);
   const pm = recuperar('pm', def.acao.pm);
 
+  // PM temporários não têm máximo na ficha; o teto, quando existe, é por cena
+  // (Golpe Mágico) e a contagem fica no contador do próprio item.
+  let pmTemp = 0;
+  let limite = null;
+  let naCena = 0;
+  if (def.acao.pmTemp) {
+    pmTemp = def.acao.pmTemp;
+    if (def.acao.limiteCena) {
+      limite = limiteDaAcao(item);
+      naCena = valorContador(item);
+      pmTemp = Math.max(0, Math.min(pmTemp, limite - naCena));
+    }
+  }
+
   const update = {};
   if (pv.ganho) update['system.attributes.pv.value'] = pv.novo;
   if (pm.ganho) update['system.attributes.pm.value'] = pm.novo;
+  if (pmTemp) update['system.attributes.pm.temp'] = (Number(attrs.pm?.temp) || 0) + pmTemp;
   if (Object.keys(update).length) await ator.update(update);
+  if (pmTemp && limite !== null) {
+    naCena += pmTemp;
+    await item.setFlag(MODULE_ID, FLAG_CONTADOR, naCena);
+  }
 
-  const partes = [];
-  if (def.acao.pv) partes.push(`<b>${pv.ganho}</b> PV`);
-  if (def.acao.pm) partes.push(`<b>${pm.ganho}</b> PM`);
-  const nada = !pv.ganho && !pm.ganho;
+  let texto;
+  if (def.acao.pmTemp) {
+    texto = pmTemp
+      ? game.i18n.format('T20HaydGMTools.AutoRecebeuPmTemp', {
+        ator: ator.name,
+        valor: pmTemp,
+        poder: item.name,
+        cena: limite !== null
+          ? ` (${game.i18n.format('T20HaydGMTools.AutoPmTempNaCena', { atual: naCena, limite })})`
+          : ''
+      })
+      : game.i18n.format('T20HaydGMTools.AutoPmTempNoLimite', { ator: ator.name, poder: item.name, limite });
+  } else {
+    const partes = [];
+    if (def.acao.pv) partes.push(`<b>${pv.ganho}</b> PV`);
+    if (def.acao.pm) partes.push(`<b>${pm.ganho}</b> PM`);
+    const nada = !pv.ganho && !pm.ganho;
+    texto = game.i18n.format(nada ? 'T20HaydGMTools.AutoRecuperouNada' : 'T20HaydGMTools.AutoRecuperou', {
+      ator: ator.name,
+      valores: partes.join(' e '),
+      poder: item.name
+    });
+  }
 
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor: ator }),
     content: `<div class="t20g-auto-chat">
       <i class="${def.icone ?? 'fa-solid fa-bolt'}"></i>
-      ${game.i18n.format(nada ? 'T20HaydGMTools.AutoRecuperouNada' : 'T20HaydGMTools.AutoRecuperou', {
-        ator: ator.name,
-        valores: partes.join(' e '),
-        poder: item.name
-      })}
+      ${texto}
     </div>`
+  });
+}
+
+/** Limite manual do teto por cena (0 = automático), gravado no poder. */
+const FLAG_LIMITE_ACAO = 'limiteCena';
+
+function limiteManualDaAcao(item) {
+  return Math.max(0, Math.trunc(Number(item?.getFlag?.(MODULE_ID, FLAG_LIMITE_ACAO)) || 0));
+}
+
+/** Teto por cena: o valor manual de Gerenciar automações ou o automático do catálogo. */
+function limiteDaAcao(item) {
+  const def = definicaoDe(item);
+  if (!def?.acao?.limiteCena) return null;
+  return limiteManualDaAcao(item) || def.acao.limiteCena(item.actor);
+}
+
+/** Texto "x/limite PM nesta cena" das ações com teto por cena. */
+function resumoPmTempCena(item) {
+  const limite = limiteDaAcao(item);
+  if (limite === null) return null;
+  return game.i18n.format('T20HaydGMTools.AutoPmTempNaCena', {
+    atual: valorContador(item),
+    limite
   });
 }
 
@@ -4038,6 +4097,32 @@ function gruposDoPainelContadores(ator) {
     });
   }
 
+  // Ações com teto por cena (Golpe Mágico): limite manual e contagem da cena.
+  // O limite automático vem das classes; quem pegou o poder por outra fonte
+  // (ou tem homebrew) define o valor aqui.
+  for (const item of ator?.items ?? []) {
+    const def = definicaoDe(item);
+    if (!def?.acao?.limiteCena) continue;
+    const automatico = def.acao.limiteCena(ator);
+    grupos.push({
+      titulo: item.name,
+      linhas: [
+        {
+          tipo: 'acao-limite', chave: item.id, icone: 'fa-solid fa-layer-group',
+          nome: game.i18n.localize('T20HaydGMTools.AcaoLimiteCena'),
+          detalhe: game.i18n.format('T20HaydGMTools.AcaoLimiteCenaDica', { valor: automatico }),
+          valor: limiteManualDaAcao(item), max: null
+        },
+        {
+          tipo: 'acao-cena', chave: item.id, icone: def.icone,
+          nome: game.i18n.localize('T20HaydGMTools.AcaoGanhoCena'),
+          detalhe: game.i18n.format('T20HaydGMTools.ContadoresLimite', { valor: limiteDaAcao(item) }),
+          valor: valorContador(item), max: null
+        }
+      ]
+    });
+  }
+
   return grupos;
 }
 
@@ -4152,6 +4237,14 @@ async function aplicarEdicoesPainelContadores(ator, edicoes) {
     } else if (edicao.tipo.startsWith('marca-')) {
       const item = ator.items.get(edicao.chave);
       if (item) mudou = await definirConfigMarca(item, edicao.tipo, edicao.valor);
+    } else if (edicao.tipo === 'acao-limite' || edicao.tipo === 'acao-cena') {
+      const item = ator.items.get(edicao.chave);
+      if (item) {
+        await item.setFlag(MODULE_ID,
+          edicao.tipo === 'acao-limite' ? FLAG_LIMITE_ACAO : FLAG_CONTADOR, edicao.valor);
+        atualizarRotulos(item);
+        mudou = true;
+      }
     }
     if (mudou) total++;
   }
@@ -4324,6 +4417,14 @@ function montarBarra(item, { completo }) {
     rotulo.appendChild(numero);
   }
 
+  const pmTempCena = resumoPmTempCena(item);
+  if (pmTempCena) {
+    rotulo.append(': ');
+    const numero = document.createElement('b');
+    numero.textContent = pmTempCena;
+    rotulo.appendChild(numero);
+  }
+
   if (def.grimorio) {
     const r = grimorio.resumo(item.actor);
     if (r) {
@@ -4390,6 +4491,12 @@ function montarBarra(item, { completo }) {
     const botao = criarBotao(item, 'executar', def.acao.icone ?? 'fa-solid fa-bolt', def.acao.rotulo, { largo: true });
     botao.append(` ${def.acao.rotulo}`);
     linha.appendChild(botao);
+    // Teto por cena: o cartão do próprio poder ganha o botão de zerar a contagem
+    if (completo && def.acao.limiteCena) {
+      linha.appendChild(
+        criarBotao(item, 'zerar', 'fa-rotate-left', game.i18n.localize('T20HaydGMTools.AutoZerar'))
+      );
+    }
   } else if (def.escriba) {
     const botao = criarBotao(item, 'escriba', def.icone, null, { largo: true });
     botao.append(' Aprender magias');
@@ -4466,6 +4573,9 @@ export function injetarControlesAutomacao(message, html) {
     if (def.escriba && !ehOProprioItem) continue;
     if (def.grimorio && !ehOProprioItem) continue;
     if (!ehAtaque && !ehOProprioItem) continue;
+    // Golpe Mágico, Iluminação: só ataques corpo a corpo
+    if (def.acao?.corpoACorpo && !ehOProprioItem
+      && itemDoCard?.type === 'arma' && itemDoCard.system?.proposito === 'ranged') continue;
     card.appendChild(montarBarra(item, { completo: ehOProprioItem }));
   }
 
@@ -4677,6 +4787,16 @@ function atualizarRotulos(item) {
   const def = definicaoDe(item);
   // A barra do Golpe Pessoal mostra o dado do Sequencial, não um "+N"
   if (def?.golpe) return atualizarBarrasGolpe(item);
+  // Golpe Mágico: repinta o "x/limite PM nesta cena"
+  const pmTempCena = resumoPmTempCena(item);
+  if (pmTempCena) {
+    const seletorAcao = `.t20g-contador-barra[data-item-id="${CSS.escape(item.id)}"]`;
+    for (const barra of document.querySelectorAll(seletorAcao)) {
+      const alvo = barra.querySelector('.t20g-auto-rotulo b');
+      if (alvo) alvo.textContent = pmTempCena;
+    }
+    return;
+  }
   // Só contadores têm "+N" para repintar. Sem esta guarda, um item de outra
   // automação (Estudo, por exemplo) sobrescreveria o próprio valor com "+0".
   if (!def?.contador) return;
@@ -4780,7 +4900,7 @@ function contadoresAcesos() {
       const def = definicaoDe(item);
       if (!def || valorContador(item) <= 0) continue;
       // O Sequencial do Golpe Pessoal também dura até o fim da cena
-      if (def.contador || (def.golpe && temSequencial(item))) acesos.push({ ator, item });
+      if (def.contador || def.acao?.limiteCena || (def.golpe && temSequencial(item))) acesos.push({ ator, item });
     }
   }
   return acesos;
@@ -4830,7 +4950,7 @@ async function sugerirZerarContadores(motivo, contexto = {}) {
     ...acesos.map(({ ator, item }) => {
       const valor = definicaoDe(item)?.golpe
         ? `Sequencial +${passoSequencial(item)}`
-        : `+${valorContador(item)}`;
+        : (resumoPmTempCena(item) ?? `+${valorContador(item)}`);
       return `<li><b>${ator.name}</b> — ${item.name}: <b>${valor}</b></li>`;
     }),
     ...combinacoes.map(({ ator, oponente, valor }) =>
@@ -5014,9 +5134,11 @@ function paginaDaAutomacao(def) {
     if (def.acao.pm) ganhos.push(`<b>${def.acao.pm} PM</b>`);
     comoFunciona = `
       <ul>
-        <li>Botão <b>${def.acao.rotulo}</b> nos cartões de ataque e no cartão do poder.</li>
+        <li>Botão <b>${def.acao.rotulo}</b> nos cartões de ataque${def.acao.corpoACorpo ? ' corpo a corpo' : ''} e no cartão do poder.</li>
         ${ganhos.length ? `<li>Recupera ${ganhos.join(' e ')}.</li>` : ''}
-        <li>A recuperação é anunciada no chat.</li>
+        ${def.acao.pmTemp ? `<li>Soma <b>${def.acao.pmTemp} PM temporários</b> aos que a ficha já tem.</li>` : ''}
+        ${def.acao.limiteCena ? `<li>Limite por cena: ${def.acao.limiteTexto ?? 'sem limite'}. No fim do encontro sai um aviso no chat com um botão para zerar a contagem.</li>` : ''}
+        <li>O ganho é anunciado no chat.</li>
       </ul>`;
   } else if (def.distribuicao) {
     const d = def.distribuicao;
@@ -5305,6 +5427,7 @@ function paginaOutrasAutomacoes() {
 const CATEGORIAS = [
   { id: 'arcanista', rotulo: 'T20HaydGMTools.DiarioCatArcanista' },
   { id: 'barbaro', rotulo: 'T20HaydGMTools.DiarioCatBarbaro' },
+  { id: 'bardo', rotulo: 'T20HaydGMTools.DiarioCatBardo' },
   { id: 'cacador', rotulo: 'T20HaydGMTools.DiarioCatCacador' },
   { id: 'guerreiro', rotulo: 'T20HaydGMTools.DiarioCatGuerreiro' },
   { id: 'inventor', rotulo: 'T20HaydGMTools.DiarioCatInventor' },

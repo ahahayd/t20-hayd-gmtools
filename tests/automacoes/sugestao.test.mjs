@@ -62,7 +62,7 @@ test('a lista de origem é respeitada (magia não vira sugestão de poder)', () 
 });
 
 test('todas as automações têm categoria conhecida', () => {
-  const validas = new Set(['barbaro', 'cacador', 'guerreiro', 'inventor', 'lutador', 'paladino', 'arcanista', 'combate', 'magia', 'consumivel', 'outras']);
+  const validas = new Set(['barbaro', 'bardo', 'cacador', 'guerreiro', 'inventor', 'lutador', 'paladino', 'arcanista', 'combate', 'magia', 'consumivel', 'outras']);
   for (const a of catalogo) {
     assert.ok(validas.has(a.categoria), `${a.nome} está sem categoria válida: ${a.categoria}`);
   }

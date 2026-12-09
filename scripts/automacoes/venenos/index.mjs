@@ -171,16 +171,40 @@ function marcarCartao(message) {
   const ator = ChatMessage.getSpeakerActor(message.speaker)
     ?? game.actors.get(conteudo.match(/data-actor-id="([^"]+)"/)?.[1]);
   const item = ator?.items?.get(itemId);
-  if (!definicaoDe(item)?.veneno) return;
-  const config = configDe(item);
-  if (!configValida(config)) return;
-  message.updateSource({
-    [`flags.${MODULE_ID}.${FLAG_CARTAO}`]: { ...config, nome: item.name, img: item.img }
-  });
+  const config = definicaoDe(item)?.veneno ? configDe(item) : null;
+  if (config && configValida(config)) {
+    message.updateSource({
+      [`flags.${MODULE_ID}.${FLAG_CARTAO}`]: { ...config, nome: item.name, img: item.img }
+    });
+    return;
+  }
+  if (temEncantoVenenosa(item)) {
+    message.updateSource({
+      [`flags.${MODULE_ID}.${FLAG_CARTAO}`]: { ...VENENOSA, nome: `${item.name} (Venenosa)`, img: item.img }
+    });
+  }
 }
 
-/** Rótulo do botão: "Sucesso: 1d6 por 2 rodadas". */
-function textoDoBotao(resultado, dados) {
+/**
+ * Encanto Venenosa (T20 p.336), posto na arma pelo t20-hayd-itens: 2 PM e,
+ * se acertar, 1d12 de perda de PV por rodada durante 3 rodadas. Não tem
+ * teste de resistência, então o cartão mostra um botão só.
+ */
+const VENENOSA = {
+  sucesso: { dano: '', rodadas: 0 },
+  falha: { dano: '1d12', rodadas: 3 },
+  ignoraImunidade: false,
+  unico: true
+};
+
+function temEncantoVenenosa(item) {
+  const encantos = item?.getFlag?.('t20-hayd-itens', 'encantos');
+  return Array.isArray(encantos) && encantos.some((e) => e?.key === 'venenosa' && !e.desativada);
+}
+
+/** Rótulo do botão: "Sucesso: 1d6 por 2 rodadas"; sem teste, "Envenenar: ...". */
+function textoDoBotao(resultado, dados, unico = false) {
+  if (unico) return t('VenenoBotaoUnico', { dano: dados.dano, duracao: textoRodadas(dados.rodadas) });
   return t(resultado === 'sucesso' ? 'VenenoBotaoSucesso' : 'VenenoBotaoFalha', {
     dano: dados.dano, duracao: textoRodadas(dados.rodadas)
   });
@@ -201,7 +225,7 @@ function injetarBotoes(message, container) {
     const linha = document.createElement('div');
     linha.className = 't20g-auto-linha';
     const botao = criarBotao(null, 'veneno', ICONES[resultado], t('VenenoBotaoDica'), { largo: true });
-    botao.append(` ${textoDoBotao(resultado, dados)}`);
+    botao.append(` ${textoDoBotao(resultado, dados, !!veneno.unico)}`);
     botao.addEventListener('click', async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();

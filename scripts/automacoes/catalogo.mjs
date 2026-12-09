@@ -252,6 +252,27 @@ export const AUTOMACOES = {
     auraModificador: { cura: { fixo: 5, atributo: 'car' } }
   },
 
+  'julgamento-divino-iluminacao': {
+    categoria: 'paladino',
+    nome: 'Julgamento Divino: Iluminação',
+    fonte: 'Livro Básico',
+    icone: 'fa-solid fa-hand-sparkles',
+    tipos: ['poder'],
+    resumo:
+      'Você pode marcar um inimigo em alcance curto. Quando acerta um ataque corpo a corpo '
+      + 'nesse inimigo, você recebe 2 PM temporários. Você só pode proferir este julgamento '
+      + 'uma vez por cena.',
+    comoUsar:
+      'Role o poder para proferir o julgamento. Cada vez que acertar um ataque corpo a corpo no '
+      + 'inimigo marcado, use <b>Receber 2 PM temporários</b> no cartão do ataque.',
+    acao: {
+      rotulo: 'Receber 2 PM temporários',
+      icone: 'fa-solid fa-hand-sparkles',
+      pmTemp: 2,
+      corpoACorpo: true
+    }
+  },
+
   'sede-sanguinaria': {
     categoria: 'barbaro',
     nome: 'Sede Sanguinária',
@@ -267,6 +288,41 @@ export const AUTOMACOES = {
       icone: 'fa-solid fa-heart-pulse',
       pv: 10,
       pm: 2
+    }
+  },
+
+  'golpe-magico': {
+    categoria: 'bardo',
+    nome: 'Golpe Mágico',
+    fonte: 'Livro Básico',
+    icone: 'fa-solid fa-wand-sparkles',
+    tipos: ['poder'],
+    resumo:
+      'Enquanto estiver sob efeito de Inspiração, sempre que você acertar um ataque corpo a '
+      + 'corpo em um inimigo, recebe 2 PM temporários cumulativos. Você pode ganhar um máximo '
+      + 'de PM temporários por cena igual ao seu nível. Esses pontos temporários desaparecem '
+      + 'no final da cena. Pré-requisito: Esgrima Mágica.',
+    comoUsar:
+      'Com a Inspiração ativa, ao acertar um ataque corpo a corpo num inimigo, use <b>Receber 2 '
+      + 'PM temporários</b> no cartão do ataque. O módulo conta quanto já entrou na cena e para '
+      + 'no limite (seus níveis de bardo ou magimarcialista); o aviso de fim de cena zera a '
+      + 'contagem. Pegou o poder por outra fonte? Ajuste o limite em <b>Gerenciar automações</b>.',
+    acao: {
+      rotulo: 'Receber 2 PM temporários',
+      icone: 'fa-solid fa-wand-sparkles',
+      pmTemp: 2,
+      corpoACorpo: true,
+      // Teto automático de PM temporários por cena: níveis de bardo e de
+      // magimarcialista; sem nenhuma das duas, o nível total. Gerenciar
+      // automações aceita um valor manual por cima (motor.mjs → limiteDaAcao).
+      limiteCena: (ator) => {
+        const daClasse = (ator?.items ?? [])
+          .filter((i) => i.type === 'classe' && /^(bardo|magimarcialista)/.test(
+            String(i.name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()))
+          .reduce((soma, i) => soma + (Number(i.system?.niveis) || 0), 0);
+        return daClasse || Number(ator?.system?.attributes?.nivel?.value) || 1;
+      },
+      limiteTexto: 'seus níveis de bardo ou magimarcialista (ajustável em Gerenciar automações)'
     }
   },
 
