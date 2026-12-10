@@ -181,6 +181,24 @@ test('a correção retroativa tem um dono só, e não depende de quem clicou', (
   assert.match(hooks, /s\.corrigirRetroativasDoAtor\(ator\)/);
 });
 
+test('a correção retroativa sobrevive à limpeza dos "+ 0"', () => {
+  // A limpeza dos "+ 0" (ligada por padrão) apagava o marcador da contagem 0
+  // e a Boca do Estômago nunca mais somava a contagem no dano. Com valor 0 o
+  // termo volta no fim; com outro valor não dá para saber qual é: não mexe.
+  const reescrever = motor.slice(
+    motor.indexOf('async function reescreverBonusNaMensagem('),
+    motor.indexOf('async function reescreverHtmlDaRolagem('));
+  assert.match(reescrever, /if \(registro\.valor !== 0 \|\| !termos\.length\) return null;/);
+  assert.match(reescrever, /class: 'NumericTerm', number: 0/);
+  assert.match(reescrever, /iTermo = termos\.length - 1;/);
+
+  // setFlag faz merge: o registro novo zera as posições da mensagem anterior.
+  const registrar = motor.slice(
+    motor.indexOf('async function registrarMensagemRetroativa('),
+    motor.indexOf('/* --- Efeitos que a Combinação aplica'));
+  assert.match(registrar, /indiceRoll: null,\s*indiceTermo: null/);
+});
+
 test('o botão de resistência funciona mesmo sem nenhuma automação configurada no item', () => {
   // Não é uma automação por poder — não pode ficar atrás do early-return de
   // injetarControlesAutomacao (comControles/combinacoes/estudos vazios),

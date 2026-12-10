@@ -591,8 +591,8 @@ function montarCombinacoes() {
       ],
       manual: [],
       // O termo é emitido SEMPRE, inclusive com contagem 0: é ele que a
-      // correção retroativa reescreve depois. Sem o "+0" na rolagem não há
-      // o que corrigir, e o dano ficaria preso quando a contagem começa do zero.
+      // correção retroativa reescreve depois. Se a limpeza dos "+ 0" o tirar
+      // da rolagem, a correção o acrescenta no fim (ver reescreverBonusNaMensagem).
       changes: (n) => [{ key: 'dano', mode: 2, value: String(n), priority: 20 }],
       // O bônus vale a contagem DEPOIS do acerto, e a contagem só sobe quando
       // o acerto acontece — então a última mensagem se corrige sozinha.

@@ -1341,7 +1341,20 @@ async function reescreverBonusNaMensagem(message, registro, novoValor) {
       if (combina(termos[i])) { iTermo = i; break; }
     }
   }
-  if (iTermo < 0) return null; // não dá para identificar com segurança: não mexe
+  if (iTermo < 0) {
+    // A limpeza dos "+ 0" (Fontes da rolagem, ligada por padrão) apaga o
+    // marcador que a contagem 0 deixa na fórmula. Com o bônus valendo 0 no
+    // cartão, pôr o termo de volta no fim é exato: o total não muda e daqui
+    // em diante ele é corrigido como qualquer outro. Com valor diferente de
+    // 0 não dá para saber qual termo é o bônus: não mexe.
+    if (registro.valor !== 0 || !termos.length) return null;
+    const flavor = termos.find((t) => t?.options?.flavor)?.options?.flavor ?? '';
+    termos.push(
+      { class: 'OperatorTerm', operator: '+', evaluated: true, options: {} },
+      { class: 'NumericTerm', number: 0, evaluated: true, options: { flavor } }
+    );
+    iTermo = termos.length - 1;
+  }
 
   let antigo;
   if (faces) {
@@ -1501,11 +1514,16 @@ async function registrarMensagemRetroativa(message) {
   for (const item of usadas) {
     // `retroativo` pode ser true (bônus numérico) ou { dados: N } (Nd6)
     const modo = definicaoDe(item).combinacao.retroativo;
+    // setFlag faz MERGE: sem zerar as posições, o registro novo herdava
+    // indiceRoll/indiceTermo da mensagem anterior e procurava o bônus no
+    // lugar errado.
     registros[item.id] = {
       mensagem: message.id,
       alvo: alvo?.id ?? null,
       valor,
-      dados: modo?.dados ?? null
+      dados: modo?.dados ?? null,
+      indiceRoll: null,
+      indiceTermo: null
     };
   }
   await ator.setFlag(MODULE_ID, FLAG_RETRO, registros);
