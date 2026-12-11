@@ -20,6 +20,8 @@ import {
 } from './tabelas.mjs';
 import { sessaoAutomatica } from './sessao.mjs';
 import { resolverReferencia } from './vinculo.mjs';
+import { avaliarMelhoria } from './regras-melhorias.mjs';
+import { TABELA_SUPERIOR_POR_CATEGORIA } from './dados-superiores.mjs';
 
 export { ORDEM_ND };
 
@@ -123,7 +125,8 @@ async function resolverMaterial(sessao) {
 
 /* ─── Superior (Tabela 8-5): item base (Tabela 8-4) + N melhorias ──────────
  * - melhoria exclusiva de armadura/escudo que não bate com o item → reroll
- * - melhoria que "conta como duas" sem espaço sobrando no orçamento → reroll
+ * - repetida, já inclusa em outra, ou que "conta como duas" sem espaço → reroll
+ *   (regras-melhorias.mjs); sem o pré-requisito no item, ele entra junto
  * - "Material especial" dispara uma segunda rolagem (1d6) ─────────────── */
 async function rolarMelhoriaValida(sessao, categoria, itemBase, numero) {
   const rotulo = `${ROTULO_SUPERIOR[categoria]} #${numero}`;
@@ -136,6 +139,17 @@ async function rolarMelhoriaValida(sessao, categoria, itemBase, numero) {
   return resolverEntradaTabela(sessao, TABELA_ID_SUPERIOR[categoria], rotulo);
 }
 
+/**
+ * Entrada de uma melhoria pela chave, para incluir o pré-requisito junto
+ * (Certeira com Pungente). Procura na tabela em uso (homebrew incluso) e, se
+ * ela foi removida de lá, na tabela oficial.
+ */
+function entradaDeMelhoria(categoria, chave) {
+  return entradasResolvidas(TABELA_ID_SUPERIOR[categoria]).find((e) => e.chave === chave)
+    ?? TABELA_SUPERIOR_POR_CATEGORIA[categoria]?.entradas.find((e) => e.chave === chave)
+    ?? null;
+}
+
 async function resolverSuperior(sessao, qtdMelhorias, categoria, itemBase) {
   const melhorias = [];
   let restantes = qtdMelhorias;
@@ -143,8 +157,21 @@ async function resolverSuperior(sessao, qtdMelhorias, categoria, itemBase) {
   let guarda = 0;
   while (restantes > 0 && guarda++ < qtdMelhorias + MAX_TENTATIVAS_REROLL) {
     const entrada = await rolarMelhoriaValida(sessao, categoria, itemBase, numero);
-    const custa2 = !!entrada.conta2;
-    if (custa2 && restantes < 2) continue; // não cabe no orçamento restante — role de novo
+    // Repetida, já inclusa em outra, ou sem espaço (as que contam como duas) → role de novo
+    const decisao = avaliarMelhoria(melhorias.map((m) => m.chave ?? m.nome), entrada.chave ?? entrada.nome, restantes);
+    if (decisao.rolarDeNovo) continue;
+
+    // Contando como duas sem o pré-requisito no item: ele entra junto, antes
+    if (decisao.preRequisito) {
+      const opcoes = decisao.preRequisito;
+      const chavePre = opcoes[Math.floor(Math.random() * opcoes.length)];
+      const pre = entradaDeMelhoria(categoria, chavePre);
+      melhorias.push({
+        id: novoId(), tipo: 'melhoria', chave: chavePre, nome: pre?.nome ?? chavePre,
+        livro: pre?.livro, pagina: pre?.pagina, preRequisitoDe: entrada.nome
+      });
+    }
+    const custa2 = decisao.custo === 2;
 
     if (entrada.materialEspecial) {
       const material = await resolverMaterial(sessao);
@@ -158,7 +185,7 @@ async function resolverSuperior(sessao, qtdMelhorias, categoria, itemBase) {
         livro: entrada.livro, pagina: entrada.pagina, conta2: custa2
       });
     }
-    restantes -= custa2 ? 2 : 1;
+    restantes -= decisao.custo;
     numero++;
   }
   return melhorias;

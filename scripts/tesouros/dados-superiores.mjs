@@ -26,7 +26,7 @@ export const MELHORIAS_ARMAS = {
     M(24, 31, 'Cruel', 'Tormenta20', 164),
     M(32, 33, 'Discreta', 'Tormenta20', 164),
     M(34, 38, 'Equilibrada', 'Tormenta20', 165),
-    M(39, 42, 'Farpada', 'Heróis de Arton', 239),
+    M(39, 42, 'Farpada', 'Heróis de Arton', 239, { conta2: true }),
     M(43, 44, 'Guarda', 'Heróis de Arton', 239),
     M(45, 48, 'Harmonizada', 'Tormenta20', 165),
     M(49, 49, 'Incendiária', 'Heróis de Arton', 239),
@@ -47,11 +47,13 @@ export const MELHORIAS_ARMADURAS_ESCUDOS = {
   categoria: 'armadura-escudo',
   entradas: [
     M(1, 10, 'Ajustada', 'Tormenta20', 164),
-    M(11, 14, 'Balístico', 'Heróis de Arton', 239),
+    // Só em escudos
+    M(11, 14, 'Balístico', 'Heróis de Arton', 239, { conta2: true, apenasEscudo: true }),
     M(15, 18, 'Banhada a ouro', 'Tormenta20', 164),
     M(19, 22, 'Cravejada de gemas', 'Tormenta20', 164),
     M(23, 27, 'Delicada', 'Tormenta20', 164),
-    M(28, 29, 'Deslumbrante', 'Heróis de Arton', 239, { conta2: true }),
+    // Só em armaduras e vestuários (não em escudos)
+    M(28, 29, 'Deslumbrante', 'Heróis de Arton', 239, { conta2: true, apenasArmadura: true }),
     M(30, 31, 'Diligente', 'Deuses de Arton', 54),
     M(32, 35, 'Discreta', 'Tormenta20', 164),
     M(36, 39, 'Espinhos', 'Tormenta20', 165),
