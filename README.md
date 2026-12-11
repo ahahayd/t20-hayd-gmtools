@@ -1,8 +1,14 @@
-[![Apoie no Ko-fi](https://img.shields.io/badge/Apoie_no_Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/haydgi)
+[![Apoie no Ko-fi](https://img.shields.io/badge/Apoie_no_Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/haydgi) [![Tutorial em vídeo](https://img.shields.io/badge/Tutorial_em_v%C3%ADdeo-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=Lfy6B2JZx1k&t=3760s)
 
 # T20 Hayd GMTools
 
 Ferramentas de Mestre para o sistema **Tormenta20**: O módulo tem como objetivo entregar diversas ferramentas e automações para auxiliar na hora de jogo, algumas de suas funções incluem: ocultar dos jogadores os detalhes das rolagens e habilidades das criaturas do Mestre, permite rerolar ou inserir resultados manualmente pelo chat, gera e distribui tesouros pelas tabelas dos livros, reúne o grupo numa ficha compartilhada com estoque e dinheiro em comum, oferece uma régua opcional para efeitos que ignora diagonais, adiciona um assistente completo de definição de atributos iniciais e um assistente de criação de personagem que conduz por raça, classe, origem, divindade, magias e equipamento até a ficha pronta.
+
+## Tutorial em vídeo
+
+Um passo a passo do módulo em uso, com as ferramentas e automações: **[assista no YouTube](https://www.youtube.com/watch?v=Lfy6B2JZx1k&t=3760s)**.
+
+[![Tutorial do T20 Hayd GMTools no YouTube](https://img.youtube.com/vi/Lfy6B2JZx1k/hqdefault.jpg)](https://www.youtube.com/watch?v=Lfy6B2JZx1k&t=3760s)
 
 ## Requisitos
 
