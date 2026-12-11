@@ -75,3 +75,18 @@ test('suplementos: Farpada pede Cruel, Balístico pede Reforçada (e é só de e
   const balistico = MELHORIAS_ARMADURAS_ESCUDOS.entradas.find((e) => e.chave === 'balistico');
   assert.equal(balistico.apenasEscudo, true);
 });
+
+test('todo pré-requisito e exclusão de encanto existe na tabela da categoria', async () => {
+  const { TABELA_MAGICO_POR_CATEGORIA } = await import('../../scripts/tesouros/dados-magicos.mjs');
+  const { PRE_REQUISITOS_ENCANTOS, EXCLUSOES_ENCANTOS, PEDEM_OUTRO_ENCANTO } = await import('../../scripts/tesouros/regras-melhorias.mjs');
+  const todas = new Set(Object.values(TABELA_MAGICO_POR_CATEGORIA).flatMap((t) => t.entradas.map((e) => e.chave)));
+  for (const [encanto, reqs] of Object.entries(PRE_REQUISITOS_ENCANTOS)) {
+    const tabela = Object.values(TABELA_MAGICO_POR_CATEGORIA).find((t) => t.entradas.some((e) => e.chave === encanto));
+    assert.ok(tabela, `${encanto} não está em nenhuma tabela de encantos`);
+    for (const r of reqs) assert.ok(tabela.entradas.some((e) => e.chave === r), `${r} (de ${encanto}) não está na mesma tabela`);
+  }
+  for (const k of [...EXCLUSOES_ENCANTOS.flat(), ...PEDEM_OUTRO_ENCANTO]) assert.ok(todas.has(k), `${k} não está nas tabelas`);
+  for (const k of ['macica', 'precisa', 'reforcada', 'delicada']) {
+    assert.ok([MELHORIAS_ARMAS, MELHORIAS_ARMADURAS_ESCUDOS].some((t) => t.entradas.some((e) => e.chave === k)), `${k} sumiu da tabela`);
+  }
+});

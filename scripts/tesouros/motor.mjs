@@ -20,8 +20,9 @@ import {
 } from './tabelas.mjs';
 import { sessaoAutomatica } from './sessao.mjs';
 import { resolverReferencia } from './vinculo.mjs';
-import { avaliarMelhoria } from './regras-melhorias.mjs';
+import { avaliarMelhoria, avaliarEncanto } from './regras-melhorias.mjs';
 import { TABELA_SUPERIOR_POR_CATEGORIA } from './dados-superiores.mjs';
+import { TABELA_MAGICO_POR_CATEGORIA } from './dados-magicos.mjs';
 
 export { ORDEM_ND };
 
@@ -150,7 +151,7 @@ function entradaDeMelhoria(categoria, chave) {
     ?? null;
 }
 
-async function resolverSuperior(sessao, qtdMelhorias, categoria, itemBase) {
+export async function resolverSuperior(sessao, qtdMelhorias, categoria, itemBase) {
   const melhorias = [];
   let restantes = qtdMelhorias;
   let numero = 1;
@@ -227,29 +228,57 @@ async function resolverEspecifico(sessao, tabelaEspecificaId) {
   return node;
 }
 
-async function resolverMagicoBuild(sessao, nivel, categoria) {
-  const item = await resolverEquipamentoBase(sessao, categoria);
+/** Entrada de um encanto pela chave (para o pré-requisito que entra junto). */
+function entradaDeEncanto(categoria, chave) {
+  return entradasResolvidas(TABELA_ID_MAGICO[categoria]).find((e) => e.chave === chave)
+    ?? TABELA_MAGICO_POR_CATEGORIA[categoria]?.entradas.find((e) => e.chave === chave)
+    ?? null;
+}
+
+/**
+ * Rola `qtd` encantos para o item base, com as mesmas regras das melhorias
+ * (regras-melhorias.mjs): sem repetição, pré-requisito entra junto,
+ * exclusões, "outro encanto" e os que contam como dois.
+ * Devolve `{ encantos }`, ou `{ redirect }` quando sai "Item específico".
+ */
+export async function resolverEncantos(sessao, qtd, categoria, itemBase) {
   const encantos = [];
-  let restantes = QTD_ENCANTOS_POR_NIVEL[nivel];
+  let restantes = qtd;
   let numero = 1;
   let guarda = 0;
-  while (restantes > 0 && guarda++ < restantes + MAX_TENTATIVAS_REROLL) {
-    const r = await rolarEncantoOuRedirect(sessao, categoria, item, numero);
-    if (r.redirect) {
-      // "Item específico": substitui a build acumulada pelo item único (ver dados-magicos.mjs).
-      return await resolverEspecifico(sessao, r.redirect);
-    }
+  while (restantes > 0 && guarda++ < qtd + MAX_TENTATIVAS_REROLL) {
+    const r = await rolarEncantoOuRedirect(sessao, categoria, itemBase, numero);
+    if (r.redirect) return { redirect: r.redirect };
     const { entrada } = r;
-    const custa2 = !!entrada.conta2;
-    if (custa2 && restantes < 2) continue;
+    const decisao = avaliarEncanto(encantos.map((e) => e.chave ?? e.nome), entrada.chave ?? entrada.nome,
+      restantes, !!entrada.conta2);
+    if (decisao.rolarDeNovo) continue;
+
+    if (decisao.preRequisito) {
+      const opcoes = decisao.preRequisito;
+      const chavePre = opcoes[Math.floor(Math.random() * opcoes.length)];
+      const pre = entradaDeEncanto(categoria, chavePre);
+      encantos.push({
+        id: novoId(), tipo: 'encanto', chave: chavePre, nome: pre?.nome ?? chavePre,
+        livro: pre?.livro, pagina: pre?.pagina, preRequisitoDe: entrada.nome
+      });
+    }
     encantos.push({
       id: novoId(), tipo: 'encanto', chave: entrada.chave, nome: entrada.nome,
-      livro: entrada.livro, pagina: entrada.pagina, conta2: custa2
+      livro: entrada.livro, pagina: entrada.pagina, conta2: decisao.custo === 2
     });
-    restantes -= custa2 ? 2 : 1;
+    restantes -= decisao.custo;
     numero++;
   }
-  return { id: novoId(), tipo: 'itemMagico', nivel, item, encantos };
+  return { encantos };
+}
+
+async function resolverMagicoBuild(sessao, nivel, categoria) {
+  const item = await resolverEquipamentoBase(sessao, categoria);
+  const r = await resolverEncantos(sessao, QTD_ENCANTOS_POR_NIVEL[nivel], categoria, item);
+  // "Item específico": substitui a build acumulada pelo item único (ver dados-magicos.mjs).
+  if (r.redirect) return await resolverEspecifico(sessao, r.redirect);
+  return { id: novoId(), tipo: 'itemMagico', nivel, item, encantos: r.encantos };
 }
 
 async function resolverResultadoMagico(sessao, celula) {
