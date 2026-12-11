@@ -17,7 +17,7 @@ import {
   DIVINDADES, divindadePorNome, concedidoPelaDivindade, lerPericiasDaClasse, regraDaRaca,
   nivelDaHabilidade, lerMagiasIniciais, magiasAdicionaisIniciais, contarEscolhasDaClasse, normalizar, subtipoDe,
   outrasDivindades, CATEGORIAS_GERAIS, categoriaGeral, saldoDoEquipamento, chaveDeNome,
-  modificadoresAbertos, racialAberto, formatarTibares, formatarMoedas
+  modificadoresAbertos, racialAberto, formatarTibares, formatarMoedas, lerEscolasLimitadas, ESCOLAS_DE_MAGIA
 } from './regras.mjs';
 import { ehOficioNovo, nomeOficioNovo, chaveDoOficio, rotuloPericia } from './oficios.mjs';
 import { aplicarCriacao, anunciarPersonagem, FLAG_RASCUNHO, FLAG_CONCLUIDA, PROFICIENCIAS } from './aplicar.mjs';
@@ -247,6 +247,8 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
       gratis: CriacaoAssistenteApp.#onGratis,
       comprar: CriacaoAssistenteApp.#onComprar,
       proficiencia: CriacaoAssistenteApp.#onProficiencia,
+      escolaMagia: CriacaoAssistenteApp.#onEscolaMagia,
+      escolasLimitadas: CriacaoAssistenteApp.#onEscolasLimitadas,
       abaDeuses: CriacaoAssistenteApp.#onAbaDeuses,
       rolarDinheiro: CriacaoAssistenteApp.#onRolarDinheiro,
       retrato: CriacaoAssistenteApp.#onRetrato,
@@ -500,6 +502,19 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
     const iniciais = this.#magiasIniciais();
     if (iniciais && e.classe.magias.length < iniciais.total) {
       p.push({ passo: 'classe', texto: `Magias da classe: ${e.classe.magias.length} de ${iniciais.total}.` });
+    }
+    const esc = this.#escolasDaClasse();
+    if (esc.ativa && esc.quantas && esc.marcadas.length < esc.quantas) {
+      p.push({ passo: 'classe', texto: `Escolas de magia: ${esc.marcadas.length} de ${esc.quantas} escolhidas.` });
+    }
+    if (esc.ativa && esc.marcadas.length) {
+      const fora = e.classe.magias.filter(r => {
+        const escola = this.#doCatalogo(r.uuid)?.sistema?.escola;
+        return escola && !esc.marcadas.includes(escola);
+      });
+      if (fora.length) {
+        p.push({ passo: 'classe', texto: `Fora das escolas escolhidas: ${fora.map(r => r.nome).join(', ')}.` });
+      }
     }
     const saldo = this.#saldo();
     if (saldo.sobra < 0) {
@@ -755,19 +770,24 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
   }
 
   /** Aba de magias com filtros de círculo, tipo e escola. */
-  #abaMagias({ circulo = '', tipo = '', dica = null } = {}) {
+  #abaMagias({ circulo = '', tipo = '', dica = null, minhas = null } = {}) {
     const loc = (o) => Object.entries(o ?? {}).map(([v, r]) => ({ v, r: game.i18n.localize(r) }));
+    // Escolas limitadas já escolhidas: a lista abre só com elas (dá para trocar).
+    const minhasEscolas = minhas?.ativa && minhas.marcadas.length ? minhas.marcadas : null;
     return {
       id: 'magias', rotulo: 'Magias', icone: 'fa-wand-sparkles', dica,
       filtros: [
         { id: 'circulo', rotulo: 'Círculo', padrao: circulo, opcoes: [{ v: '', r: 'Todos' }, ...[1, 2, 3, 4, 5].map(n => ({ v: String(n), r: `${n}º` }))] },
         { id: 'tipo', rotulo: 'Tipo', padrao: tipo, opcoes: [{ v: '', r: 'Todos' }, ...loc(CONFIG.T20?.spellType)] },
-        { id: 'escola', rotulo: 'Escola', padrao: '', opcoes: [{ v: '', r: 'Todas' }, ...loc(CONFIG.T20?.spellSchools)] }
+        {
+          id: 'escola', rotulo: 'Escola', padrao: minhasEscolas ? 'minhas' : '',
+          opcoes: [{ v: '', r: 'Todas' }, ...(minhasEscolas ? [{ v: 'minhas', r: 'Minhas escolas' }] : []), ...loc(CONFIG.T20?.spellSchools)]
+        }
       ],
       // Universais servem a arcanos e divinos.
       lista: (f) => this.#catalogo.magias.filter(m => (!f.circulo || String(m.sistema?.circulo) === f.circulo)
         && (!f.tipo || m.sistema?.tipo === f.tipo || (m.sistema?.tipo === 'uni' && ['arc', 'div'].includes(f.tipo)))
-        && (!f.escola || m.sistema?.escola === f.escola))
+        && (!f.escola || (f.escola === 'minhas' ? !minhasEscolas || minhasEscolas.includes(m.sistema?.escola) : m.sistema?.escola === f.escola)))
     };
   }
 
@@ -853,7 +873,7 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
         if (extras) this.#magiasExtras.set(h.uuid, extras);
         if (/^magias\b/.test(normalizar(h.nome)) && !this.#infoMagias) {
           const info = lerMagiasIniciais(desc);
-          if (info.tipo || info.iniciais) this.#infoMagias = { ...info, nome: h.nome, uuid: h.uuid };
+          if (info.tipo || info.iniciais) this.#infoMagias = { ...info, escolas: lerEscolasLimitadas(desc), nome: h.nome, uuid: h.uuid };
         }
       } catch { /* habilidade ilegível: fica como 1º nível */ }
     }));
@@ -868,6 +888,47 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
       .filter(r => this.#magiasExtras.get(r.uuid))
       .map(r => ({ nome: r.nome, n: this.#magiasExtras.get(r.uuid) }));
     return { base, extras, total: base + extras.reduce((t, x) => t + x.n, 0) };
+  }
+
+  /**
+   * Escolas limitadas da classe: o texto da habilidade "Magias" liga sozinho
+   * (Bardo, Druida e as variantes que escrevem igual); qualquer outra classe
+   * (homebrew, suplemento) liga pela caixa. É só referência: nada é barrado.
+   * `limitada` null = segue o texto; true/false = o jogador decidiu.
+   */
+  #escolasDaClasse() {
+    const auto = this.#infoMagias?.escolas ?? null;
+    const est = this.#estado.classe.escolas ?? { limitada: null, marcadas: [] };
+    const ativa = !!this.#estado.classe.sel && (est.limitada ?? !!auto);
+    return { ativa, auto, quantas: auto?.quantas ?? null, fixas: auto?.fixas ?? [], marcadas: est.marcadas ?? [] };
+  }
+
+  /**
+   * O que vai para a ficha: { classe, quantas, escolas }; { classe, livre }
+   * quando o jogador desligou a limitação que o texto ligava; ou null.
+   */
+  #escolasParaFicha() {
+    const esc = this.#escolasDaClasse();
+    const nome = this.#estado.classe.sel?.nome;
+    if (!nome) return null;
+    if (!esc.ativa) return this.#estado.classe.escolas?.limitada === false ? { classe: nome, livre: true } : null;
+    return { classe: nome, quantas: esc.quantas, escolas: [...esc.marcadas] };
+  }
+
+  /** Bloco das escolas na seção de magias da classe. */
+  #ctxEscolas() {
+    const esc = this.#escolasDaClasse();
+    const rotulos = CONFIG.T20?.spellSchools ?? {};
+    const marcadas = new Set(esc.marcadas);
+    return {
+      ativa: esc.ativa,
+      auto: !!esc.auto,
+      fixas: esc.fixas.length > 0,
+      quantas: esc.quantas,
+      feitas: esc.marcadas.length,
+      completo: esc.quantas ? esc.marcadas.length >= esc.quantas : esc.marcadas.length > 0,
+      escolas: ESCOLAS_DE_MAGIA.map(([k]) => ({ k, rotulo: game.i18n.localize(rotulos[k] ?? k), marcada: marcadas.has(k) }))
+    };
   }
 
   async #ctxClasse() {
@@ -910,7 +971,8 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
         contagem: iniciais
           ? { feitas: e.classe.magias.length, de: iniciais.total, completo: e.classe.magias.length >= iniciais.total }
           : null,
-        dica: info?.iniciais ? null : `${sel.nome} não lança magias no 1º nível — deixe vazio, ou solte aqui uma magia que algum poder te dê.`
+        dica: info?.iniciais ? null : `${sel.nome} não lança magias no 1º nível — deixe vazio, ou solte aqui uma magia que algum poder te dê.`,
+        escolas: this.#ctxEscolas()
       },
       pericias: this.#ctxPericias('classe', regra),
       sugestoes: this.#sugestoes('classe', [
@@ -928,6 +990,7 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
         this.#abaMagias({
           circulo: info?.iniciais ? '1' : '',
           tipo: tipoMagia,
+          minhas: this.#escolasDaClasse(),
           dica: info?.iniciais ? `Já filtrado para magias ${tipoMagia === 'arc' ? 'arcanas' : 'divinas'} de 1º círculo, as que ${sel.nome} conhece.` : null
         })
       ])
@@ -1847,6 +1910,8 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
     this.#passoRenderizado = null;
     this.#mostrarNiveis = false;
     await this.#lerClasse();
+    const fixas = this.#infoMagias?.escolas?.fixas ?? [];
+    this.#estado.classe.escolas = { limitada: null, marcadas: [...fixas] };
     this.#mudou();
   }
 
@@ -2144,6 +2209,22 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
     this.#mudou();
   }
 
+  /** Marca ou desmarca uma escola da classe. Passar do número não é barrado. */
+  static #onEscolaMagia(ev, btn) {
+    const k = btn.dataset.escola;
+    if (!k) return;
+    const est = (this.#estado.classe.escolas ??= { limitada: null, marcadas: [] });
+    est.marcadas = est.marcadas.includes(k) ? est.marcadas.filter(x => x !== k) : [...est.marcadas, k];
+    this.#mudou();
+  }
+
+  /** Liga ou desliga as escolas limitadas (classe homebrew, ou regra da mesa). */
+  static #onEscolasLimitadas() {
+    const est = (this.#estado.classe.escolas ??= { limitada: null, marcadas: [] });
+    est.limitada = !this.#escolasDaClasse().ativa;
+    this.#mudou();
+  }
+
   static #onProficiencia(ev, btn) {
     const eq = this.#estado.equipamento;
     eq.prof ??= {};
@@ -2229,7 +2310,8 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
         racial: this.#racial(),
         pericias: this.#todasPericias(),
         zonas: Object.keys(ZONAS).map(id => [id, e[ZONAS[id].etapa][ZONAS[id].chave]]),
-        dinheiro: this.#saldo().sobra
+        dinheiro: this.#saldo().sobra,
+        escolas: this.#escolasParaFicha()
       });
       if (faltando.length) ui.notifications.warn(`Não foram achados (apagados das fontes?): ${faltando.join(', ')}.`);
       await this.#aplicarIdade();

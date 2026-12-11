@@ -27,6 +27,14 @@ import { apagarChave } from '../versao.mjs';
 const UI_ID = 't20-hayd-ui';
 export const FLAG_RASCUNHO = 'criacaoRascunho';
 export const FLAG_CONCLUIDA = 'criacaoConcluida';
+/** { [chaveDaClasse]: { classe, quantas, escolas: ['enc', …] } | { classe, livre: true } } */
+export const FLAG_ESCOLAS = 'escolasMagia';
+
+/** "Bardo" → "bardo"; "Caçador de Recompensas" → "cacador-de-recompensas". */
+export function chaveDaClasse(nome) {
+  return String(nome ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'classe';
+}
 
 /** Categoria da Ficha Hayd por zona do assistente. */
 const CATEGORIA_POR_ZONA = {
@@ -204,6 +212,18 @@ export async function aplicarCriacao(actor, est, calculo) {
       dados.system.niveis = 1;
       dados.system.inicial = true;
       await actor.createEmbeddedDocuments('Item', [dados]);
+    }
+    // Escolas limitadas (Bardo, Druida, homebrew): só referência para a
+    // ficha. Fica na flag do GMTools e, com o T20 Hayd UI ativo, na dele,
+    // que é quem desenha. Uma chave por classe (ver chaveDaClasse).
+    if (calculo.escolas) {
+      const k = chaveDaClasse(calculo.escolas.classe);
+      // `livre` sempre explícito: o update mescla, e um `livre: true` antigo
+      // ficaria valendo por cima da escolha nova.
+      const entrada = { livre: false, ...calculo.escolas };
+      const upd = { [`flags.${MODULE_ID}.${FLAG_ESCOLAS}.${k}`]: entrada };
+      if (uiAtivo) upd[`flags.${UI_ID}.${FLAG_ESCOLAS}.${k}`] = entrada;
+      await actor.update(upd);
     }
   }
 

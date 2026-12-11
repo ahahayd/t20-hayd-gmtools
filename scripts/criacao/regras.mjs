@@ -64,6 +64,35 @@ export function lerMagiasIniciais(descricao) {
   return { tipo, iniciais };
 }
 
+/** As oito escolas, na ordem do livro, com a chave do sistema (`system.escola`). */
+export const ESCOLAS_DE_MAGIA = [
+  ['abj', 'abjuracao'], ['adv', 'adivinhacao'], ['con', 'convocacao'], ['enc', 'encantamento'],
+  ['evo', 'evocacao'], ['ilu', 'ilusao'], ['nec', 'necromancia'], ['tra', 'transmutacao']
+];
+
+/**
+ * Escolas limitadas da habilidade "Magias" de uma classe. Bardo e Druida
+ * (e muitas classes de suplementos) dizem "Escolha três escolas de magia";
+ * outras já citam as escolas ("que pertençam a escolas de Ilusão e
+ * Encantamento"). Devolve `{ quantas, fixas }` — `quantas` é o número a
+ * escolher (ou o de fixas), `fixas` as chaves já dadas — ou `null` quando a
+ * classe não limita escolas.
+ */
+export function lerEscolasLimitadas(descricao) {
+  const t = normalizar(textoPlano(descricao));
+  const m = t.match(/escolha (\d+|duas|tres|quatro|cinco|seis) escolas de magia/);
+  if (m) {
+    const quantas = /^\d+$/.test(m[1]) ? Number(m[1]) : NUMEROS[m[1]];
+    if (quantas) return { quantas, fixas: [] };
+  }
+  const f = t.match(/pertencam (?:as |a )?escolas? de ([^.;]+)/);
+  if (f) {
+    const fixas = ESCOLAS_DE_MAGIA.filter(([, nome]) => f[1].includes(nome)).map(([k]) => k);
+    if (fixas.length) return { quantas: fixas.length, fixas };
+  }
+  return null;
+}
+
 /**
  * Magias a mais no 1º nível que uma habilidade escolhida dá — o Caminho do
  * Arcanista: Mago "começa com uma magia adicional (para um total de 4)". A

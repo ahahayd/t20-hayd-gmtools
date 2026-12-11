@@ -2021,3 +2021,36 @@ a.header-button.t20g-cc-header { animation: t20g-atr-pulso 1.6s ease-in-out infi
 /* Mesmo padrão do "Posso comprar": caixa nativa com a cor do tema, alinhada ao texto. */
 .t20g-cc-idade-check { display: inline-flex; align-items: center; gap: var(--t20g-e2); margin: 0; cursor: pointer; }
 .t20g-cc-idade-check input { margin: 0; accent-color: var(--t20g-accent); }
+
+/* Escolas limitadas (Bardo, Druida, homebrew): as cores são as da Ficha Hayd. */
+.t20g-cc-escolas { display: flex; flex-direction: column; gap: var(--t20g-e2); margin-bottom: var(--t20g-e3); }
+.t20g-cc-escolas-cab { display: flex; align-items: center; gap: var(--t20g-e2); }
+.t20g-criacao.t20g-ui .t20g-cc .t20g-cc-escolas-chave {
+  display: inline-flex; align-items: center; gap: var(--t20g-e2);
+  width: auto; min-height: 26px; margin: 0; padding: 0 var(--t20g-e2);
+  background: none; border: none; box-shadow: none;
+  color: var(--t20g-ink-2); font-weight: 600;
+}
+.t20g-criacao.t20g-ui .t20g-cc .t20g-cc-escolas-chave:hover { color: var(--t20g-ink); }
+.t20g-criacao.t20g-ui .t20g-cc .t20g-cc-escolas-chave:focus-visible { outline: none; box-shadow: var(--t20g-foco); }
+.t20g-cc-escolas-chave > i { font-size: 1.125rem; color: var(--t20g-ink-3); }
+.t20g-cc-escolas-chave[aria-pressed="true"] > i { color: var(--t20g-accent); }
+.t20g-cc-escolas-grade { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.t20g-cc-escola { --t20g-escola: var(--t20g-ink-3); }
+.t20g-escola-ponto {
+  display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%;
+  vertical-align: 1px; background: var(--t20g-escola); box-shadow: 0 0 4px var(--t20g-escola);
+}
+.t20g-criacao.t20g-ui .t20g-cc .t20g-cc-escola.marcada {
+  background: color-mix(in srgb, var(--t20g-escola) 14%, transparent);
+  border-color: color-mix(in srgb, var(--t20g-escola) 55%, transparent);
+}
+.t20g-cc-escola.marcada > i { color: var(--t20g-escola); }
+.t20g-escola-abj { --t20g-escola: #5fa8ff; }
+.t20g-escola-adv { --t20g-escola: #c9b6ff; }
+.t20g-escola-con { --t20g-escola: #e0b04a; }
+.t20g-escola-enc { --t20g-escola: #ff7ac3; }
+.t20g-escola-evo { --t20g-escola: #ff6a3d; }
+.t20g-escola-ilu { --t20g-escola: #b06bff; }
+.t20g-escola-nec { --t20g-escola: #7fd07a; }
+.t20g-escola-tra { --t20g-escola: #4fd1c5; }

@@ -4,7 +4,7 @@ import {
   DIVINDADES, lerPericiasDaClasse, lerAtributosDinamicos, nivelDaHabilidade, lerMagiasIniciais,
   contarEscolhasDaClasse, divindadePorNome, concedidoPelaDivindade, normalizar, textoPlano, regraDaRaca, subtipoDe,
   referenciasDeConcedido, outrasDivindades, categoriaGeral, saldoDoEquipamento, modificadoresAbertos, racialAberto,
-  formatarTibares, dividirEmMoedas, formatarMoedas, magiasAdicionaisIniciais } from '../../scripts/criacao/regras.mjs';
+  formatarTibares, dividirEmMoedas, formatarMoedas, magiasAdicionaisIniciais, lerEscolasLimitadas } from '../../scripts/criacao/regras.mjs';
 
 // Rótulos como o sistema os entrega depois de traduzir (CONFIG.T20.pericias).
 const ROTULOS = {
@@ -233,4 +233,22 @@ test('magias a mais do caminho: o Mago começa com uma adicional', () => {
   assert.equal(magiasAdicionaisIniciais('<p>Voc&ecirc; come&ccedil;a com duas magias adicionais.</p>'), 2);
   assert.equal(magiasAdicionaisIniciais('<p>Voc&ecirc; come&ccedil;a com 2 magias adicionais.</p>'), 2);
   assert.equal(magiasAdicionaisIniciais('<p>Seu atributo-chave para magias &eacute; Carisma.</p>'), 0);
+});
+
+test('lerEscolasLimitadas: quantas escolas a classe escolhe, ou quais já vêm dadas', () => {
+  // Bardo e Druida (Livro Básico), com as entidades HTML do compêndio
+  assert.deepEqual(
+    lerEscolasLimitadas('<p><strong>Magias.</strong> Escolha tr&ecirc;s escolas de magia. Uma vez feita, essa escolha n&atilde;o pode ser mudada.</p>'),
+    { quantas: 3, fixas: [] });
+  assert.deepEqual(lerEscolasLimitadas('Escolha duas escolas de magia.'), { quantas: 2, fixas: [] });
+  assert.deepEqual(lerEscolasLimitadas('Escolha 4 escolas de magia.'), { quantas: 4, fixas: [] });
+  // Escolas fixas no próprio texto
+  assert.deepEqual(
+    lerEscolasLimitadas('Você pode lançar magias arcanas de 1º círculo que pertençam a escolas de Ilusão e Encantamento.'),
+    { quantas: 2, fixas: ['enc', 'ilu'] });
+  // "pertençam a essas escolas" sozinho não diz quais
+  assert.equal(lerEscolasLimitadas('magias de 1º círculo que pertençam a essas escolas.'), null);
+  // Arcanista e Clérigo não limitam; poder de Mago também não
+  assert.equal(lerEscolasLimitadas('Você pode lançar magias arcanas de 1º círculo. Você começa com três magias.'), null);
+  assert.equal(lerEscolasLimitadas('Especialista em Escola. Escolha uma escola de magia. A CD aumenta em +2.'), null);
 });

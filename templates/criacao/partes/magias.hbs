@@ -7,5 +7,30 @@
   {{else if dica}}
     <p class="t20g-apoio">{{dica}}</p>
   {{/if}}
+  {{#if escolas}}
+  <div class="t20g-cc-escolas">
+    <div class="t20g-cc-escolas-cab">
+      <button type="button" class="t20g-cc-escolas-chave" data-action="escolasLimitadas" aria-pressed="{{#if escolas.ativa}}true{{else}}false{{/if}}"
+              data-tooltip="{{#if escolas.auto}}A habilidade Magias desta classe limita as escolas. Desligue se a sua mesa não usa a regra.{{else}}Para classes de suplemento ou homebrew que só lançam magias de algumas escolas.{{/if}}">
+        <i class="fa-solid {{#if escolas.ativa}}fa-toggle-on{{else}}fa-toggle-off{{/if}}"></i> Escolas limitadas
+      </button>
+      {{#if escolas.ativa}}
+        {{#if escolas.quantas}}<span class="t20g-chip {{#if escolas.completo}}t20g-chip--sucesso{{else}}t20g-chip--aviso{{/if}}">{{escolas.feitas}} de {{escolas.quantas}}</span>{{/if}}
+      {{/if}}
+    </div>
+    {{#if escolas.ativa}}
+      <p class="t20g-apoio">{{#if escolas.fixas}}A classe já diz quais escolas são as suas.{{else if escolas.quantas}}Escolha {{escolas.quantas}} escolas. Uma vez feita, a escolha não muda.{{else}}Marque as escolas que a classe pode lançar.{{/if}}
+        A ficha mostra as escolas e marca as magias de fora, sem impedir nada.</p>
+      <div class="t20g-cc-per-grade t20g-cc-escolas-grade">
+        {{#each escolas.escolas}}
+          <button type="button" class="t20g-cc-per t20g-cc-escola t20g-escola-{{k}} {{#if marcada}}marcada{{/if}}" data-action="escolaMagia" data-escola="{{k}}" aria-pressed="{{#if marcada}}true{{else}}false{{/if}}">
+            <i class="fa-solid {{#if marcada}}fa-square-check{{else}}fa-square{{/if}}"></i>
+            <span><i class="t20g-escola-ponto"></i>{{rotulo}}</span>
+          </button>
+        {{/each}}
+      </div>
+    {{/if}}
+  </div>
+  {{/if}}
   {{> "modules/t20-hayd-gmtools/templates/criacao/partes/zona.hbs" zona}}
 </section>
