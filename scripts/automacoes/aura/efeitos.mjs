@@ -307,7 +307,8 @@ export async function aplicarCura(fonte, { item, def, estado }) {
 
     const pv = ator.system?.attributes?.pv ?? {};
     const { novo, ganho } = clampCura(pv.value, pv.max, quanto);
-    if (ganho > 0) await ator.update({ 'system.attributes.pv.value': novo });
+    // `hayd_cura`: avisa módulos de animação que isto é uma cura de verdade, não uma edição manual.
+    if (ganho > 0) await ator.update({ 'system.attributes.pv.value': novo }, { hayd_cura: true });
 
     alvos.push({ uuid: ator.uuid, nome: token.name ?? ator.name, ganho, desfeito: false });
   }
