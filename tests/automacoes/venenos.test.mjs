@@ -14,7 +14,8 @@ import {
   jaRolou,
   registrarTurno,
   desfazerTurnos,
-  imuneAVeneno
+  imuneAVeneno,
+  temVenenosaLigada
 } from '../../scripts/automacoes/venenos/regras.mjs';
 import { AUTOMACOES } from '../../scripts/automacoes/catalogo.mjs';
 
@@ -203,4 +204,21 @@ test('o veneno roda no avanço do combate e na remoção da condição', () => {
   assert.match(hooks, /Hooks\.on\('deleteActiveEffect'[\s\S]*s\.venenos\.aoRemoverCondicao/);
   assert.match(hooks, /s\.venenos\.marcarCartao\(message\)/);
   assert.match(hooks, /s\.venenos\.injetarBotoes\(message, container\)/);
+});
+
+test('o encanto Venenosa só conta quando está na lista e ligado', () => {
+  assert.ok(temVenenosaLigada([{ key: 'afiada' }, { key: 'venenosa' }]));
+  assert.equal(temVenenosaLigada([{ key: 'venenosa', desativada: true }]), false);
+  assert.equal(temVenenosaLigada([{ key: 'afiada' }]), false);
+  for (const vazio of [undefined, null, {}, 'venenosa', [null]]) {
+    assert.equal(temVenenosaLigada(vazio), false, String(vazio));
+  }
+});
+
+test('sem o t20-hayd-itens ativo, o cartão não lê a marca dele (o Foundry lançaria erro)', () => {
+  const funcao = dominio.slice(dominio.indexOf('function temEncantoVenenosa'));
+  const guarda = funcao.indexOf('if (!game.modules.get(ID_ITENS)?.active) return false;');
+  assert.ok(guarda > 0);
+  assert.ok(guarda < funcao.indexOf('getFlag'));
+  assert.doesNotMatch(dominio, /getFlag\?\.\('t20-hayd-itens'/);
 });

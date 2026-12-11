@@ -25,7 +25,8 @@ import {
   jaRolou,
   registrarTurno,
   desfazerTurnos,
-  imuneAVeneno
+  imuneAVeneno,
+  temVenenosaLigada
 } from './regras.mjs';
 
 const { DialogV2 } = foundry.applications.api;
@@ -197,9 +198,15 @@ const VENENOSA = {
   unico: true
 };
 
+const ID_ITENS = 't20-hayd-itens';
+
+/**
+ * Só com o t20-hayd-itens ativo: o Foundry lança erro no `getFlag` de um
+ * módulo desligado, e sem ele a ficha nem mostra o encanto.
+ */
 function temEncantoVenenosa(item) {
-  const encantos = item?.getFlag?.('t20-hayd-itens', 'encantos');
-  return Array.isArray(encantos) && encantos.some((e) => e?.key === 'venenosa' && !e.desativada);
+  if (!game.modules.get(ID_ITENS)?.active) return false;
+  return temVenenosaLigada(item?.getFlag?.(ID_ITENS, 'encantos'));
 }
 
 /** Rótulo do botão: "Sucesso: 1d6 por 2 rodadas"; sem teste, "Envenenar: ...". */

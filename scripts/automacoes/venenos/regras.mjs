@@ -158,6 +158,15 @@ export function desfazerTurnos(historico, agora, ativos) {
   };
 }
 
+/**
+ * A lista de encantos que o t20-hayd-itens grava na arma tem o Venenosa
+ * ligado? `encantos`: `flags["t20-hayd-itens"].encantos`, ou qualquer coisa
+ * quando a arma não tem nenhum.
+ */
+export function temVenenosaLigada(encantos) {
+  return Array.isArray(encantos) && encantos.some((e) => e?.key === 'venenosa' && !e.desativada);
+}
+
 /** `imunidades`: o Set (ou lista) de `system.tracos.ic.value`. */
 export function imuneAVeneno(imunidades) {
   const lista = new Set(imunidades ?? []);
