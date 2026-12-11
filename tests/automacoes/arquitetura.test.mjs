@@ -100,7 +100,7 @@ test('efeitos dependentes da mira são sincronizados antes de qualquer rolagem',
     motor.indexOf('function ligarSincronizacaoDaMira()'),
     motor.indexOf('/**\n * Enxerta a conjuração'));
   const sincroniza = wrapper.indexOf('sincronizarMiraAntesDaRolagem(this)');
-  const rola = wrapper.indexOf('original.apply(this, args)');
+  const rola = wrapper.indexOf('original(...args)');
   assert.ok(sincroniza > 0 && rola > sincroniza,
     'a sincronização deve terminar antes de o sistema copiar/aplicar os efeitos');
   assert.match(motor, /Hooks\.once\('ready',[\s\S]*ligarSincronizacaoDaMira\(\)/);

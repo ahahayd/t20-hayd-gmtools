@@ -1,5 +1,6 @@
 import { MODULE_ID, automacoesAtivas, souResponsavelPeloAtor } from './runtime.mjs';
 import { ehV14 } from '../versao.mjs';
+import * as dica from './dica-automacao.mjs';
 
 /** Reconhece o cartão criado pelo botão nativo "Terminar Cena" do T20. */
 export function ehMensagemDeCenaEncerrada(message) {
@@ -79,10 +80,11 @@ export function registrarHooksAutomacoes(s) {
     if (!automacoesAtivas()) return;
     const item = app?.document ?? app?.object;
     if (item?.documentName !== 'Item' || !item.isOwner) return;
-    if (buttons.some((b) => b.class === 't20g-automacao')) return;
+    if (buttons.some((b) => String(b.class ?? '').startsWith('t20g-automacao'))) return;
     buttons.unshift({
       label: game.i18n.localize('T20HaydGMTools.AutoBotao'),
-      class: 't20g-automacao',
+      // Brilha quando o nome do poder bate com uma automação ainda desligada
+      class: `t20g-automacao${dica.classeDoBotao(item)}`,
       icon: 'fa-solid fa-wand-magic-sparkles',
       onclick: (ev) => {
         ev?.preventDefault?.();
@@ -114,6 +116,20 @@ export function registrarHooksAutomacoes(s) {
     catch (err) { console.error(`${MODULE_ID} | Falha ao mostrar o dano contínuo na ficha`, err); }
   });
 
+  // Dica de automação: botões "Ativar automação" da mensagem
+  Hooks.on('renderChatMessageHTML', (message, html) => {
+    try { dica.ligarBotoesDica(html, (item) => s.abrirDialogoAutomacao(item)); }
+    catch (err) { console.error(`${MODULE_ID} | Falha ao ligar a dica de automação`, err); }
+  });
+  Hooks.on('renderItemSheet', (app, html) => {
+    try { dica.anotarBotaoSugerido(app, html); }
+    catch (err) { console.error(`${MODULE_ID} | Falha ao anotar o botão de automação`, err); }
+  });
+  // Poder com automação disponível adicionado na ficha: avisa quem adicionou
+  Hooks.on('createItem', (item, options, userId) => {
+    try { dica.aoCriarItem(item, userId); }
+    catch (err) { console.error(`${MODULE_ID} | Falha ao preparar a dica de automação`, err); }
+  });
   Hooks.on('renderChatMessageHTML', (message, html) => {
     if (!automacoesAtivas()) return;
     try {
@@ -420,6 +436,11 @@ export function registrarHooksAutomacoes(s) {
     // Roda em TODOS os clientes: a contagem é visível para a mesa inteira, e
     // sem isto os espectadores ficariam com o valor congelado no cartão.
     if (item.actor) s.atualizarRotulos(item);
+    // Automação ligada com a ficha aberta: o botão "Automações" para de brilhar
+    if (mudouAutomacao) {
+      try { dica.apagarBrilho(item); }
+      catch (err) { console.error(`${MODULE_ID} | Falha ao apagar o brilho do botão`, err); }
+    }
 
     if (userId !== game.user.id || !item.actor?.isOwner) return;
     const def = s.definicaoDe(item);

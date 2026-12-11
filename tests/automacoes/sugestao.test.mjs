@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarNome, semelhanca, sugerirAutomacoes } from '../../scripts/automacoes/sugestao.mjs';
+import { normalizarNome, semelhanca, sugerirAutomacoes, automacaoSugeridaForte } from '../../scripts/automacoes/sugestao.mjs';
 import { AUTOMACOES } from '../../scripts/automacoes/catalogo.mjs';
 
 const catalogo = Object.entries(AUTOMACOES).map(([id, def]) => ({ id, ...def }));
@@ -196,4 +196,13 @@ test('Inimigo de (Criatura) é sugerido para qualquer tipo escolhido', () => {
   }
   // "Inimigo" no meio de outro nome não basta
   assert.notEqual(sugerirAutomacoes('Inimigos Jurados', catalogo)[0]?.id, 'inimigo-de');
+});
+
+test('a dica ao adicionar na ficha só aparece quando o nome bate por inteiro', () => {
+  assert.equal(automacaoSugeridaForte('Engenhoqueiro', paraPoder)?.id, 'engenhoqueiro');
+  assert.equal(automacaoSugeridaForte('Golpe Mágico', paraPoder)?.id, 'golpe-magico');
+  assert.equal(automacaoSugeridaForte('Julgamento Divino: Iluminação', paraPoder)?.id, 'julgamento-divino-iluminacao');
+  // Só parte do nome: o seletor ainda sugere, mas a dica não incomoda
+  assert.equal(automacaoSugeridaForte('Golpe', paraPoder), null);
+  assert.equal(automacaoSugeridaForte('Ataque Poderoso', paraPoder), null);
 });

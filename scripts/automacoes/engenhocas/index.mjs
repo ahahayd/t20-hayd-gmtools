@@ -7,6 +7,7 @@ import {
 import { APARATOS, nomeAparato } from './catalogo.mjs';
 import { ehV14, apagarChave, paraOSistema, opcoesDeRoll, modoDaJanela, eventoComJanela, eventoSemJanela } from '../../versao.mjs';
 import { abrirConversorDeEngenhocas } from './conversor.mjs';
+import { envolverMetodo } from '../../envolver.mjs';
 import {
   bonusPorDado,
   calcularCD,
@@ -897,8 +898,9 @@ function podeComecar(item) {
 export function ligarFluxo() {
   const ItemT20 = game.tormenta20?.entities?.ItemT20;
   if (ItemT20 && !ItemT20.prototype._t20gEngenhocas) {
-    const original = ItemT20.prototype.roll;
-    ItemT20.prototype.roll = async function (opcoes = {}) {
+    // Pelo libWrapper quando ativo: o t20-hayd-itens também envolve o roll.
+    // MIXED porque a engenhoca enguiçada barra o uso sem chamar o original.
+    envolverMetodo('CONFIG.Item.documentClass.prototype.roll', async function (original, opcoes = {}) {
       if (!automacoesAtivas() || !ehEngenhoca(this)) return original.call(this, opcoes);
       const chave = chaveItem(this);
       if (!podeComecar(this)) return undefined;
@@ -967,7 +969,7 @@ export function ligarFluxo() {
         }
       }
       return resultado;
-    };
+    }, 'MIXED');
     ItemT20.prototype._t20gEngenhocas = true;
   }
 

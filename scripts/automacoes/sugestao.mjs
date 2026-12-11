@@ -67,3 +67,13 @@ export function sugerirAutomacoes(nomeItem, disponiveis, { minimo = 0.6 } = {}) 
     .sort((x, y) => y.pontos - x.pontos || x.automacao.nome.localeCompare(y.automacao.nome, 'pt-BR'))
     .map((r) => r.automacao);
 }
+
+/**
+ * Automação que casa com o nome INTEIRO do item (todas as palavras úteis, ou
+ * o prefixo declarado), para a dica de ativar ao adicionar o poder na ficha.
+ * Mais exigente que a lista do seletor: uma dica errada incomoda mais do que
+ * nenhuma.
+ */
+export function automacaoSugeridaForte(nomeItem, disponiveis) {
+  return sugerirAutomacoes(nomeItem, disponiveis, { minimo: 1 })[0] ?? null;
+}

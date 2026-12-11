@@ -77,6 +77,8 @@ import {
   desfazerEstudo
 } from './estudar-adversario.mjs';
 import * as ocultarUso from '../janela-uso-ocultar.mjs';
+import { envolverMetodo } from '../envolver.mjs';
+import { registrarConfiguracaoDica } from './dica-automacao.mjs';
 import {
   PROGRESSAO_MARCA,
   nivelDaMarca,
@@ -3496,15 +3498,15 @@ function ligarSincronizacaoDaMira() {
   const ClasseItem = CONFIG.Item?.documentClass;
   if (!ClasseItem?.prototype?.roll || ClasseItem._t20gSincronizacaoDaMira) return;
 
-  const original = ClasseItem.prototype.roll;
-  ClasseItem.prototype.roll = async function (...args) {
+  // Pelo libWrapper quando ativo: o t20-hayd-itens também envolve o roll.
+  envolverMetodo('CONFIG.Item.documentClass.prototype.roll', async function (original, ...args) {
     if (automacoesAtivas()) {
       await sincronizarMiraAntesDaRolagem(this).catch((err) =>
         console.error(`${MODULE_ID} | Falha ao preparar efeitos dependentes do alvo`, err)
       );
     }
-    return original.apply(this, args);
-  };
+    return original(...args);
+  });
   ClasseItem._t20gSincronizacaoDaMira = true;
 }
 
@@ -5633,6 +5635,7 @@ Hooks.once('init', () => {
     type: Boolean,
     default: true
   });
+  registrarConfiguracaoDica();
 
   game.settings.register(MODULE_ID, FLAG_DIARIO, {
     scope: 'world',
