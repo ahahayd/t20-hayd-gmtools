@@ -58,8 +58,30 @@ function listaEntradas(titulo, entradas) {
   return `<p><strong>${titulo}:</strong></p><ul>${linhas}</ul>`;
 }
 
+/**
+ * Riqueza (tabela "Valor das Riquezas"): só serve para vender, e é vendida
+ * pelo valor total, sem o desconto de revenda. A etiqueta [Riqueza] na
+ * descrição avisa os jogadores e é o que a T20 Hayd Loja lê (o Mestre pode
+ * escrevê-la à mão num item antigo); a flag guarda a origem.
+ */
+const ETIQUETA_RIQUEZA = '<p><strong>[Riqueza]</strong> Vendida pelo valor total.</p>';
+
+function marcarRiqueza(dados, node) {
+  dados.system ??= {};
+  dados.system.description ??= {};
+  const atual = dados.system.description.value ?? '';
+  if (!/\[\s*riqueza\s*\]/i.test(atual)) dados.system.description.value = atual + ETIQUETA_RIQUEZA;
+  foundry.utils.setProperty(dados, 'flags.t20-hayd-gmtools.riqueza', { categoria: node.categoriaRiqueza ?? null, faixa: node.faixaValor ?? null });
+  return dados;
+}
+
 /** Dados de Item a partir de um nó "item" terminal (usa o vínculo já resolvido pelo motor). */
 async function dadosBaseDoNode(node) {
+  const dados = await dadosCrusDoNode(node);
+  return node.categoriaRiqueza ? marcarRiqueza(dados, node) : dados;
+}
+
+async function dadosCrusDoNode(node) {
   if (node.vinculo?.item) {
     const dados = node.vinculo.item.toObject();
     delete dados._id;

@@ -365,6 +365,13 @@ function getStashData(folderId) {
  * deepClone (que copiava descrições/efeitos inteiros a cada render).
  * NUNCA mutar o retorno — para escrever, use getStashData/setStashData.
  */
+/** Quantidade de um item: ausente, 0 ou inv�lida vale 1. */
+function qtdDe(itemOuSistema) {
+  const sys = itemOuSistema?.system ?? itemOuSistema;
+  const n = Number(sys?.qtd);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
 function getStashDataRaw(folderId) {
   const folder = game.folders.get(folderId);
   const raw = lerFlag(folder, "stash") ?? {};
@@ -436,11 +443,12 @@ function prepareTransferItemData(sourceData, qty) {
 
 /** (GM) Adiciona um item ao estoque (empilha se houver idêntico). */
 export async function stashAddItem(folderId, sourceData, qty) {
+  qty = Math.max(1, Math.floor(Number(qty) || 1));
   const stash = getStashData(folderId);
   const data = prepareTransferItemData(sourceData, qty);
   const match = stash.items.find((e) => isSameItem(e, data));
   if (match) {
-    match.system.qtd = (Number(match.system?.qtd) || 0) + qty;
+    match.system.qtd = (qtdDe(match)) + qty;
   } else {
     data._id = foundry.utils.randomID();
     stash.items.push(data);
@@ -484,7 +492,7 @@ async function stashRemoveItem(folderId, entryId, qty) {
   const idx = stash.items.findIndex((e) => e._id === entryId);
   if (idx < 0) throw new Error(loc("THM.ItemNotFound"));
   const entry = foundry.utils.deepClone(stash.items[idx]);
-  const have = Number(stash.items[idx].system?.qtd ?? 1) || 0;
+  const have = qtdDe(stash.items[idx]);
   if (qty >= have) stash.items.splice(idx, 1);
   else stash.items[idx].system.qtd = have - qty;
   await setStashData(folderId, stash);
@@ -507,7 +515,7 @@ async function gmMigrateLegacyStashes() {
           const qty = Number(item.system?.qtd ?? 1) || 1;
           const data = prepareTransferItemData(item.toObject(), qty);
           const match = stash.items.find((e) => isSameItem(e, data));
-          if (match) match.system.qtd = (Number(match.system?.qtd) || 0) + qty;
+          if (match) match.system.qtd = (qtdDe(match)) + qty;
           else {
             data._id = foundry.utils.randomID();
             stash.items.push(data);
@@ -756,7 +764,7 @@ async function addItemData(actor, sourceData, qty) {
 
   const match = actor.items.find((i) => isSameItem(i.toObject(), data));
   if (match) {
-    const current = Number(match.system.qtd ?? 0) || 0;
+    const current = qtdDe(match);
     await match.update({ "system.qtd": current + qty });
   } else {
     await actor.createEmbeddedDocuments("Item", [data]);
@@ -764,7 +772,7 @@ async function addItemData(actor, sourceData, qty) {
 }
 
 async function removeItemQty(item, qty) {
-  const have = Number(item.system.qtd ?? 1) || 0;
+  const have = qtdDe(item);
   if (qty >= have) await item.delete();
   else await item.update({ "system.qtd": have - qty });
 }
@@ -807,12 +815,12 @@ async function gmExecuteTransfer(payload) {
         (e) => e._id === payload.itemId
       );
       return entry
-        ? { name: entry.name, have: Number(entry.system?.qtd ?? 1) || 0 }
+        ? { name: entry.name, have: qtdDe(entry) }
         : null;
     }
     const it = source.actor.items.get(payload.itemId);
     if (!it || !INVENTORY_TYPES.includes(it.type)) return null;
-    return { name: it.name, have: Number(it.system.qtd ?? 1) || 0 };
+    return { name: it.name, have: qtdDe(it) };
   };
   const sourceBalance = () =>
     source.isStash ? getStashDataRaw(source.folderId).money : getMoney(source.actor);
@@ -1634,6 +1642,71 @@ async function deleteStashItem(folderId, entryId) {
   }
   await socket.executeAsGM("gmDeleteStashItem", { userId: game.user.id, folderId, entryId });
 }
+
+/* ============================================================
+   ESTOQUE PARA OUTROS MÓDULOS (api.party.estoque)
+   A T20 Hayd Loja vende direto do estoque do grupo: lê os itens e pede ao
+   Mestre para tirar (ou devolver, se a venda não fechar). As gravações
+   passam pela mesma fila e pela mesma checagem de grupo das outras.
+============================================================ */
+
+/** Grupos do ator (normalmente um só), com o estoque em modo leitura. */
+function estoquesDoAtor(actor) {
+  const folderId = getPartyFolderIdOf(actor);
+  if (!folderId) return [];
+  const folder = game.folders.get(folderId);
+  if (!folder) return [];
+  const { money, items } = getStashDataRaw(folderId);
+  return [{ folderId, nome: folder.name, itens: foundry.utils.deepClone(items), moedas: { ...money } }];
+}
+
+/** (GM) Tira `qty` de uma entrada e devolve os dados tirados. */
+async function gmTirarDoEstoque({ userId, folderId, entryId, qty }) {
+  if (!usuarioNoGrupo(game.users.get(userId), folderId)) return { ok: false, reason: "unauthorized" };
+  return filaEstoque(folderId, async () => {
+    const stash = getStashData(folderId);
+    const idx = stash.items.findIndex((e) => e._id === entryId);
+    if (idx < 0) return { ok: false, reason: "item-not-found" };
+    const quer = Math.max(1, Math.floor(Number(qty) || 1));
+    const tem = qtdDe(stash.items[idx]);
+    if (quer > tem) return { ok: false, reason: "not-enough" };
+    const dados = prepareTransferItemData(stash.items[idx], quer);
+    delete dados._id;
+    if (quer >= tem) stash.items.splice(idx, 1);
+    else stash.items[idx].system.qtd = tem - quer;
+    await setStashData(folderId, stash);
+    return { ok: true, item: dados };
+  });
+}
+
+/** (GM) Devolve um item ao estoque (empilha com um idêntico). */
+async function gmDevolverAoEstoque({ userId, folderId, dados, qty }) {
+  if (!usuarioNoGrupo(game.users.get(userId), folderId)) return { ok: false, reason: "unauthorized" };
+  await filaEstoque(folderId, () => stashAddItem(folderId, dados, Math.max(1, Math.floor(Number(qty) || 1))));
+  return { ok: true };
+}
+
+/** Pelo Mestre: direto, ou pelo socket. */
+async function comoMestre(nome, fn, dados) {
+  if (game.user.isGM) return fn({ userId: game.user.id, ...dados });
+  if (!socket) return { ok: false, reason: "no-socket" };
+  if (!game.users.activeGM) return { ok: false, reason: "no-gm" };
+  try {
+    return await socket.executeAsGM(nome, { userId: game.user.id, ...dados });
+  } catch (err) {
+    console.error(err);
+    return { ok: false, reason: "socket-error" };
+  }
+}
+
+const estoqueApi = {
+  /** [{ folderId, nome, itens, moedas }] — `itens` é só leitura. */
+  doAtor: estoquesDoAtor,
+  /** Tira do estoque; { ok, item } com os dados tirados (qtd = qty). */
+  tirar: (folderId, entryId, qty) => comoMestre("gmTirarDoEstoque", gmTirarDoEstoque, { folderId, entryId, qty }),
+  /** Devolve ao estoque (ex.: a venda não fechou). */
+  devolver: (folderId, dados, qty) => comoMestre("gmDevolverAoEstoque", gmDevolverAoEstoque, { folderId, dados, qty }),
+};
 
 /* ============================================================
    FERRAMENTAS DO MESTRE (aba "Mestre" da Party Sheet)
@@ -3196,6 +3269,8 @@ Hooks.once("socketlib.ready", () => {
   socket.register("notify", (message, type) => ui.notifications[type]?.(message));
   socket.register("skillRequest", handleSkillRequest);
   socket.register("gmDeleteStashItem", gmDeleteStashItem);
+  socket.register("gmTirarDoEstoque", gmTirarDoEstoque);
+  socket.register("gmDevolverAoEstoque", gmDevolverAoEstoque);
 });
 
 Hooks.once("init", () => {
@@ -3209,7 +3284,7 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready", () => {
-  const api = { openPartySheet, requestTransfer, PartySheetApp, PartyManagerApp };
+  const api = { openPartySheet, requestTransfer, PartySheetApp, PartyManagerApp, estoque: estoqueApi };
 
   // A API vive no módulo que de fato hospeda este código, junto das outras
   // (automações, tesouros). MODULE_ID continua sendo só o namespace de dados.

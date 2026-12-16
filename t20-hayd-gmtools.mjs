@@ -70,8 +70,9 @@ import './t20-hayd-criacao.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 
-// Tipos de ator controlados pelo Mestre
-const HIDDEN_ACTOR_TYPES = new Set(['npc', 'hazard', 'simple']);
+// Tipos de ator controlados pelo Mestre. O comerciante da T20 Hayd Loja
+// também: a Vontade dele (barganha) segue o nível de metagame.
+const HIDDEN_ACTOR_TYPES = new Set(['npc', 'hazard', 'simple', 't20-hayd-loja.mercador']);
 
 // Flag salva na mensagem para revelar/ocultar manualmente
 const FLAG_PLAYER_CAN_SEE = 'playerCanSee';
@@ -1582,7 +1583,7 @@ Hooks.on('getChatMessageContextOptions', (...args) => {
 const CATEGORIAS_CONFIG = [
   { rotulo: 'CatMetagame',    icone: 'fa-mask',           chaves: ['metagameMenu'] },
   { rotulo: 'CatRolagens',    icone: 'fa-dice-d20',       chaves: ['jogadoresReroll', 'jogadoresManual', 'fontesRolagem'] },
-  { rotulo: 'CatAutomacoes',  icone: 'fa-wand-sparkles',  chaves: ['automacoesEnabled', 'abrirDiarioAutomacoes'] },
+  { rotulo: 'CatAutomacoes',  icone: 'fa-wand-sparkles',  chaves: ['automacoesEnabled', 'dicaAutomacao', 'abrirDiarioAutomacoes'] },
   { rotulo: 'CatTesouros',    icone: 'fa-sack-dollar',    chaves: ['tesourosGeradorMenu', 'tesourosVinculosMenu', 'tesourosLivrosMenu', 'tesourosHomebrewMenu'] },
   { rotulo: 'CatParty',       icone: 'fa-users',          chaves: ['partyManager', 'partySheetEnabled', 'visibility', 'requireConfirmation', 'chatMode', 'lojaCompat', 'encontrosMetodoComposto'] },
   // Os atributos iniciais são a primeira etapa do assistente: uma categoria só.
