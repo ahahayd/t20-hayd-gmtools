@@ -1104,3 +1104,9 @@
   background-color: var(--t20g-s2);
   color: var(--t20g-ink);
 }
+
+/* Selects travados (ex.: calculadora de encontros com ND fixo) */
+:is(.hayd-ui, .t20g-ui) select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

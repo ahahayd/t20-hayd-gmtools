@@ -21,13 +21,13 @@
       <span class="t20g-rotulo">Combates na aventura
         <i class="fa-solid fa-circle-question" data-tooltip="O grupo aguenta 1 ou 2 combates de ND igual ao seu nível antes de descansar. Aventura com muitos combates: −1 ou −2 em cada. Combate único: +1 ou +2."></i>
       </span>
-      <select name="ritmo" {{#if grupo.manual}}disabled{{/if}}>
+      <select name="ritmo" {{#if grupo.manual}}disabled data-tooltip="Só vale com o ND de referência em Auto."{{/if}}>
         {{#each ritmos}}<option value="{{id}}" {{#if sel}}selected{{/if}}>{{rotulo}}</option>{{/each}}
       </select>
     </label>
     <label class="t20g-enc-campo">
       <span class="t20g-rotulo">Perfil da mesa</span>
-      <select name="perfil" {{#if grupo.manual}}disabled{{/if}}>
+      <select name="perfil" {{#if grupo.manual}}disabled data-tooltip="Só vale com o ND de referência em Auto."{{/if}}>
         {{#each perfis}}<option value="{{id}}" {{#if sel}}selected{{/if}}>{{rotulo}}</option>{{/each}}
       </select>
     </label>
