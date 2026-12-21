@@ -3227,14 +3227,14 @@ function prepararDanoDaMarca(item, args) {
 function ligarPassosDeDano() {
   const proto = CONFIG.Item?.documentClass?.prototype;
   if (!proto?.rollDamage || proto._t20gPassosDeDano) return;
-  const original = proto.rollDamage;
-  proto.rollDamage = async function (args = {}) {
+  // Pelo libWrapper quando ativo: o t20-hayd-itens também envolve o rollDamage.
+  envolverMetodo('CONFIG.Item.documentClass.prototype.rollDamage', async function (original, args = {}, ...resto) {
     let desfazer = null;
     try { desfazer = prepararDanoDaMarca(this, args); }
     catch (err) { console.error(`${MODULE_ID} | Falha ao aplicar passos de dano`, err); }
-    try { return await original.call(this, args); }
+    try { return await original(args, ...resto); }
     finally { desfazer?.(); }
-  };
+  });
   proto._t20gPassosDeDano = true;
 }
 

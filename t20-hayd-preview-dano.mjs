@@ -32,6 +32,7 @@ import {
 import { engenhocas } from './scripts/automacoes/engenhocas/index.mjs';
 import { automacoesAtivas } from './scripts/automacoes/runtime.mjs';
 import { ehV14 } from './scripts/versao.mjs';
+import { envolverMetodo } from './scripts/envolver.mjs';
 import { formulaComFontes, registrarPericia } from './t20-hayd-fontes.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
@@ -516,16 +517,16 @@ Hooks.once('setup', () => {
 
   const proto = CONFIG.Item?.documentClass?.prototype;
   if (!proto || proto._t20gPreviewDano || typeof proto.rollDamage !== 'function') return;
-  const original = proto.rollDamage;
-  proto.rollDamage = async function (args = {}) {
+  // Pelo libWrapper quando ativo: o t20-hayd-itens também envolve o rollDamage.
+  envolverMetodo('CONFIG.Item.documentClass.prototype.rollDamage', async function (original, args = {}, ...resto) {
     // Vale para o minmax vindo da caixa de seleção E para o de efeitos do
     // sistema que maximizam dano — os dois chegam pelo mesmo caminho.
     if (!emPreview()) {
       const modo = args?.options?.minmax;
       pendente = ['max', 'min'].includes(modo) ? { modo, quando: Date.now() } : null;
     }
-    return original.call(this, args);
-  };
+    return original(args, ...resto);
+  });
   proto._t20gPreviewDano = true;
 
   // Escolher 0/10/20: o teste vai para o chat com a marca na própria Roll,
