@@ -695,6 +695,8 @@
     "AutoNoLimite": "{nome} já está no limite — {limite} (+{valor}).",
     "AutoNoMinimo": "{nome} já está zerado.",
     "AutoFimTurno": "O turno de {ator} acabou — {nome} (+{valor}) foi zerado.",
+    "UsoAtivado": "{ator}: {nome} ativo — {bonus} e −2 nos ataques até o início do próximo turno.",
+    "UsoEncerrado": "{ator}: {nome} acabou — o bônus saiu e o −2 volta a vir desmarcado.",
     "AutoRecuperou": "{ator} recuperou {valores} com {poder}.",
     "AutoRecuperouNada": "{ator} já estava no máximo — nada a recuperar com {poder}.",
     "AutoRecebeuPmTemp": "{ator} recebeu <b>{valor}</b> PM temporários com {poder}{cena}.",

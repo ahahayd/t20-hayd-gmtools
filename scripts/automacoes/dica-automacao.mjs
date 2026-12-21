@@ -107,19 +107,21 @@ export function ligarBotoesDica(html, abrirDialogo) {
 
 /* ─── Botão "Automações" brilhando na ficha do item ──────────────────────── */
 
-/** Classe extra do botão do cabeçalho quando há automação esperando. */
-export function classeDoBotao(item) {
-  return dicasLigadas() && sugestaoPendente(item) ? ' t20g-automacao--sugerida' : '';
-}
-
-/** Dica ao passar o mouse no botão que está brilhando. */
+/**
+ * O botão do cabeçalho tem de ter UMA classe só: as fichas v1 do Foundry acham
+ * o botão clicado com `classList.contains(b.class)`, e uma classe com espaço
+ * ("t20g-automacao t20g-automacao--sugerida") nunca bate — o clique quebrava
+ * com "Cannot read properties of undefined (reading 'onclick')". O brilho
+ * entra depois, já no HTML desenhado.
+ */
 export function anotarBotaoSugerido(app, html) {
   const raiz = html instanceof HTMLElement ? html : (html?.[0] ?? app?.element?.[0] ?? app?.element);
   const item = app?.document ?? app?.object;
-  const botao = raiz?.closest?.('.app, .application')?.querySelector?.('.t20g-automacao--sugerida')
-    ?? raiz?.querySelector?.('.t20g-automacao--sugerida');
-  const sugerida = sugestaoPendente(item);
+  const botao = raiz?.closest?.('.app, .application')?.querySelector?.('.header-button.t20g-automacao')
+    ?? raiz?.querySelector?.('.header-button.t20g-automacao');
+  const sugerida = dicasLigadas() ? sugestaoPendente(item) : null;
   if (!botao || !sugerida) return;
+  botao.classList.add('t20g-automacao--sugerida');
   botao.dataset.tooltip = game.i18n.format('T20HaydGMTools.DicaTooltip', { nome: sugerida.nome });
 }
 

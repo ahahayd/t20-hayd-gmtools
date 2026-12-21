@@ -74,6 +74,8 @@ export function registrarHooksAutomacoes(s) {
     if (!automacoesAtivas()) return;
     s.venenos.aoRemoverCondicao(efeito).catch((err) =>
       console.error(`${MODULE_ID} | Falha ao encerrar os venenos`, err));
+    s.aoApagarEfeitoDeUso(efeito).catch((err) =>
+      console.error(`${MODULE_ID} | Falha ao encerrar o uso do poder`, err));
   });
 
   Hooks.on('getItemSheetHeaderButtons', (app, buttons) => {
@@ -83,8 +85,8 @@ export function registrarHooksAutomacoes(s) {
     if (buttons.some((b) => String(b.class ?? '').startsWith('t20g-automacao'))) return;
     buttons.unshift({
       label: game.i18n.localize('T20HaydGMTools.AutoBotao'),
-      // Brilha quando o nome do poder bate com uma automação ainda desligada
-      class: `t20g-automacao${dica.classeDoBotao(item)}`,
+      // Uma classe só (ver dica.anotarBotaoSugerido): o brilho entra depois de desenhar
+      class: 't20g-automacao',
       icon: 'fa-solid fa-wand-magic-sparkles',
       onclick: (ev) => {
         ev?.preventDefault?.();
@@ -210,6 +212,7 @@ export function registrarHooksAutomacoes(s) {
 
     (async () => {
       await s.encerrarContadoresDeTurno(combate);
+      await s.encerrarUsosNoTurno(combate);
       await s.aura.aoAvancarTurno(combate);
 
       const novaRodada = Number(combate.round) || 0;
@@ -383,6 +386,8 @@ export function registrarHooksAutomacoes(s) {
   Hooks.on('deleteCombat', (combate) => {
     if (!automacoesAtivas()) return;
     ultimoFimDeCombate = Date.now();
+    s.encerrarUsosDoCombate().catch((err) =>
+      console.error(`${MODULE_ID} | Falha ao encerrar os usos do combate`, err));
     s.sugerirZerarContadores(
       game.i18n.localize('T20HaydGMTools.FimCenaCombate'),
       { combateId: combate?.id, rodada: Number(combate?.round) || 0 }

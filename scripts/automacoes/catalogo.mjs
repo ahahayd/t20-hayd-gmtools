@@ -414,6 +414,74 @@ export const AUTOMACOES = {
     golpe: true
   },
 
+  'combate-defensivo': {
+    categoria: 'combate',
+    nome: 'Combate Defensivo',
+    fonte: 'Livro Básico',
+    icone: 'fa-solid fa-shield-halved',
+    tipos: ['poder'],
+    // O −2 e o +5 do compêndio duplicariam os da automação
+    apagarEfeitos: true,
+    resumo:
+      'Quando usa a ação agredir, você pode usar este poder. Se fizer isso, até seu próximo '
+      + 'turno, sofre –2 em todos os testes de ataque, mas recebe +5 na Defesa. Pré-requisito: Int 1.',
+    comoUsar:
+      'Na janela do ataque, marque o efeito do poder. Você recebe +5 na Defesa e, até o início do '
+      + 'seu próximo turno, o –2 já vem marcado em todos os seus ataques (inclusive fora do seu turno). '
+      + 'No início do seu próximo turno os dois somem sozinhos e o efeito volta a vir desmarcado.',
+    usoSuspenso: {
+      alvos: { attack: true, power: true, spell: true },
+      changes: () => [{ key: 'ataque', mode: 2, value: '-2', priority: 20 }],
+      // Marcado num ataque: liga o bônus de Defesa e deixa o −2 marcado até o
+      // início do próximo turno de quem usou (motor.mjs → ativarUsoSuspenso).
+      aoUsar: {
+        rotulo: '+5 na Defesa',
+        changes: () => [{ key: 'system.attributes.defesa.bonus', mode: 2, value: '5', priority: 20 }]
+      }
+    }
+  },
+
+  'sequencia-especial': {
+    categoria: 'guerreiro',
+    nome: 'Sequência Especial',
+    fonte: 'Heróis de Arton',
+    icone: 'fa-solid fa-shuffle',
+    tipos: ['poder'],
+    apagarEfeitos: true,
+    resumo:
+      'Você gasta 2 PM para iniciar uma sequência de movimentos inovadores. A cada vez que ataca '
+      + 'com uma arma que ainda não usou nessa sequência, recebe +1 em testes de ataque e rolagens '
+      + 'de dano (cumulativo até +2). A cada 4 níveis, pode gastar +1 PM para aumentar esse limite '
+      + 'em +2. A sequência termina no fim da cena ou se você ficar 1 rodada sem trocar de arma.',
+    comoUsar:
+      'Use o poder para pagar os PM e, a cada ataque com uma arma nova na sequência, clique em '
+      + '<b>+</b> no cartão do ataque. O botão <b>Encerrar sequência</b> fica no cartão do próprio '
+      + 'poder — use quando a cena acabar ou quando passar 1 rodada sem trocar de arma.',
+    contador: {
+      rotulo: 'Sequência',
+      // +2 no 1º nível e mais +2 a cada 4 níveis (5º, 9º, 13º, 17º). Conta os
+      // níveis de guerreiro/inovador; sem a classe, o nível total.
+      limite: (ator) => {
+        const daClasse = (ator?.items ?? [])
+          .filter((i) => i.type === 'classe' && /^(guerreiro|inovador)/.test(
+            String(i.name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()))
+          .reduce((soma, i) => soma + (Number(i.system?.niveis) || 0), 0);
+        const nivel = daClasse || Number(ator?.system?.attributes?.nivel?.value) || 1;
+        return 2 + 2 * Math.floor((Math.max(nivel, 1) - 1) / 4);
+      },
+      limiteTexto: '+2, e mais +2 a cada 4 níveis (5º, 9º, 13º e 17º)',
+      nota: 'Acima de +2 o limite exige PM extra ao iniciar a sequência: +1 PM para chegar a +4, '
+        + '+2 PM para +6, e assim por diante. O módulo aceita até o máximo do seu nível; não '
+        + 'passe do que você pagou.',
+      encerrar: { texto: 'Encerrar sequência', icone: 'fa-stop' },
+      alvos: { attack: true },
+      changes: (n) => [
+        { key: 'ataque', mode: 2, value: String(n), priority: 20 },
+        { key: 'dano', mode: 2, value: String(n), priority: 20 }
+      ]
+    }
+  },
+
   /* --- Marca da Presa (Caçador) ----------------------------------------- */
   // Os dados da marca, a tabela por nível e os passos moram em
   // marca-da-presa.mjs; aqui ficam só a descrição e os efeitos de uso.

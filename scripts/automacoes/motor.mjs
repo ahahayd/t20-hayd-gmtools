@@ -101,6 +101,8 @@ const FLAG_AUTOMACAO = 'automacao';
 const FLAG_CONTADOR = 'contador';
 /** Flag no EFEITO do ator: id do item que o originou. */
 const FLAG_ORIGEM = 'automacaoOrigem';
+/** Flag no ITEM: o uso suspenso foi usado e vale até o próximo turno (Combate Defensivo). */
+const FLAG_USO_ATIVO = 'usoAtivo';
 
 /* ─── Catálogo de automações ─────────────────────────────────────────────── */
 
@@ -403,6 +405,7 @@ async function abrirDialogoAutomacao(item) {
     await item.unsetFlag(MODULE_ID, FLAG_AUTOMACAO);
     await item.unsetFlag(MODULE_ID, FLAG_CONTADOR);
     await item.unsetFlag(MODULE_ID, FLAG_GOLPE);
+    await item.unsetFlag(MODULE_ID, FLAG_USO_ATIVO);
     await venenos.limparConfig(item);
     await limparModelo(item);
     await danoContinuo.limparConfig(item);
@@ -2990,11 +2993,14 @@ async function sincronizarUsoSuspenso(item) {
   if (!def?.usoSuspenso || !ator?.isOwner) return;
   const uso = def.usoSuspenso;
   const changes = uso.changes();
+  // Combate Defensivo: depois de usado, vem marcado em todo ataque até o
+  // próximo turno de quem usou.
+  const ativo = !!(uso.aoUsar && item.getFlag(MODULE_ID, FLAG_USO_ATIVO));
   const dados = {
     name: item.name,
     img: item.img,
     ...(ehV14() ? { description: descricaoDeUso(def.comoUsar) } : {}),
-    disabled: true,
+    disabled: !ativo,
     changes,
     flags: {
       tormenta20: { onuse: true, custo: String(Number(item.system?.ativacao?.custo) || 0), ...uso.alvos },
@@ -3007,6 +3013,92 @@ async function sincronizarUsoSuspenso(item) {
   } else {
     await criarEfeitoDoPoder(item, dados);
   }
+}
+
+/**
+ * Efeito do uso que vale fora da rolagem (o +5 na Defesa do Combate
+ * Defensivo): mora na ficha do ator, sob a chave `item.id:aoUsar`.
+ */
+const chaveAoUsar = (item) => `${item.id}:aoUsar`;
+
+/** Ligou o uso num ataque: bônus na ficha e o efeito de uso passa a vir marcado. */
+async function ativarUsoSuspenso(item) {
+  const def = definicaoDe(item);
+  const ator = item.actor;
+  const aoUsar = def?.usoSuspenso?.aoUsar;
+  if (!aoUsar || !ator?.isOwner || item.getFlag(MODULE_ID, FLAG_USO_ATIVO)) return;
+
+  await item.setFlag(MODULE_ID, FLAG_USO_ATIVO, { combate: game.combat?.id ?? null, rodada: game.combat?.round ?? null });
+  await sincronizarUsoSuspenso(item);
+  if (!efeitoPorChave(ator, chaveAoUsar(item))) {
+    const dados = {
+      name: `${item.name}: ${aoUsar.rotulo}`,
+      img: item.img,
+      disabled: false,
+      changes: aoUsar.changes(),
+      duration: { rounds: 1 },
+      flags: { tormenta20: { onuse: false }, [MODULE_ID]: { [FLAG_ORIGEM]: chaveAoUsar(item) } },
+      origin: item.uuid
+    };
+    await ator.createEmbeddedDocuments('ActiveEffect', [paraOSistema(dados)]);
+  }
+  ui.notifications.info(game.i18n.format('T20HaydGMTools.UsoAtivado', { nome: item.name, ator: ator.name, bonus: aoUsar.rotulo }));
+}
+
+/** Fim do uso: tira o bônus e o efeito de uso volta a vir desmarcado. */
+async function encerrarUsoSuspenso(item, { avisar = true } = {}) {
+  const ator = item?.actor;
+  if (!ator?.isOwner || !item.getFlag(MODULE_ID, FLAG_USO_ATIVO)) return;
+  await item.unsetFlag(MODULE_ID, FLAG_USO_ATIVO);
+  for (const ef of efeitosPorChave(ator, chaveAoUsar(item))) await ef.delete();
+  await sincronizarUsoSuspenso(item);
+  if (avisar) ui.notifications.info(game.i18n.format('T20HaydGMTools.UsoEncerrado', { nome: item.name, ator: ator.name }));
+}
+
+const usosAtivos = (ator) => (ator?.items ?? []).filter((i) =>
+  definicaoDe(i)?.usoSuspenso?.aoUsar && i.getFlag(MODULE_ID, FLAG_USO_ATIVO));
+
+/** Confirmou a janela de um ataque com o efeito marcado: liga o uso. */
+async function ativarUsosDaJanela(item, configuracao) {
+  const ator = item?.actor;
+  if (!ator?.isOwner || !item.system?.rolls?.some?.((r) => r.type === 'ataque')) return;
+  const ids = idsAplicados(configuracao);
+  if (!ids) return;
+  for (const poder of ator.items) {
+    if (!definicaoDe(poder)?.usoSuspenso?.aoUsar || poder.getFlag(MODULE_ID, FLAG_USO_ATIVO)) continue;
+    const efeito = efeitoPorChave(ator, poder.id);
+    if (efeito && ids.has(efeito.id)) await ativarUsoSuspenso(poder);
+  }
+}
+
+/** Começou o turno de alguém: encerra os usos que duravam "até seu próximo turno". */
+async function encerrarUsosNoTurno(combate) {
+  const ator = combate?.combatant?.actor;
+  if (!ator || !souResponsavelPeloAtor(ator)) return;
+  for (const item of usosAtivos(ator)) await encerrarUsoSuspenso(item);
+}
+
+/** Combate acabou: ninguém fica com o uso preso. */
+async function encerrarUsosDoCombate() {
+  for (const ator of game.actors) {
+    if (!souResponsavelPeloAtor(ator)) continue;
+    for (const item of usosAtivos(ator)) await encerrarUsoSuspenso(item, { avisar: false });
+  }
+  for (const token of canvas?.scene?.tokens ?? []) {
+    const ator = token.actorLink ? null : token.actor;
+    if (!ator || !souResponsavelPeloAtor(ator)) continue;
+    for (const item of usosAtivos(ator)) await encerrarUsoSuspenso(item, { avisar: false });
+  }
+}
+
+/** Apagou o bônus à mão: o uso acaba junto (o −2 volta a vir desmarcado). */
+async function aoApagarEfeitoDeUso(efeito) {
+  const chave = efeito?.getFlag?.(MODULE_ID, FLAG_ORIGEM);
+  if (typeof chave !== 'string' || !chave.endsWith(':aoUsar')) return;
+  const ator = efeito.parent;
+  if (ator?.documentName !== 'Actor' || !souResponsavelPeloAtor(ator)) return;
+  const item = ator.items.get(chave.slice(0, -':aoUsar'.length));
+  if (item) await encerrarUsoSuspenso(item, { avisar: false });
 }
 
 /* ─── Passos de dano e marca no crítico (na hora de rolar) ───────────────── */
@@ -3554,6 +3646,9 @@ function ligarConjurador() {
     if (automacoesAtivas() && configuracao && !item?._t20gPreview) {
       await conjurarMagiasDoGolpe(item, configuracao).catch((err) =>
         console.error(`${MODULE_ID} | Falha ao preparar a magia do Golpe Pessoal`, err)
+      );
+      await ativarUsosDaJanela(item, configuracao).catch((err) =>
+        console.error(`${MODULE_ID} | Falha ao ativar o Combate Defensivo`, err)
       );
     }
     return configuracao;
@@ -4492,9 +4587,14 @@ function montarBarra(item, { completo }) {
       criarBotao(item, 'mais', 'fa-plus', game.i18n.format('T20HaydGMTools.AutoAumentar', { nome: item.name }))
     );
     if (completo) {
-      linha.appendChild(
-        criarBotao(item, 'zerar', 'fa-rotate-left', game.i18n.localize('T20HaydGMTools.AutoZerar'))
-      );
+      // Poderes que "terminam" (Sequência Especial) trocam o zerar por um
+      // botão nomeado de encerrar; a ação é a mesma.
+      const { encerrar } = def.contador;
+      const botao = encerrar
+        ? criarBotao(item, 'zerar', encerrar.icone ?? 'fa-stop', encerrar.texto, { largo: true })
+        : criarBotao(item, 'zerar', 'fa-rotate-left', game.i18n.localize('T20HaydGMTools.AutoZerar'));
+      if (encerrar) botao.append(` ${encerrar.texto}`);
+      linha.appendChild(botao);
     }
   } else if (resumoAura?.ativa && resumoAura.permanente) {
     // Aura permanente: ativa para sempre, sem botão de cancelar.
@@ -5140,7 +5240,9 @@ function paginaDaAutomacao(def) {
     comoFunciona = `
       <ul>
         <li>Contador nos cartões de ataque: <b>+</b> aumenta, <b>−</b> diminui e, no cartão do
-            próprio poder, <i class="fa-solid fa-rotate-left"></i> zera.</li>
+            próprio poder, ${def.contador.encerrar
+              ? `<b>${def.contador.encerrar.texto}</b> zera`
+              : '<i class="fa-solid fa-rotate-left"></i> zera'}.</li>
         <li>Limite: ${def.contador.limiteTexto ?? 'sem limite'}.</li>
         <li>O bônus entra sozinho na janela de rolagem enquanto o contador estiver aceso.</li>
         <li>${def.contador.duracao === 'turno'
@@ -5291,6 +5393,9 @@ function paginaDaAutomacao(def) {
       <ul>
         <li>Cria um efeito de uso <b>desmarcado</b> na janela de rolagem; marque quando o poder
             valer.</li>
+        ${u.aoUsar ? `<li>Marcado num ataque, você recebe <b>${u.aoUsar.rotulo}</b> e o efeito passa a vir
+            marcado em todos os ataques. No início do seu próximo turno os dois somem sozinhos (no fim
+            do combate também). Apagar o efeito de ${u.aoUsar.rotulo} na ficha encerra na hora.</li>` : ''}
         ${u.passosDano ? `<li>Todos os dados de dano sobem ${u.passosDano} passos antes do
             crítico: arma e Marca da Presa na tabela de passos de dano, os outros dados de d4
             até d12. Perda de PV não sobe.</li>` : ''}
@@ -5607,6 +5712,9 @@ registrarHooksAutomacoes({
   atualizarBarrasAura,
   aura: auras,
   encerrarContadoresDeTurno,
+  encerrarUsosNoTurno,
+  encerrarUsosDoCombate,
+  aoApagarEfeitoDeUso,
   anunciarContagensEncerradas,
   expirarAplicacoesCombinacao,
   reaplicarEfeitosCombinacao,
