@@ -47,6 +47,8 @@ import {
 import { ocultarContagemDe } from './segredos.mjs';
 import { sugerirAutomacoes, normalizarNome } from './sugestao.mjs';
 import { abrirDistribuicao } from './seta-infalivel.mjs';
+import { recebeBonus, somarNaRolagem } from './bonus-no-cartao.mjs';
+import { estadoDoAtaque, rolagemDeAtaque } from '../ataque.mjs';
 import { testesCitados, passouNoTeste } from './resistencia.mjs';
 import {
   GP_CARREGADO,
@@ -139,6 +141,11 @@ function efeitosDoItem(ator, itemId) {
   return lista.filter(daChave);
 }
 
+/** "Sequência +2: +2 no ataque, +2 no dano.": o que o efeito de uso diz no v14. */
+function textoDoContador(def, valor) {
+  return `${def.contador.rotulo ?? 'Contador'} +${valor}: ${textoDasMudancas(def.contador.changes(valor))}.`;
+}
+
 /**
  * Cria, atualiza ou remove o efeito de uso conforme o contador do item.
  * Contador zerado (ou automação desligada) remove o efeito.
@@ -171,7 +178,7 @@ async function sincronizarEfeito(item) {
     name: ehV14() ? item.name : `${item.name}: +${valor}`,
     img: item.img,
     ...(ehV14() ? {
-      description: descricaoDeUso(`${def.contador.rotulo ?? 'Contador'} +${valor}:`, `${textoDasMudancas(def.contador.changes(valor))}.`)
+      description: descricaoDeUso(textoDoContador(def, valor))
     } : {}),
     disabled: false,
     changes: def.contador.changes(valor),
@@ -191,8 +198,11 @@ async function sincronizarEfeito(item) {
 /**
  * Ajusta o contador (delta) ou zera (delta === null), respeitando o limite.
  * O efeito de uso é sincronizado em seguida.
+ *
+ * `message`: o cartão em que a pessoa clicou. Em contadores retroativos, um
+ * cartão de ataque recebe o bônus na hora (ver corrigirCartaoDoContador).
  */
-async function ajustarContador(item, delta) {
+async function ajustarContador(item, delta, message = null) {
   const def = definicaoDe(item);
   // Ações com teto por cena usam o contador só para guardar a contagem: zerar pode
   if (!def?.contador && !(delta === null && def?.acao?.limiteCena)) return;
@@ -216,7 +226,13 @@ async function ajustarContador(item, delta) {
   }
   if (novo === atual) return;
 
-  await item.setFlag(MODULE_ID, FLAG_CONTADOR, novo);
+  // O cartão vai nas opções da gravação: o hook de `updateItem` roda em todos
+  // os clientes, e quem corrige a mensagem é o responsável por ela.
+  const noCartao = delta !== null && def?.contador?.retroativo && rolagemDeAtaque(message);
+  await item.update(
+    { [`flags.${MODULE_ID}.${FLAG_CONTADOR}`]: novo },
+    noCartao ? { t20gCartao: { mensagem: message.id, antes: atual } } : {}
+  );
   await sincronizarEfeito(item);
 }
 
@@ -1385,6 +1401,21 @@ async function reescreverBonusNaMensagem(message, registro, novoValor) {
   return { indiceRoll: iRoll, indiceTermo: iTermo };
 }
 
+/** Redesenha uma rolagem dentro do documento do cartão. False se não achar o bloco. */
+async function trocarBlocoDaRolagem(doc, dadosRoll, indice) {
+  const blocos = doc.querySelectorAll('div.dice-roll');
+  const bloco = blocos[indice] ?? (blocos.length === 1 ? blocos[0] : null);
+  if (!bloco) return false;
+
+  const roll = Roll.fromData(foundry.utils.deepClone(dadosRoll));
+  const html = await roll.render();
+  const novoBloco = new DOMParser().parseFromString(html, 'text/html')
+    .querySelector('div.dice-roll');
+  if (!novoBloco) return false;
+  bloco.replaceWith(doc.importNode(novoBloco, true));
+  return true;
+}
+
 /**
  * Troca, no HTML do cartão, o bloco da rolagem alterada por uma renderização
  * nova (fórmula, detalhamento e total). Devolve null se não achar o bloco —
@@ -1394,16 +1425,7 @@ async function reescreverHtmlDaRolagem(conteudo, dadosRoll, indice, antigo, novo
   if (!conteudo) return null;
   try {
     const doc = new DOMParser().parseFromString(conteudo, 'text/html');
-    const blocos = doc.querySelectorAll('div.dice-roll');
-    const bloco = blocos[indice] ?? (blocos.length === 1 ? blocos[0] : null);
-    if (!bloco) return null;
-
-    const roll = Roll.fromData(foundry.utils.deepClone(dadosRoll));
-    const html = await roll.render();
-    const novoBloco = new DOMParser().parseFromString(html, 'text/html')
-      .querySelector('div.dice-roll');
-    if (!novoBloco) return null;
-    bloco.replaceWith(doc.importNode(novoBloco, true));
+    if (!await trocarBlocoDaRolagem(doc, dadosRoll, indice)) return null;
 
     // Mantém o rótulo do aprimoramento coerente ("contagem +2" → "+3")
     let saida = doc.body.innerHTML;
@@ -1532,6 +1554,93 @@ async function registrarMensagemRetroativa(message) {
     };
   }
   await ator.setFlag(MODULE_ID, FLAG_RETRO, registros);
+}
+
+/* --- Contador que vale para o próprio ataque (Sequência Especial) -------- */
+
+/**
+ * Flag na MENSAGEM: quanto de cada contador retroativo já está somado neste
+ * cartão, { [itemId]: valor }. Nasce com a mensagem e acompanha os cliques.
+ */
+const FLAG_NO_CARTAO = 'contadoresNoCartao';
+
+/** O efeito de uso deste poder foi aplicado na rolagem do cartão? */
+function contadorAplicadoNoCartao(message, item) {
+  const usados = message?.flags?.tormenta20?.onUseEffects ?? [];
+  // Conforme a versão do sistema, a descrição é o nome do poder ou começa por ele.
+  return usados.some((e) => String(e?.description ?? '').startsWith(item.name));
+}
+
+/** Anota, no cliente de quem rolou, quanto dos contadores entrou no ataque. */
+export function marcarContadoresDoCartao(message) {
+  if (!rolagemDeAtaque(message)) return;
+  const ator = ChatMessage.getSpeakerActor(message.speaker);
+  const itens = (ator?.items ?? []).filter((i) => definicaoDe(i)?.contador?.retroativo);
+  if (!itens.length) return;
+  message.updateSource({
+    [`flags.${MODULE_ID}.${FLAG_NO_CARTAO}`]: Object.fromEntries(
+      itens.map((i) => [i.id, contadorAplicadoNoCartao(message, i) ? valorContador(i) : 0]))
+  });
+}
+
+/**
+ * Lancinante na versão padrão multiplica também os bônus numéricos do dano
+ * crítico: o que entra depois da rolagem precisa valer o mesmo.
+ */
+function multiplicadorDoBonusNoDano(message, ator) {
+  const arma = message.flags?.tormenta20?.itemData ?? {};
+  if (!estadoDoAtaque(message)?.critico) return 1;
+  const idArma = String(message.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
+  const lancinante = Object.values(arma.upgrades ?? {}).includes('lancinating')
+    || [...(ator?.items?.get(idArma)?.effects ?? [])].some((e) => e.system?.identifier === 'lancinating');
+  if (!lancinante || game.settings.get('tormenta20', 'lancinatingVersion') === 'revised') return 1;
+  return Number(arma.criticoX) || 2;
+}
+
+/**
+ * Leva o contador para o teste de ataque e o dano do cartão em que a pessoa
+ * clicou: a regra dá o bônus no ataque que faz a sequência subir, e o clique
+ * só acontece depois da rolagem.
+ *
+ * Chamado em todos os clientes; só o responsável pela mensagem grava.
+ */
+async function corrigirCartaoDoContador(item, { mensagem, antes } = {}) {
+  const def = definicaoDe(item);
+  const message = game.messages.get(mensagem);
+  if (!def?.contador?.retroativo || !message || !podeCorrigirMensagem(message)) return;
+
+  // Cartão anterior a esta flag: o que valia antes do clique, se foi usado.
+  const noCartao = message.getFlag(MODULE_ID, FLAG_NO_CARTAO)?.[item.id]
+    ?? (contadorAplicadoNoCartao(message, item) ? Number(antes) || 0 : 0);
+  const valor = valorContador(item);
+  if (valor === noCartao) return;
+
+  const chaves = new Set(def.contador.changes(valor).map((c) => c.key));
+  const vezesNoDano = multiplicadorDoBonusNoDano(message, item.actor);
+  const doc = new DOMParser().parseFromString(message.content ?? '', 'text/html');
+  const dados = message.toObject().rolls
+    .map((r) => (typeof r === 'string' ? JSON.parse(r) : foundry.utils.deepClone(r)));
+
+  for (const [i, roll] of dados.entries()) {
+    const ehDano = roll.options?.type === 'damage';
+    if (!recebeBonus(roll) || !chaves.has(ehDano ? 'dano' : 'ataque')) continue;
+    const diferenca = (valor - noCartao) * (ehDano ? vezesNoDano : 1);
+    if (!somarNaRolagem(roll, item.id, diferenca, item.name)) continue;
+    // O sistema guarda a fórmula do dano sem os tipos entre colchetes.
+    const comTipos = String(roll.formula ?? '').includes('[');
+    const formula = Roll.fromData(foundry.utils.deepClone(roll)).resetFormula();
+    roll.formula = comTipos ? formula : formula.replace(/\[[^\]]*\]/g, '');
+    await trocarBlocoDaRolagem(doc, roll, i);
+  }
+
+  // v14: o cartão repete a descrição do efeito, com o valor.
+  const conteudo = doc.body.innerHTML
+    .replaceAll(textoDoContador(def, noCartao), textoDoContador(def, valor));
+  await message.update({
+    rolls: dados.map((d) => JSON.stringify(d)),
+    content: conteudo,
+    [`flags.${MODULE_ID}.${FLAG_NO_CARTAO}.${item.id}`]: valor
+  });
 }
 
 /* --- Efeitos que a Combinação aplica no oponente (ou em si) ------------- */
@@ -4889,7 +4998,7 @@ export function injetarControlesAutomacao(message, html) {
       }
       const delta = { mais: 1, menos: -1, zerar: null }[botao.dataset.acao];
       if (delta === undefined) return;
-      await ajustarContador(item, delta);
+      await ajustarContador(item, delta, message);
       atualizarRotulos(item);
     } catch (err) {
       console.error(`${MODULE_ID} | Falha ao executar automação`, err);
@@ -5244,7 +5353,9 @@ function paginaDaAutomacao(def) {
               ? `<b>${def.contador.encerrar.texto}</b> zera`
               : '<i class="fa-solid fa-rotate-left"></i> zera'}.</li>
         <li>Limite: ${def.contador.limiteTexto ?? 'sem limite'}.</li>
-        <li>O bônus entra sozinho na janela de rolagem enquanto o contador estiver aceso.</li>
+        ${def.contador.retroativo ? `<li>O clique em <b>+</b> ou <b>−</b> já corrige o teste de ataque e o dano
+            <b>daquele cartão</b>. Os cartões anteriores não mudam.</li>` : ''}
+        <li>${def.contador.retroativo ? 'Nos ataques seguintes, o' : 'O'} bônus entra sozinho na janela de rolagem enquanto o contador estiver aceso.</li>
         <li>${def.contador.duracao === 'turno'
           ? 'Zera sozinho quando o turno do personagem acaba.'
           : 'No fim do encontro sai um aviso no chat com um botão para zerar.'}</li>
@@ -5723,6 +5834,8 @@ registrarHooksAutomacoes({
   registrarMensagemRetroativa,
   corrigirRetroativasDoAtor,
   marcarAlvosDaRolagem,
+  marcarContadoresDoCartao,
+  corrigirCartaoDoContador,
   sugerirZerarContadores,
   definicaoDe,
   valorContador,

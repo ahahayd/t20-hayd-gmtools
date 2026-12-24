@@ -267,6 +267,8 @@ export function registrarHooksAutomacoes(s) {
     if (!automacoesAtivas()) return;
     try { s.marcarAlvosDaRolagem(message); }
     catch (err) { console.error(`${MODULE_ID} | Falha ao marcar alvos da rolagem`, err); }
+    try { s.marcarContadoresDoCartao(message); }
+    catch (err) { console.error(`${MODULE_ID} | Falha ao marcar os contadores do cartão`, err); }
     try { s.marcarMagiaNaoPreparada(message); }
     catch (err) { console.error(`${MODULE_ID} | Falha ao conferir o grimório`, err); }
     try { s.venenos.marcarCartao(message); }
@@ -437,6 +439,13 @@ export function registrarHooksAutomacoes(s) {
     // Editar um Modelo de Aura (raio, alvos, fórmulas) também vale na hora.
     const mudouModelo = foundry.utils.hasProperty(mudancas, `flags.${MODULE_ID}.auraModelo`);
     if ((mudouAutomacao || mudouModelo) && item.actor) aoMexerNaCena();
+
+    // Clique no contador de um cartão de ataque: o responsável pela mensagem
+    // soma o bônus no ataque e no dano dela (Sequência Especial).
+    if (options?.t20gCartao) {
+      s.corrigirCartaoDoContador(item, options.t20gCartao).catch((err) =>
+        console.error(`${MODULE_ID} | Falha ao corrigir o cartão do contador`, err));
+    }
 
     // Roda em TODOS os clientes: a contagem é visível para a mesa inteira, e
     // sem isto os espectadores ficariam com o valor congelado no cartão.

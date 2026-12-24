@@ -454,11 +454,15 @@ export const AUTOMACOES = {
       + 'de dano (cumulativo até +2). A cada 4 níveis, pode gastar +1 PM para aumentar esse limite '
       + 'em +2. A sequência termina no fim da cena ou se você ficar 1 rodada sem trocar de arma.',
     comoUsar:
-      'Use o poder para pagar os PM e, a cada ataque com uma arma nova na sequência, clique em '
-      + '<b>+</b> no cartão do ataque. O botão <b>Encerrar sequência</b> fica no cartão do próprio '
-      + 'poder — use quando a cena acabar ou quando passar 1 rodada sem trocar de arma.',
+      'Use o poder para pagar os PM. Quando atacar com uma arma nova na sequência, role o ataque e '
+      + 'clique em <b>+</b> no cartão: o bônus já entra no teste de ataque e no dano daquele ataque, '
+      + 'e segue nos próximos. O botão <b>Encerrar sequência</b> fica no cartão do próprio poder: '
+      + 'use quando a cena acabar ou quando passar 1 rodada sem trocar de arma.',
     contador: {
       rotulo: 'Sequência',
+      // O ataque que faz a sequência subir já recebe o bônus: o clique no
+      // cartão corrige o teste e o dano dele (ver corrigirCartaoDoContador).
+      retroativo: true,
       // +2 no 1º nível e mais +2 a cada 4 níveis (5º, 9º, 13º, 17º). Conta os
       // níveis de guerreiro/inovador; sem a classe, o nível total.
       limite: (ator) => {

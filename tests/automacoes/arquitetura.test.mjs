@@ -47,7 +47,7 @@ test('flags persistentes mantêm seus nomes publicados', () => {
     'automacao', 'contador', 'automacaoOrigem', 'combinacoes',
     'msgRetroativa', 'combDebuff', 'condicoesDeCombinacao', 'golpe',
     'estudarAdversario', 'alvosDaRolagem', 'resistenciaResultado',
-    'marcaDaPresa', 'marcaConfig', 'marcaVisual'
+    'marcaDaPresa', 'marcaConfig', 'marcaVisual', 'contadoresNoCartao'
   ]) assert.ok(motor.includes(`'${flag}'`), `flag ausente: ${flag}`);
 });
 

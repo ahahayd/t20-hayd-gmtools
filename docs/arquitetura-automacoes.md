@@ -12,6 +12,7 @@ automações sem quebrar itens e mundos existentes.
 - `runtime.mjs`: interruptor mundial e autoridade entre clientes.
 - `indice-atores.mjs`: cache dos atores relevantes.
 - `hooks.mjs`: único registro dos hooks globais das automações.
+- `bonus-no-cartao.mjs`: soma de um contador numa rolagem já feita (sem Foundry).
 - `seta-infalivel.mjs`: análise e redistribuição dos projéteis.
 - `golpe-pessoal/catalogo.mjs`: efeitos e progressões do construtor.
 
@@ -22,8 +23,8 @@ automações sem quebrar itens e mundos existentes.
   `combDebuff`, `condicoesDeCombinacao`, `msgRetroativa`, `golpe`,
   `estudarAdversario`, `auras`, `auraEfeito`, `auraCura`, `alvosDaRolagem`,
   `resistenciaResultado`, `engenhoca`, `marcaDaPresa`, `marcaConfig`,
-  `marcaVisual`, `venenoConfig`, `veneno`, `venenos` e
-  `venenoHistorico` não devem ser renomeadas sem uma
+  `marcaVisual`, `venenoConfig`, `veneno`, `venenos`, `venenoHistorico` e
+  `contadoresNoCartao` não devem ser renomeadas sem uma
   migração de mundo.
 - `t20-hayd-automacoes.mjs` é a fachada pública e deve manter os exports já
   publicados.
@@ -68,6 +69,16 @@ todos os clientes, para que a correção não dependa de quem clicou. Dentro das
 ações de contagem, essa correção vem ANTES de sincronizar efeitos e debuffs:
 é o número que a mesa está olhando, e as escritas de efeito não mudam nada na
 tela.
+
+Um contador com `retroativo: true` (Sequência Especial) também corrige o cartão,
+mas só aquele em que a pessoa clicou, no teste de ataque e no dano. O clique
+grava o contador com a opção `t20gCartao` (id da mensagem e valor anterior); o
+hook de `updateItem` a recebe em todos os clientes e o mesmo
+`podeCorrigirMensagem` elege quem grava. A flag de mensagem `contadoresNoCartao`
+guarda quanto de cada contador já está somado no cartão: nasce no
+`preCreateChatMessage`, com o valor do efeito de uso aplicado (zero se não foi),
+e cada correção soma só a diferença. Encerrar a sequência e editar pelo painel
+não mexem em cartões.
 
 ## Painel de contadores
 

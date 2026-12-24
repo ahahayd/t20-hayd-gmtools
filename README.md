@@ -159,6 +159,8 @@ Monte o combate contra o seu grupo sem fazer conta: coloque o grupo de um lado e
 
 O botão **Automação** nas fichas de item liga contadores e efeitos automáticos para habilidades que precisam de controle a cada rodada ou a cada uso (Sangue dos Inimigos, Combinações Desarmadas e afins). Desligar a configuração não apaga nada — religar volta tudo a funcionar.
 
+Na **Sequência Especial**, clicar em **+** no cartão do ataque já soma o bônus no teste de ataque e no dano daquele ataque, sem rolar nada de novo.
+
 Na aba **Efeitos** da ficha do personagem, o botão **Gerenciar automações** reúne os valores de todas essas automações e permite encerrar efeitos que ainda estejam ativos. Ali o proprietário da ficha ou o Mestre pode corrigir diretamente contadores comuns, o Sequencial do Golpe Pessoal e valores separados por inimigo de Combinações e Estudar o Adversário. A correção também sincroniza os efeitos e os cartões relacionados no chat.
 
 Em itens do tipo **Consumível**, a automação **Veneno de dano contínuo** pergunta o dano por rodada e a duração para sucesso e para falha no teste de resistência, além de **Ignora imunidade?**. O dano é sempre perda de PV: basta digitar `1d12`. Ao usar o item, o cartão traz um botão para cada resultado, que aplica o veneno nos tokens mirados; sem mira, nos alvos de quem rolou ou nos selecionados.
