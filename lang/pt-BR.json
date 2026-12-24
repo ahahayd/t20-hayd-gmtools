@@ -160,7 +160,7 @@
     "MorteResultadoMorre": "{nome} tirou {total} contra CD {cd} (falhou por 10 ou mais) e morre.",
     "MorteResultadoLesao": "{nome} tirou {total} contra CD {cd} (falhou por 5 ou mais) e continua moribundo, ferido.",
     "MorteResultadoContinua": "{nome} tirou {total} contra CD {cd} e continua moribundo.",
-    "MorteResultadoAcordaHoras": "{nome} tirou {total} contra CD {cd}: deixa de estar moribundo e acorda em {horas} hora(s) com 1 PV.",
+    "MorteResultadoAcordaHoras": "{nome} tirou {total} contra CD {cd}: deixa de estar moribundo e acorda em {horas} hora(s) com 1 PV. Até lá, fica inconsciente com 0 PV; o Mestre ajusta o PV quando ele acordar.",
     "MorteResultadoAcorda": "{nome} tirou {total} contra CD {cd} (passou por 5 ou mais): deixa de estar moribundo e acorda com 1 PV.",
     "MorteDesafiandoTitulo": "Desafiar a morte",
     "MorteDesafiandoAtivo": "Desafiando a morte nesta cena",

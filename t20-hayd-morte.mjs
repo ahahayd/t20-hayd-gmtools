@@ -237,9 +237,10 @@ async function aplicarResultado(ator, resultado, total, cd) {
     case 'continua':
       return linha('MorteResultadoContinua');
     case 'acordaHoras': {
+      // Acorda só daqui a 1d4 horas: fica com 0 PV e inconsciente, sem testes; o 1 PV o Mestre
+      // põe quando ele acordar (pôr agora acordaria o personagem na hora, pelas condições de 0 PV).
       const horas = (await new Roll('1d4').evaluate()).total;
       await sairDeMoribundo(ator);
-      await ator.update({ 'system.attributes.pv.value': 1 }, { t20gMorteInterno: true });
       return linha('MorteResultadoAcordaHoras', { horas });
     }
     case 'acorda':
@@ -313,6 +314,10 @@ Hooks.on('preUpdateActor', (ator, mudancas, opcoes) => {
   // vira nada (não há PV negativos), então o pedido sai daqui mesmo.
   if (ator.effects.has(ID_EFEITO_MORIBUNDO) && Number(novo) < pv(ator) && ator.isOwner) {
     setTimeout(() => pedirTeste(ator, 'MorteTesteDano').catch((err) => console.error(`${MODULE_ID} | Teste de morte`, err)), 0);
+  } else if (pv(ator) <= 0 && Number(novo) < pv(ator) && ator.isOwner) {
+    // Já a 0 PV e fora de perigo (esperando acordar): dano o deixa moribundo de novo. Com 0 PV a
+    // atualização vira nada, então o updateActor não veria a queda.
+    setTimeout(() => ficarMoribundo(ator).catch((err) => console.error(`${MODULE_ID} | Moribundo`, err)), 0);
   }
   // Morte Alternativa: não há PV negativos.
   if (Number(novo) < 0) foundry.utils.setProperty(mudancas, 'system.attributes.pv.value', 0);
