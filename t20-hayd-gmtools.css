@@ -4,6 +4,7 @@
 @import url("styles/encontros.css");
 @import url("styles/combate.css");
 @import url("styles/cozinha.css");
+@import url("styles/parceiros.css");
 
 /* Fórmula ocultada: aparência discreta para indicar que foi mascarada */
 .tormenta20 .dice-formula:is([data-formula-hidden]) {

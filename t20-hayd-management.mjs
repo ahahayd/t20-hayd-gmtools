@@ -9,6 +9,9 @@
 
 import { abrirGeradorTesouros } from './t20-hayd-tesouros.mjs';
 import { abrirCalculadoraEncontros } from './scripts/encontros/app-calculadora.mjs';
+import { detalharParceiros, dicaDe } from './scripts/parceiros/detalhes.mjs';
+import { abrirGestor } from './scripts/parceiros/gestor.mjs';
+import { abrirParceiros } from './scripts/parceiros/janela.mjs';
 import { ehV14, itemDeMenu } from './scripts/versao.mjs';
 
 // MODULE_ID continua "t20-hayd-management" — é o namespace de settings e
@@ -335,6 +338,19 @@ function getMembers(folderId) {
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
+/** Os parceiros do personagem no cartão dele: todo mundo do grupo vê. */
+function parceirosDoMembro(actor) {
+  return detalharParceiros(actor).map((p) => ({
+    nome: p.nome,
+    img: p.img,
+    dica: dicaDe(p),
+    classe: p.ativo ? "em-cena" : p.morto ? "morto" : "fora",
+    selo: p.morto ? "fa-skull" : p.ferido ? "fa-heart-crack" : p.montado ? "fa-horse" : "",
+    com: p.emprestadoPara?.nome ?? "",
+    de: p.emprestadoDe?.nome ?? ""
+  }));
+}
+
 /** Pasta de party que contém o ator (ou null). */
 function getPartyFolderIdOf(actor) {
   if (!actor?.folder) return isStashActor(actor) ? stashPartyFolderId(actor) : null;
@@ -365,7 +381,7 @@ function getStashData(folderId) {
  * deepClone (que copiava descrições/efeitos inteiros a cada render).
  * NUNCA mutar o retorno — para escrever, use getStashData/setStashData.
  */
-/** Quantidade de um item: ausente, 0 ou inv�lida vale 1. */
+/** Quantidade de um item: ausente, 0 ou inv�lida vale 1. */
 function qtdDe(itemOuSistema) {
   const sys = itemOuSistema?.system ?? itemOuSistema;
   const n = Number(sys?.qtd);
@@ -2378,6 +2394,8 @@ class PartySheetApp extends HandlebarsApplicationMixin(ApplicationV2) {
       gmSkillTest: PartySheetApp.#onGmSkillTest,
       gmTreasure: PartySheetApp.#onGmTreasure,
       gmEncounter: PartySheetApp.#onGmEncounter,
+      gmPartners: PartySheetApp.#onGmPartners,
+      openPartners: PartySheetApp.#onOpenPartners,
       editStashItem: PartySheetApp.#onEditStashItem,
       deleteStashItem: PartySheetApp.#onDeleteStashItem
     }
@@ -2446,6 +2464,8 @@ class PartySheetApp extends HandlebarsApplicationMixin(ApplicationV2) {
         iniciativa: periciaSinal(a, "inic"),
         sentidos: sentidosDoMembro(a),
         efeitos: efeitosDoMembro(a),
+        parceiros: parceirosDoMembro(a),
+        dono: a.isOwner,
         desloc: movimentosDoMembro(a)
       };
     });
@@ -2722,6 +2742,18 @@ class PartySheetApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onGmEncounter() {
     abrirCalculadoraEncontros({ folderId: this.folderId });
+  }
+
+  static #onGmPartners() {
+    abrirGestor({
+      id: this.folderId,
+      nome: game.folders.get(this.folderId)?.name ?? "",
+      membros: () => getMembers(this.folderId)
+    });
+  }
+
+  static #onOpenPartners(event, target) {
+    abrirParceiros(game.actors.get(target.dataset.actorId));
   }
 
   static #onEditStashItem(event, target) {

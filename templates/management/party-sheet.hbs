@@ -86,6 +86,21 @@
         {{/each}}
       </div>
 
+      {{!-- Parceiros: quem está ao lado do personagem agora vem aceso; os
+            guardados, apagados. A dica diz o que cada um faz. Só o dono da
+            ficha abre a janela por aqui. --}}
+      {{#if this.parceiros.length}}
+      <div class="thm-parceiros">
+        {{#each this.parceiros}}
+        <button type="button" class="thm-parceiro {{this.classe}}" data-tooltip-html="{{this.dica}}" aria-label="{{this.nome}}"
+          {{#if ../dono}}data-action="openPartners" data-actor-id="{{../id}}"{{else}}aria-disabled="true"{{/if}}>
+          <span class="thm-parceiro-img"><img src="{{this.img}}" alt="" />{{#if this.selo}}<i class="fa-solid {{this.selo}}"></i>{{/if}}</span>
+          <span>{{this.nome}}{{#if this.com}} <small>{{localize "THM.PartnerWith" nome=this.com}}</small>{{/if}}{{#if this.de}} <small>{{localize "THM.PartnerFrom" nome=this.de}}</small>{{/if}}</span>
+        </button>
+        {{/each}}
+      </div>
+      {{/if}}
+
       {{#unless ../hideBars}}
       <div class="thm-bars">
         <div class="t20g-medidor t20g-medidor--pv" data-tooltip="{{localize 'THM.TabMembers'}} — PV">
@@ -223,6 +238,11 @@
       <span class="thm-gm-icone"><i class="fa-solid fa-scale-balanced"></i></span>
       <span class="thm-gm-titulo">{{localize "THM.EncounterCalcTitle"}}</span>
       <small>{{localize "THM.EncounterCalcDesc"}}</small>
+    </button>
+    <button type="button" class="thm-gm-acao" data-action="gmPartners">
+      <span class="thm-gm-icone"><i class="fa-solid fa-paw"></i></span>
+      <span class="thm-gm-titulo">{{localize "THM.PartnersTitle"}}</span>
+      <small>{{localize "THM.PartnersDesc"}}</small>
     </button>
   </div>
   <p class="thm-hint t20g-apoio">{{localize "THM.GmToolsHint"}}</p>

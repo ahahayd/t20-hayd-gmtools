@@ -21,6 +21,9 @@ import './t20-hayd-flanco.mjs';
 import './t20-hayd-quebrar.mjs';
 // Investida e Posição elevada na janela de uso. Depois do flanco: as linhas ficam abaixo da dele.
 import './t20-hayd-situacionais.mjs';
+// Parceiros: elenco na ficha, galeria e editor. Depois do flanco e antes do custo e da prévia,
+// que leem a janela de uso já com as linhas certas.
+import './t20-hayd-parceiros.mjs';
 // Camuflagem no HUD do token e d10 de falha nos cartões de ataque. Mesmo motivo acima.
 import './t20-hayd-camuflagem.mjs';
 // Submenu com as regras opcionais de combate, morte, cena e mesa.

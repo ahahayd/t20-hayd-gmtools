@@ -321,7 +321,7 @@ export async function desfazerCuraDe(uuid, ganho) {
   const ator = await fromUuid(uuid);
   if (!ator?.system?.attributes?.pv) return false;
   const atual = ator.system.attributes.pv.value;
-  await ator.update({ 'system.attributes.pv.value': desfazerCura(atual, ganho) });
+  await ator.update({ 'system.attributes.pv.value': desfazerCura(atual, ganho) }, { t20gSemDano: true });
   return true;
 }
 

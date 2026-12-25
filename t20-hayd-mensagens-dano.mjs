@@ -162,7 +162,7 @@ async function alternar(message) {
     'system.attributes.pv.temp': novo.pvTemp,
     'system.attributes.pm.value': novo.pm,
     'system.attributes.pm.temp': novo.pmTemp
-  });
+  }, { t20gSemDano: true });
   await message.update({
     [`flags.${MODULE_ID}.${FLAG}.desfeito`]: !dados.desfeito,
     [`flags.${MODULE_ID}.${FLAG}.desfeitoPor`]: dados.desfeito ? null : game.user.id

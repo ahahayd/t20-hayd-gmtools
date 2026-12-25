@@ -125,9 +125,9 @@ Uma ficha compartilhada por todos os personagens de uma pasta de atores, com um 
 
 *O botão de grupo fica ao lado do nome da pasta no diretório de Atores — clique nele para abrir a ficha.*
 
-- **Membros** — vida, mana, defesa, deslocamento, resistências, percepção e iniciativa de todo mundo numa tela só. Quanto os jogadores enxergam de vida e mana dos colegas (valores exatos, porcentagem ou oculto) é configurável; o Mestre sempre vê os números.
+- **Membros** — vida, mana, defesa, deslocamento, resistências, percepção e iniciativa de todo mundo numa tela só. Quanto os jogadores enxergam de vida e mana dos colegas (valores exatos, porcentagem ou oculto) é configurável; o Mestre sempre vê os números. Quem tem [parceiros](#parceiros) mostra quais são e com quem estão.
 - **Inventário do grupo** — o estoque comum. Os jogadores podem **pegar** e **depositar** itens e dinheiro por conta própria, e apagar itens do estoque; transferências entre personagens podem exigir confirmação de quem recebe.
-- **Ferramentas do Mestre** — descanso do grupo (com qualidade da hospedagem e PV/PM extras), pedido de rolagem de perícia para os personagens escolhidos (pública, para o Mestre, às cegas ou secreta) e distribuição do dinheiro do estoque.
+- **Ferramentas do Mestre** — descanso do grupo (com qualidade da hospedagem e PV/PM extras), pedido de rolagem de perícia para os personagens escolhidos (pública, para o Mestre, às cegas ou secreta), distribuição do dinheiro do estoque e o quadro de [parceiros](#parceiros).
 
 Os grupos são definidos em *Gerenciar grupos*, apontando uma pasta de atores para cada um. Sem nenhuma pasta configurada, a Ficha do Grupo não aparece. A transferência de itens e dinheiro entre personagens funciona mesmo com a Ficha do Grupo desligada.
 
@@ -172,6 +172,18 @@ Cada veneno aplicado conta as próprias rodadas, sem reiniciar os outros. No in�
 *O botão fica ao lado do "Sheet" no cabeçalho da ficha de item.*
 
 Um **Diário de Automações** detalha o funcionamento de cada uma, incluindo quais efeitos são criados, como os contadores funcionam e o que acontece a cada uso. O diário é criado automaticamente na primeira vez que o módulo é ativado, e pode ser aberto a qualquer momento em *Configurar → Configurações → T20 Hayd GMTools → Automações de itens → Abrir diário de automações*.
+
+### Parceiros
+
+O botão **Parceiros** abre o elenco do personagem. Ele fica no cabeçalho da ficha do sistema e, na Ficha Hayd (T20 Hayd UI), nas abas Combate e Poderes, onde abre um painel pequeno com quem acompanha o personagem.
+
+- **Galeria** — 128 parceiros prontos: os básicos e as montarias do *Tormenta20*, todos os de *Ameaças de Arton* e os de *Heróis de Arton* e *Deuses de Arton*. Escolha o nível (iniciante, veterano ou mestre) e adicione.
+- **Regras aplicadas sozinhas** — trocar de nível troca o bônus, o limite de parceiros segue o nível do personagem, e bônus de dois parceiros não se somam: vale o melhor. Montarias só dão o deslocamento quando você está montado.
+- **Na hora de rolar** — dano extra, CD e custo menor aparecem na janela de uso, com o limite ("1x por rodada", "1x por cena") contado para você. Os usos voltam na rodada seguinte, no fim da cena ou no descanso.
+- **Editor** — mude um parceiro pronto ou crie do zero: bônus fixo, bônus em rolagem, ação, poder ou magia do compêndio e lembrete. A ação é escrita como uma magia, com execução, alcance, resistência e aprimoramentos. Na área, escreva *cone de 6m*, *quadrado de 3m* ou *esfera de 6m de raio* e o gabarito vai para a cena. Arrastar uma magia para o editor também funciona.
+- **Parceiros vulneráveis** — a regra opcional do *Tormenta20* (p. 262), na própria janela de Parceiros: marque quem pode se ferir. Quando o personagem sofre dano, um cartão no chat traz um dado para rolar por parceiro. Com 1, ele fica ferido; com outro 1, já ferido, morre. As caixas Ferido e Morto podem ser mudadas à mão.
+- **Gerenciar parceiros** — na Ficha do Grupo, aba Mestre: um quadro com todos os personagens para arrastar parceiros de um para outro. A **reserva** guarda os parceiros do Mestre fora de qualquer ficha, prontos para entregar, e um NPC arrastado da lista de atores vira um parceiro novo. Com Ctrl, vai uma cópia.
+- **Passar a um aliado** — o parceiro vai para a ficha de outro personagem até o fim da cena.
 
 ### Régua para efeitos (ignora diagonais)
 

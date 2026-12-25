@@ -240,6 +240,60 @@
 
 .thm-party-sheet .thm-sentido { font-weight: 500; }
 
+/* Parceiros: retrato redondo e nome. Aceso é quem está em cena, valendo;
+   apagado, quem está guardado ou emprestado. A linha só entra na grade
+   quando existe, para não abrir um vão no cartão de quem não tem nenhum. */
+.thm-member-card:has(.thm-parceiros) {
+  grid-template-areas:
+    "retrato cabeca defesa"
+    "retrato faixa  defesa"
+    "tracos  tracos tracos"
+    "parceiros parceiros parceiros"
+    "barras  barras barras";
+}
+
+.thm-parceiros {
+  grid-area: parceiros;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--t20g-e1);
+}
+
+.thm-party-sheet .thm-parceiro {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 10px 2px 3px;
+  background: var(--t20g-s2);
+  border: 1px solid var(--t20g-line);
+  border-radius: var(--t20g-r-pill);
+  box-shadow: none;
+  color: var(--t20g-ink-2);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: start;
+  transition: border-color var(--t20g-transicao), background-color var(--t20g-transicao);
+}
+
+.thm-party-sheet .thm-parceiro[aria-disabled] { cursor: default; }
+.thm-party-sheet .thm-parceiro:not([aria-disabled]):hover { background: var(--t20g-s3); border-color: var(--t20g-line-forte); color: var(--t20g-ink); }
+.thm-party-sheet .thm-parceiro:focus-visible { outline: none; box-shadow: var(--t20g-foco); }
+.thm-party-sheet .thm-parceiro > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thm-party-sheet .thm-parceiro small { font-size: 0.6875rem; color: var(--t20g-ink-3); }
+.thm-party-sheet .thm-parceiro-img { position: relative; flex: none; width: 22px; height: 22px; }
+.thm-party-sheet .thm-parceiro-img > img { display: block; width: 22px; height: 22px; border: 0; border-radius: 50%; object-fit: cover; object-position: top; opacity: 0.5; }
+.thm-party-sheet .thm-parceiro-img > i { position: absolute; right: -5px; bottom: -3px; width: 15px; height: 15px; display: grid; place-items: center; margin: 0; border-radius: 50%; background: var(--t20g-s4); color: var(--t20g-ink); font-size: 0.5rem; line-height: 1; }
+.thm-party-sheet .thm-parceiro-img > :is(.fa-skull, .fa-heart-crack) { background: var(--t20g-perigo); color: #fff; }
+.thm-party-sheet .thm-parceiro.em-cena { border-color: var(--t20g-accent-linha); color: var(--t20g-ink); font-weight: 600; }
+.thm-party-sheet .thm-parceiro.em-cena small { font-weight: 400; }
+.thm-party-sheet .thm-parceiro.em-cena img { opacity: 1; }
+.thm-party-sheet .thm-parceiro.morto img { filter: grayscale(1); }
+
 /* PV e PM dividem a linha; carga ocupa a largura inteira embaixo. */
 .thm-bars {
   grid-area: barras;
