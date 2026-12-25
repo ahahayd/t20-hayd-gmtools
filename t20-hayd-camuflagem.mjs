@@ -212,7 +212,8 @@ Hooks.on('createChatMessage', async (message, _opcoes, userId) => {
 
   const linhas = [];
   for (const alvo of game.user.targets) {
-    const camuflagem = estadoDe(alvo.document);
+    // Encanto Caçadora (T20 Hayd Itens): o ataque ignora camuflagem leve e total.
+    const camuflagem = message.flags?.['t20-hayd-itens']?.encantos?.ignoraCamuflagem ? '' : estadoDe(alvo.document);
     const alvoInvisivel = !!alvo.actor?.statuses?.has('invisivel');
     const { chance, motivo } = chanceDeFalha({ camuflagem, alvoInvisivel, atacanteCego, faro });
     if (chance) linhas.push({ nome: alvo.document.name, tokenUuid: alvo.document.uuid, chance, motivo });
