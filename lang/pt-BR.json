@@ -883,7 +883,7 @@
     "QuebrarChatTitulo": "{item} de {nome}",
     "QuebrarChatDano": "Sofreu {sofrido} de dano ({dano} menos RD {rd}).",
     "QuebrarChatPV": "PV do item: {pv}/{max}.",
-    "QuebrarChatZerado": "O item chegou a 0 PV.",
+    "QuebrarChatZerado": "O item chegou a 0 PV e foi destruído.",
     "ManobraTamanho": "Tamanho: {tamanho}",
     "ManobraEfeito": "É um efeito de manobra?",
     "ManobraEfeitoDica": "Na janela de uso, o efeito só aparece quando o marcador Manobra está ligado.",

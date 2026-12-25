@@ -4,7 +4,8 @@
  * Quando o dano aplicado vem de um cartão marcado como "Manobra: Quebrar",
  * em vez de ir para o personagem abre um painel com os itens dele. O item
  * escolhido perde PV (descontada a RD), e o chat diz quanto ele sofreu e
- * quanto sobrou. Quebrar o item de fato fica com a mesa.
+ * quanto sobrou. A gravação leva `danoNoItem`: com o T20 Hayd Itens ativo,
+ * o item que chega a 0 PV fica destruído.
  *
  * PV e RD são os campos do próprio sistema (`system.pv`, `system.rd`). Item
  * que ainda não tem PV recebe o valor da Tabela 5-4 (LB p. 239) na hora,
@@ -14,6 +15,8 @@
 import { FLAG_RESPOSTA, FLAG_TIPO, danoNoObjeto, estatisticasDeObjeto } from './scripts/manobra.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
+const ITENS = 't20-hayd-itens';
+const OPCOES = { danoNoItem: true };
 const SETTING = 'manobraUso';
 const SOCKET = `module.${MODULE_ID}`;
 const TIPO_SOCKET = 'quebrarItem';
@@ -59,7 +62,9 @@ function estatisticasPadrao(item) {
 /** PV atual, PV máximo e RD do item; os do sistema quando preenchidos, senão os da tabela. */
 function estadoDoItem(item) {
   const pvMax = Number(item.system?.pv?.max) || 0;
-  if (pvMax > 0) {
+  // 0 de 3 é o valor de fábrica do sistema: ninguém preencheu os PV ainda.
+  const deFabrica = pvMax === 3 && !Number(item.system.pv.value) && !item.flags?.[ITENS]?.condicao;
+  if (pvMax > 0 && !deFabrica) {
     return { pv: Number(item.system.pv.value) || 0, max: pvMax, rd: Number(item.system?.rd) || 0, daTabela: false };
   }
   const padrao = estatisticasPadrao(item);
@@ -75,6 +80,8 @@ function empunhado(item) {
 function itensDoAlvo(ator, todos) {
   return ator.items
     .filter((item) => FISICOS.includes(item.type))
+    // O ataque com o escudo é o próprio escudo, que já está na lista.
+    .filter((item) => !ator.items.has(item.flags?.[ITENS]?.armaDoEscudo))
     .filter((item) => todos || (empunhado(item) && (item.type === 'arma' || ['escudo', 'leve', 'pesada'].includes(item.system?.tipo))))
     .sort((a, b) => Number(empunhado(b)) - Number(empunhado(a)) || a.name.localeCompare(b.name));
 }
@@ -151,7 +158,7 @@ async function escolherItem(ator, dano) {
 
 /** Grava PV e RD no item. Sem permissão, o Mestre conectado grava. */
 async function gravarNoItem(item, dados) {
-  if (item.isOwner) return item.update(dados);
+  if (item.isOwner) return item.update(dados, OPCOES);
   if (!game.users.activeGM) {
     ui.notifications.warn(t('QuebrarSemMestre'));
     return null;
@@ -212,6 +219,6 @@ Hooks.once('ready', () => {
       'system.pv.value': numero(pedido['system.pv.value']),
       'system.pv.max': numero(pedido['system.pv.max']),
       'system.rd': numero(pedido['system.rd'])
-    });
+    }, OPCOES);
   });
 });
