@@ -96,7 +96,8 @@ export async function aplicarNivel(actor, nivel, plano) {
     }
     lote.push(dados);
   }
-  const criados = lote.length ? await actor.createEmbeddedDocuments('Item', lote) : [];
+  // A janela do planejador mostra as automações disponíveis; sem mensagem no chat.
+  const criados = lote.length ? await actor.createEmbeddedDocuments('Item', lote, { t20gSemDica: true }) : [];
 
   // 3. Perícias e proficiências
   const upd = {};

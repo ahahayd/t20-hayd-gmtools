@@ -12,7 +12,12 @@ import { abrirCalculadoraEncontros } from './scripts/encontros/app-calculadora.m
 import { detalharParceiros, dicaDe } from './scripts/parceiros/detalhes.mjs';
 import { abrirGestor } from './scripts/parceiros/gestor.mjs';
 import { abrirParceiros } from './scripts/parceiros/janela.mjs';
+import { automacoesAtivas } from './scripts/automacoes/runtime.mjs';
+import { contarParaLigar } from './scripts/automacoes/varredura.mjs';
+import { abrirVarredura } from './scripts/automacoes/varredura-app.mjs';
+import { mudarRecursos, recursosDo, semCartao } from './t20-hayd-mensagens-dano.mjs';
 import { ehV14, itemDeMenu } from './scripts/versao.mjs';
+import { mesmoItem, selosDoItem } from './scripts/mesmo-item.mjs';
 
 // MODULE_ID continua "t20-hayd-management" — é o namespace de settings e
 // flags (de ator/pasta) já salvo em mundos que usavam o módulo separado, e
@@ -425,26 +430,6 @@ async function setStashData(folderId, data) {
   await folder.update({ [`flags.${FLAG_SCOPE}.stash`]: data });
 }
 
-const VOLATILE_ITEM_KEYS = ["qtd", "equipado", "carregado"];
-
-function cleanSystemForMatch(sys) {
-  const s = foundry.utils.deepClone(sys ?? {});
-  for (const k of VOLATILE_ITEM_KEYS) delete s[k];
-  return s;
-}
-
-/** Itens idênticos (mesmo tipo/nome/dados, ignorando quantidade e equipado). */
-function isSameItem(aData, bData) {
-  return (
-    aData.type === bData.type &&
-    aData.name === bData.name &&
-    foundry.utils.objectsEqual(
-      cleanSystemForMatch(aData.system),
-      cleanSystemForMatch(bData.system)
-    )
-  );
-}
-
 /** Normaliza dados de item para transferência. */
 function prepareTransferItemData(sourceData, qty) {
   const data = foundry.utils.deepClone(sourceData);
@@ -453,7 +438,9 @@ function prepareTransferItemData(sourceData, qty) {
   data.system ??= {};
   data.system.qtd = qty;
   if (data.system.equipado !== undefined) data.system.equipado = false;
-  if (data.system.carregado !== undefined) data.system.carregado = false;
+  if (data.system.equipado2?.slot) data.system.equipado2.slot = 0;
+  // Quem recebe leva consigo: `false` marcaria a peça como guardada, fora da carga.
+  if (data.system.carregado !== undefined) data.system.carregado = true;
   return data;
 }
 
@@ -462,7 +449,7 @@ export async function stashAddItem(folderId, sourceData, qty) {
   qty = Math.max(1, Math.floor(Number(qty) || 1));
   const stash = getStashData(folderId);
   const data = prepareTransferItemData(sourceData, qty);
-  const match = stash.items.find((e) => isSameItem(e, data));
+  const match = stash.items.find((e) => mesmoItem(e, data));
   if (match) {
     match.system.qtd = (qtdDe(match)) + qty;
   } else {
@@ -530,7 +517,7 @@ async function gmMigrateLegacyStashes() {
         for (const item of actor.items.filter((i) => INVENTORY_TYPES.includes(i.type))) {
           const qty = Number(item.system?.qtd ?? 1) || 1;
           const data = prepareTransferItemData(item.toObject(), qty);
-          const match = stash.items.find((e) => isSameItem(e, data));
+          const match = stash.items.find((e) => mesmoItem(e, data));
           if (match) match.system.qtd = (qtdDe(match)) + qty;
           else {
             data._id = foundry.utils.randomID();
@@ -778,7 +765,7 @@ async function addItemData(actor, sourceData, qty) {
   const data = prepareTransferItemData(sourceData, qty);
   delete data._id;
 
-  const match = actor.items.find((i) => isSameItem(i.toObject(), data));
+  const match = actor.items.find((i) => mesmoItem(i.toObject(), data));
   if (match) {
     const current = qtdDe(match);
     await match.update({ "system.qtd": current + qty });
@@ -1176,6 +1163,7 @@ async function openSendItemDialog({ sourceActor = null, stashFolderId = null, it
 
   const result = await foundry.applications.api.DialogV2.wait({
     window: { title: loc("THM.SendToTitle", { item: item.name }), icon: "fa-solid fa-paper-plane" },
+    position: { width: 380 },
     content,
     rejectClose: false,
     buttons: [
@@ -1574,6 +1562,7 @@ async function changeStashItemQty(folderId, entryId) {
 
   const result = await foundry.applications.api.DialogV2.wait({
     window: { title: loc("THM.ChangeQtyTitle", { item: entry.name }), icon: "fa-solid fa-hashtag" },
+    position: { width: 380 },
     content: `<div class="thm-dialog">
       <div class="form-group">
         <label>${loc("THM.Quantity")}</label>
@@ -1729,21 +1718,16 @@ const estoqueApi = {
 ============================================================ */
 
 /** Card de chat no estilo do sistema (mesmo template dos descansos). */
-async function postGmCard(title, img, html) {
-  const content = {
-    item: { name: title, img },
-    system: { description: { value: html } }
-  };
-  const rendered = await foundry.applications.handlebars.renderTemplate(
-    "systems/tormenta20/templates/chat/chat-card.hbs",
-    content
-  );
-  // v14: `type` é o subtipo do documento, o estilo vai em `style` e o
-  // autor em `author`. v13: `user` e `type`.
-  const autoria = ehV14()
-    ? { author: game.user.id, style: CONST.CHAT_MESSAGE_STYLES.OTHER }
-    : { user: game.user.id, type: CONST.CHAT_MESSAGE_STYLES.OTHER };
-  return ChatMessage.create({ ...autoria, content: rendered });
+async function postGmCard(titulo, icone, html, flags = {}) {
+  return ChatMessage.create({
+    author: game.user.id,
+    style: CONST.CHAT_MESSAGE_STYLES.OTHER,
+    content: `<div class="thm-chat-card">
+        <div class="thm-chat-header"><i class="fa-solid ${icone}"></i> ${titulo}</div>
+        <div class="thm-chat-body">${html}</div>
+      </div>`,
+    flags
+  });
 }
 
 function memberChecksHtml(members, prefix = "m") {
@@ -1882,7 +1866,7 @@ async function openDistributeMoneyDialog(folderId) {
 
   await postGmCard(
     loc("THM.DistributeMoneyTitle"),
-    "icons/svg/chest.svg",
+    "fa-coins",
     `<p>${loc("THM.DistributeChat", {
       coins: coinsLabel(porMembro) || "0",
       names: alvo.map((a) => esc(a.name)).join(", ")
@@ -1890,6 +1874,8 @@ async function openDistributeMoneyDialog(folderId) {
   );
 }
 
+/** O que o descanso deu a cada um, no cartão do chat: é o que o Desfazer tira. */
+const FLAG_DESCANSO = "descansoDoGrupo";
 /** Rótulos de qualidade de descanso do sistema (T20: 0.5/1/2/3 por nível). */
 const REST_QUALITIES = [
   { value: 0.5, key: "THM.RestPoor" },
@@ -2021,10 +2007,10 @@ async function openPartyRestDialog(folderId) {
   for (const cfg of result.membros) {
     const actor = game.actors.get(cfg.id);
     if (!actor) continue;
-    const antesPV = Number(actor.system.attributes.pv.value) || 0;
-    const antesPM = Number(actor.system.attributes.pm.value) || 0;
+    const antes = recursosDo(actor);
     // Mesma chamada que o RestConfigDialog do sistema usa
-    await actor.descanso(cfg.qualidade, cfg.modPV, cfg.modPM, false, false, false);
+    await semCartao(actor, () => actor.descanso(cfg.qualidade, cfg.modPV, cfg.modPM, false, false, false));
+    const depois = recursosDo(actor);
     const pv = actor.system.attributes.pv;
     const pm = actor.system.attributes.pm;
     const q = REST_QUALITIES.find((x) => x.value === cfg.qualidade);
@@ -2034,10 +2020,13 @@ async function openPartyRestDialog(folderId) {
       cfg.modPM ? `+${cfg.modPM} PM/nível` : null
     ].filter(Boolean).join(", ");
     relatorio.push({
+      uuid: actor.uuid,
+      antes,
+      depois,
       name: actor.name,
       img: actor.img,
-      pv: (Number(pv.value) || 0) - antesPV,
-      pm: (Number(pm.value) || 0) - antesPM,
+      pv: depois.pv - antes.pv,
+      pm: depois.pm - antes.pm,
       pvCheio: Number(pv.value) >= Number(pv.max),
       pmCheio: Number(pm.value) >= Number(pm.max),
       extras
@@ -2057,11 +2046,42 @@ async function openPartyRestDialog(folderId) {
     .join("");
   await postGmCard(
     loc("THM.PartyRestTitle"),
-    "icons/svg/regen.svg",
+    "fa-bed",
     `<table class="thm-rest-chat"><tbody>${linhasHtml}</tbody></table>
-     <p class="thm-rc-note"><i class="fa-solid fa-star thm-rc-cheio"></i> ${loc("THM.RestFullNote")}</p>`
+     ${relatorio.some((r) => r.pvCheio || r.pmCheio) ? `<p class="thm-rc-note"><i class="fa-solid fa-star thm-rc-cheio"></i> ${loc("THM.RestFullNote")}</p>` : ""}`,
+    { [ASSET_MODULE_ID]: { [FLAG_DESCANSO]: { membros: relatorio.map(({ uuid, antes, depois }) => ({ uuid, antes, depois })), desfeito: false } } }
   );
 }
+
+/** Desfaz (ou refaz) o descanso de todo mundo, tirando só o que ele deu: o que mudou depois fica. */
+async function alternarDescanso(message) {
+  const dados = message.getFlag(ASSET_MODULE_ID, FLAG_DESCANSO);
+  for (const { uuid, antes, depois } of dados.membros) {
+    const ator = fromUuidSync(uuid);
+    if (ator) await mudarRecursos(ator, antes, depois, dados.desfeito ? 1 : -1);
+  }
+  await message.setFlag(ASSET_MODULE_ID, `${FLAG_DESCANSO}.desfeito`, !dados.desfeito);
+}
+
+Hooks.on("renderChatMessageHTML", (message, html) => {
+  const dados = message.getFlag(ASSET_MODULE_ID, FLAG_DESCANSO);
+  const cartao = dados && html.querySelector(".thm-chat-card");
+  if (!cartao) return;
+  cartao.classList.toggle("thm-desfeito", dados.desfeito);
+  if (!game.user.isGM) return;
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.className = "t20g-dano-acao";
+  botao.innerHTML = `<i class="fa-solid ${dados.desfeito ? "fa-rotate-right" : "fa-rotate-left"}"></i> ${loc(`T20HaydGMTools.${dados.desfeito ? "DanoRefazer" : "DanoDesfazer"}`)}`;
+  botao.addEventListener("click", () => {
+    botao.disabled = true;
+    alternarDescanso(message).catch((err) => {
+      console.error(`${MODULE_ID} | Falha ao desfazer o descanso`, err);
+      botao.disabled = false;
+    });
+  });
+  cartao.append(botao);
+});
 
 /** Modos de rolagem oferecidos ao pedir um teste (v13: core.rollMode). */
 const ROLL_MODES_V13 = [
@@ -2168,7 +2188,7 @@ async function openSkillRequestDialog(folderId) {
   const label = CONFIG.T20?.pericias?.[result.skill]?.label ?? result.skill;
   await postGmCard(
     loc("THM.SkillRequestTitle"),
-    "icons/svg/dice-target.svg",
+    "fa-dice-d20",
     `<p>${loc("THM.SkillRequestChat", {
       skill: esc(label),
       names: alvo.map((a) => esc(a.name)).join(", ")
@@ -2265,6 +2285,9 @@ function duracaoCurta(ef) {
   //    rodada. Com as duas definidas, as duas aparecem.
   const rodadas = Number(ef?.duration?.rounds) || 0;
   const turnos = Number(ef?.duration?.turns) || 0;
+  // 99 e 999 rodadas são os códigos do sistema para "cena" e "até remover".
+  if (rodadas === 99) return "Cena";
+  if (rodadas >= 999) return "";
   const partes = [];
   if (rodadas) partes.push(`${rodadas} rodada${rodadas > 1 ? "s" : ""}`);
   if (turnos) partes.push(`${turnos} turno${turnos > 1 ? "s" : ""}`);
@@ -2395,6 +2418,7 @@ class PartySheetApp extends HandlebarsApplicationMixin(ApplicationV2) {
       gmTreasure: PartySheetApp.#onGmTreasure,
       gmEncounter: PartySheetApp.#onGmEncounter,
       gmPartners: PartySheetApp.#onGmPartners,
+      gmAutomations: PartySheetApp.#onGmAutomations,
       openPartners: PartySheetApp.#onOpenPartners,
       editStashItem: PartySheetApp.#onEditStashItem,
       deleteStashItem: PartySheetApp.#onDeleteStashItem
@@ -2483,6 +2507,7 @@ class PartySheetApp extends HandlebarsApplicationMixin(ApplicationV2) {
         id: e._id,
         name: e.name,
         img: e.img,
+        selos: selosDoItem(e),
         qtd: Number(e.system?.qtd ?? 1) || 1,
         typeLabel: game.i18n.localize(CONFIG.Item.typeLabels[e.type] ?? e.type)
       }));
@@ -2491,6 +2516,7 @@ class PartySheetApp extends HandlebarsApplicationMixin(ApplicationV2) {
       tab: this.tabGroups.primary,
       hideBars: visibility === "hidden",
       isGM: game.user.isGM,
+      automacoesParaLigar: game.user.isGM && automacoesAtivas() ? contarParaLigar(memberActors) : 0,
       members,
       items,
       money: stashData.money,
@@ -2752,6 +2778,14 @@ class PartySheetApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
+  static #onGmAutomations() {
+    abrirVarredura({
+      id: this.folderId,
+      nome: game.folders.get(this.folderId)?.name ?? "",
+      membros: () => getMembers(this.folderId)
+    });
+  }
+
   static #onOpenPartners(event, target) {
     abrirParceiros(game.actors.get(target.dataset.actorId));
   }
@@ -2769,6 +2803,7 @@ class PartySheetApp extends HandlebarsApplicationMixin(ApplicationV2) {
 async function promptFreeQty(itemName) {
   const result = await foundry.applications.api.DialogV2.wait({
     window: { title: loc("THM.SendToTitle", { item: itemName }), icon: "fa-solid fa-boxes-stacked" },
+    position: { width: 380 },
     content: `
       <div class="thm-dialog">
         <div class="form-group">
@@ -3139,8 +3174,8 @@ async function definirPastaComoGrupo(folderId, virarGrupo) {
  */
 function opcoesDeGrupoNoMenu(opcoes) {
   if (!game.user.isGM) return;
-  if (opcoes.some((o) => o.name === "THM.MarkAsParty")) return;
-  opcoes.push(
+  if (opcoes.some((o) => (o.label ?? o.name) === "THM.MarkAsParty")) return;
+  opcoes.push(...[
     {
       name: "THM.MarkAsParty",
       icon: '<i class="fa-solid fa-users"></i>',
@@ -3159,7 +3194,7 @@ function opcoesDeGrupoNoMenu(opcoes) {
       },
       callback: (alvo) => definirPastaComoGrupo(idDaPastaDoMenu(alvo), false)
     }
-  );
+  ].map(itemDeMenu));
 }
 
 /** Registra o menu nos dois nomes de hook: o do v13 e o do diretório de atores. */
@@ -3316,7 +3351,12 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready", () => {
-  const api = { openPartySheet, requestTransfer, PartySheetApp, PartyManagerApp, estoque: estoqueApi };
+  /** Membros do grupo em que o ator está (inclui ele). Fora de um grupo, lista vazia. */
+  const membrosDoGrupo = (actor) => {
+    const folderId = getPartyFolderIdOf(game.actors.get(actor?.id) ?? actor);
+    return folderId ? getMembers(folderId) : [];
+  };
+  const api = { openPartySheet, requestTransfer, PartySheetApp, PartyManagerApp, membrosDoGrupo, estoque: estoqueApi };
 
   // A API vive no módulo que de fato hospeda este código, junto das outras
   // (automações, tesouros). MODULE_ID continua sendo só o namespace de dados.

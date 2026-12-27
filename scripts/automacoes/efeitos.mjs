@@ -4,7 +4,7 @@
  * Vive fora do motor porque as auras também precisam disso e não podem
  * importar `motor.mjs` — a direção de import é sempre motor → domínio.
  */
-import { MODULE_ID } from './runtime.mjs';
+import { MODULE_ID, souGmAtivo } from './runtime.mjs';
 import { ehV14, efeitoV14, usoDe } from '../versao.mjs';
 
 /** Flag no EFEITO: chave da automação que o originou. */
@@ -36,6 +36,18 @@ export function efeitoPorChave(ator, chave) {
 /** Todos os efeitos que usam exatamente a mesma chave de automação. */
 export function efeitosPorChave(ator, chave) {
   return efeitosDaChave(ator, chave).filter((ef) => ef.getFlag(MODULE_ID, FLAG_ORIGEM) === chave);
+}
+
+/**
+ * Dois clientes ligaram a mesma automação no mesmo instante: cada um procurou o
+ * efeito, não achou e criou o seu. O Mestre ativo apaga o que chegou depois.
+ * O bônus de uso (`:aoUsar`) fica de fora, porque apagá-lo encerra o uso.
+ */
+export async function apagarRepetido(efeito) {
+  const chave = efeito?.getFlag?.(MODULE_ID, FLAG_ORIGEM);
+  if (typeof chave !== 'string' || chave.endsWith(':aoUsar') || !souGmAtivo()) return;
+  const iguais = (efeito.parent?.effects ?? []).filter((ef) => ef.getFlag(MODULE_ID, FLAG_ORIGEM) === chave);
+  if (iguais.length > 1 && iguais[0] !== efeito) await efeito.delete();
 }
 
 /** v14: efeitos das automações ainda soltos na ficha do ator (formato do v13). */

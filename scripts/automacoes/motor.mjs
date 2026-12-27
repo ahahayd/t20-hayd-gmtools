@@ -15,6 +15,7 @@ import {
   automacoesAtivas,
   souResponsavelPeloAtor,
   podeControlar,
+  rolandoDoCartao,
   souGmAtivo
 } from './runtime.mjs';
 import { IndiceAtoresAutomacoes } from './indice-atores.mjs';
@@ -39,6 +40,7 @@ import { engenhocas } from './engenhocas/index.mjs';
 import { venenos } from './venenos/index.mjs';
 import { configurarModelo, limparModelo } from './aura/modelo-ui.mjs';
 import { danoContinuo } from './dano-continuo/index.mjs';
+import { amizade, FLAG_AMIZADE } from './amizade/index.mjs';
 import { escriba } from './escriba-arcano.mjs';
 import {
   grimorio, marcarMagiaNaoPreparada, injetarAvisoNaoPreparada, marcarMagiaNova,
@@ -49,7 +51,8 @@ import { sugerirAutomacoes, normalizarNome } from './sugestao.mjs';
 import { abrirDistribuicao } from './seta-infalivel.mjs';
 import { recebeBonus, somarNaRolagem } from './bonus-no-cartao.mjs';
 import { estadoDoAtaque, rolagemDeAtaque } from '../ataque.mjs';
-import { testesCitados, passouNoTeste } from './resistencia.mjs';
+import { alvosNoLugarDaSelecao, testesCitados, passouNoTeste } from './resistencia.mjs';
+import { encaixes } from './encaixes.mjs';
 import {
   GP_CARREGADO,
   GP_SEQUENCIAL,
@@ -80,7 +83,7 @@ import {
 } from './estudar-adversario.mjs';
 import * as ocultarUso from '../janela-uso-ocultar.mjs';
 import { envolverMetodo } from '../envolver.mjs';
-import { registrarConfiguracaoDica } from './dica-automacao.mjs';
+import { registrarConfiguracaoDica, sugestaoPendente } from './dica-automacao.mjs';
 import {
   PROGRESSAO_MARCA,
   nivelDaMarca,
@@ -163,6 +166,7 @@ async function sincronizarEfeito(item) {
   // A marca depende da presa mirada; os de uso suspenso, só do poder
   if (def?.marca || def?.espreitar || def?.pontoFraco) return sincronizarMarca(ator);
   if (def?.usoSuspenso) return sincronizarUsoSuspenso(item);
+  if (def?.amizade) return amizade.sincronizar(ator);
 
   const valor = valorContador(item);
   const efeito = efeitoDoItem(item);
@@ -255,7 +259,7 @@ async function definirContador(item, valor) {
 /* ─── Botão e diálogo na ficha do item ───────────────────────────────────── */
 
 /** Diálogo de escolha da automação para um item. */
-async function abrirDialogoAutomacao(item) {
+export async function abrirDialogoAutomacao(item) {
   const disponiveis = automacoesPara(item);
   const atual = idAutomacao(item);
 
@@ -422,6 +426,7 @@ async function abrirDialogoAutomacao(item) {
     await item.unsetFlag(MODULE_ID, FLAG_CONTADOR);
     await item.unsetFlag(MODULE_ID, FLAG_GOLPE);
     await item.unsetFlag(MODULE_ID, FLAG_USO_ATIVO);
+    await item.unsetFlag(MODULE_ID, FLAG_AMIZADE);
     await venenos.limparConfig(item);
     await limparModelo(item);
     await danoContinuo.limparConfig(item);
@@ -437,9 +442,7 @@ async function abrirDialogoAutomacao(item) {
     return ui.notifications.info(game.i18n.localize('T20HaydGMTools.AutoRemovida'));
   }
 
-  await item.setFlag(MODULE_ID, FLAG_AUTOMACAO, escolha);
-  await sincronizarEfeito(item);
-  engenhocas.agendarSincronizacao(item.actor);
+  await gravarAutomacao(item, escolha);
   ui.notifications.info(
     game.i18n.format('T20HaydGMTools.AutoAplicada', { nome: AUTOMACOES[escolha].nome })
   );
@@ -450,6 +453,57 @@ async function abrirDialogoAutomacao(item) {
 
   // O Golpe Pessoal não faz nada até ser montado — já abre o construtor
   if (AUTOMACOES[escolha].golpe && !golpeDoItem(item)) await abrirConstrutorGolpe(item);
+}
+
+/** Grava a automação no item e monta o que ela mantém na ficha. */
+async function gravarAutomacao(item, id) {
+  await item.setFlag(MODULE_ID, FLAG_AUTOMACAO, id);
+  await sincronizarEfeito(item);
+  engenhocas.agendarSincronizacao(item.actor);
+}
+
+/** Automações que só ligam depois de configuradas, no diálogo de sempre. */
+const configuraAntes = (def) => !!(def.veneno || def.auraModelo || def.danoContinuoModelo);
+
+/**
+ * Liga, em cada item, a automação que bate com o nome dele. Item que já tem
+ * automação fica como está, então repetir não muda nada.
+ *
+ * As perguntas vêm depois, com tudo já ligado: uma só para os efeitos
+ * originais de todos os poderes, e o diálogo próprio de cada um que pede
+ * escolha. Devolve quantas automações foram ligadas.
+ */
+export async function ligarSugeridas(itens) {
+  const ligados = [];
+  const comEscolha = [];
+  for (const item of itens) {
+    const def = sugestaoPendente(item);
+    if (!def) continue;
+    if (configuraAntes(def)) { comEscolha.push(item); continue; }
+    try {
+      await gravarAutomacao(item, def.id);
+      ligados.push(item);
+    } catch (err) {
+      console.error(`${MODULE_ID} | Falha ao ligar a automação de ${item.name}`, err);
+      ui.notifications.error(game.i18n.format('T20HaydGMTools.Varredura.Falhou', { nome: item.name }));
+    }
+  }
+  if (ligados.length) {
+    ui.notifications.info(ligados.length === 1
+      ? game.i18n.format('T20HaydGMTools.AutoAplicada', { nome: definicaoDe(ligados[0]).nome })
+      : game.i18n.format('T20HaydGMTools.Varredura.Ligadas', { n: ligados.length }));
+  }
+
+  await oferecerApagarOriginais(ligados.filter((item) => definicaoDe(item)?.apagarEfeitos));
+  for (const item of ligados) {
+    if (definicaoDe(item)?.golpe && !golpeDoItem(item)) await abrirConstrutorGolpe(item);
+  }
+  let total = ligados.length;
+  for (const item of comEscolha) {
+    await abrirDialogoAutomacao(item);
+    if (idAutomacao(item)) total += 1;
+  }
+  return total;
 }
 
 /**
@@ -463,6 +517,11 @@ async function abrirDialogoAutomacao(item) {
  */
 async function sugerirApagarEfeitosOriginais(item, def) {
   if (!def?.apagarEfeitos) return;
+  await oferecerApagarOriginais([item]);
+}
+
+/** Efeitos que vieram com o poder: os do próprio item e as cópias na ficha. */
+export function efeitosOriginais(item) {
   // v13: o Tormenta20 1.5 liga o legacyTransferral, então criar o item copiou
   // os efeitos "transfer" dele para a ficha do ator — e apagar os do item não
   // apaga essas cópias. Elas entram na mesma lista (as do módulo, não).
@@ -471,10 +530,22 @@ async function sugerirApagarEfeitosOriginais(item, def) {
   // v14: os efeitos de uso da própria automação moram dentro do poder e já
   // foram criados neste ponto — eles não são "originais".
   const efeitos = [...(item.effects ?? [])].filter((ef) => !ef.getFlag(MODULE_ID, FLAG_ORIGEM));
-  if (!efeitos.length && !copias.length) return;
+  return { efeitos, copias };
+}
+
+/**
+ * A pergunta em si. Com um poder, a lista dos efeitos dele; com vários, uma
+ * pergunta só, com uma caixa por poder para poupar os que devem ficar.
+ */
+export async function oferecerApagarOriginais(itens) {
+  const grupos = itens.map((item) => ({ item, ...efeitosOriginais(item) }))
+    .filter((g) => g.efeitos.length || g.copias.length);
+  if (!grupos.length) return;
+  const varios = grupos.length > 1;
 
   const nomeSeguro = (t) => foundry.utils.escapeHTML?.(String(t ?? '')) ?? String(t ?? '');
-  const lista = [...efeitos, ...copias]
+  // Linha igual aparece uma vez: no v13 a cópia da ficha repete o efeito do poder.
+  const linhasDe = ({ efeitos, copias }) => [...new Set([...efeitos, ...copias]
     .map((ef) => {
       // v14: "de uso" mora em system.onuse; v13: flag tormenta20.onuse.
       const onuse = ehV14() ? ef.system?.onuse : ef.getFlag?.('tormenta20', 'onuse');
@@ -482,9 +553,15 @@ async function sugerirApagarEfeitosOriginais(item, def) {
         ? game.i18n.localize('T20HaydGMTools.AutoApagarTagUso')
         : game.i18n.localize('T20HaydGMTools.AutoApagarTagPassivo');
       return `<li><i class="fa-solid fa-bolt"></i> ${nomeSeguro(ef.name)} <span class="notes">(${tag})</span></li>`;
-    })
-    .join('');
+    }))].join('');
+  const lista = varios
+    ? `<div class="t20g-auto-poderes">${grupos.map((g) => `<label>
+        <input type="checkbox" name="poder" value="${g.item.id}" checked>
+        <img src="${nomeSeguro(g.item.img)}" alt=""><b>${nomeSeguro(g.item.name)}</b>
+        <ul>${linhasDe(g)}</ul></label>`).join('')}</div>`
+    : `<ul class="t20g-auto-efeitos">${linhasDe(grupos[0])}</ul>`;
 
+  let marcados = null;
   const resposta = await DialogV2.wait({
     window: {
       title: game.i18n.localize('T20HaydGMTools.AutoApagarTitulo'),
@@ -493,8 +570,9 @@ async function sugerirApagarEfeitosOriginais(item, def) {
     position: { width: 460 },
     content: `
       <div class="t20g-auto-dialogo">
-        <p>${game.i18n.format('T20HaydGMTools.AutoApagarIntro', { nome: def.nome })}</p>
-        <ul class="t20g-auto-efeitos">${lista}</ul>
+        <p>${varios ? game.i18n.localize('T20HaydGMTools.Varredura.ApagarVarios')
+    : game.i18n.format('T20HaydGMTools.AutoApagarIntro', { nome: definicaoDe(grupos[0].item)?.nome ?? nomeSeguro(grupos[0].item.name) })}</p>
+        ${lista}
         <p class="notes">${game.i18n.localize('T20HaydGMTools.AutoApagarDica')}</p>
       </div>`,
     buttons: [
@@ -503,7 +581,12 @@ async function sugerirApagarEfeitosOriginais(item, def) {
         label: game.i18n.localize('T20HaydGMTools.AutoApagarConfirmar'),
         icon: 'fa-solid fa-trash',
         default: true,
-        callback: () => 'apagar'
+        callback: (ev, botao) => {
+          marcados = varios
+            ? new Set([...botao.form.querySelectorAll('[name="poder"]:checked')].map((el) => el.value))
+            : null;
+          return 'apagar';
+        }
       },
       {
         action: 'manter',
@@ -516,11 +599,16 @@ async function sugerirApagarEfeitosOriginais(item, def) {
 
   if (resposta !== 'apagar') return;
 
-  if (efeitos.length) await item.deleteEmbeddedDocuments('ActiveEffect', efeitos.map((ef) => ef.id));
-  if (copias.length) await item.actor.deleteEmbeddedDocuments('ActiveEffect', copias.map((ef) => ef.id));
-  ui.notifications.info(
-    game.i18n.format('T20HaydGMTools.AutoApagados', { n: efeitos.length + copias.length })
-  );
+  let apagados = 0;
+  for (const { item } of grupos) {
+    if (marcados && !marcados.has(item.id)) continue;
+    // Lidos de novo: algum pode ter sumido com a pergunta aberta.
+    const { efeitos, copias } = efeitosOriginais(item);
+    if (efeitos.length) await item.deleteEmbeddedDocuments('ActiveEffect', efeitos.map((ef) => ef.id));
+    if (copias.length) await item.actor.deleteEmbeddedDocuments('ActiveEffect', copias.map((ef) => ef.id));
+    apagados += efeitos.length + copias.length;
+  }
+  if (apagados) ui.notifications.info(game.i18n.format('T20HaydGMTools.AutoApagados', { n: apagados }));
 }
 
 /* ─── Automações de ação (recuperação de recursos) ───────────────────────── */
@@ -712,6 +800,8 @@ export function marcarAlvosDaRolagem(message) {
   const temRolagem = (fonte.rolls?.length ?? 0) > 0;
   const temCartao = String(fonte.content ?? '').includes('chat-card');
   if (!temRolagem && !temCartao) return;
+  // Quem já nasceu com alvo (o dano de cada seta) fica com o dele.
+  if (message.getFlag?.(MODULE_ID, FLAG_ALVOS)) return;
 
   const tokens = alvosMirados().map((t) => t.id);
   message.updateSource({
@@ -2050,18 +2140,46 @@ function montarBarraEfeitoAlvo(item) {
 /** Flag na MENSAGEM do teste: CD e resultado, só para o Mestre ver. */
 const FLAG_RESIST = 'resistenciaResultado';
 
+/** A resistência do item ou, se ele não declara nenhuma, a que o cartão guardou (`pedirResistencia`). */
+function resistenciaDe(item, message) {
+  const doItem = item?.system?.resistencia;
+  return doItem?.txt ? doItem : message?.flags?.[MODULE_ID]?.resistencia ?? {};
+}
+
+/** Texto da resistência que um cartão de item pede, ou "". */
+export const resistenciaDoCartao = (message) => String(
+  message?.flags?.[MODULE_ID]?.resistencia?.txt || message?.flags?.tormenta20?.itemData?.resistencia?.txt || '');
+
+/** Tokens que o cartão guardou como alvos. */
+function alvosDoCartao(cartao) {
+  if (encaixes.alvosDoCartao) return encaixes.alvosDoCartao(cartao);
+  const { cena, tokens = [] } = cartao?.flags?.[MODULE_ID]?.[FLAG_ALVOS] ?? {};
+  return tokens.map((id) => game.scenes.get(cena)?.tokens.get(id)).filter((t) => t?.actor);
+}
+
 /**
- * Rola o teste de resistência nos tokens selecionados no momento do clique.
- *
- * Cada um ganha a PRÓPRIA janela de uso da perícia — ou rola direto, com
- * shift, exatamente como qualquer perícia do sistema decide isso (o `event`
- * do clique é repassado direto para `rollPericia`, sem reinventar a regra).
- * As janelas não esperam uma pela outra: saem juntas, para o Mestre
- * preencher os 4 goblins de uma vez, em vez de fechar um diálogo pra abrir
- * o próximo.
+ * Para outros módulos, no preCreateChatMessage: o cartão deste item pede um
+ * teste que o item em si não declara (encanto de armadura, por exemplo).
  */
-async function rolarTesteResistencia(item, chave, ev) {
-  const selecionados = (canvas?.tokens?.controlled ?? [])
+export function pedirResistencia(message, { txt, cd }) {
+  message.updateSource({ [`flags.${MODULE_ID}.resistencia`]: { txt, cd } });
+  encaixes.aoPedirResistencia?.(message);
+}
+
+/** Dos alvos, os que cabem a quem clicou: ao Mestre, só as ameaças (personagens rolam os próprios testes). */
+const alvosParaTestar = (cartao) => alvosDoCartao(cartao)
+  .filter((t) => t.actor.isOwner && !(game.user.isGM && t.actor.hasPlayerOwner));
+
+/**
+ * Rola o teste de resistência nos tokens selecionados no momento do clique
+ * (ou nos alvos do cartão: ver `alvosNoLugarDaSelecao`).
+ * Vários rolam todos juntos, sem esperar um pelo outro.
+ */
+async function rolarTesteResistencia(item, chave, ev, cartao = null, alvos = null, janela = null) {
+  alvos ??= alvosNoLugarDaSelecao({
+    selecionados: canvas?.tokens?.controlled ?? [], autor: item?.actor ?? null, doCartao: alvosParaTestar(cartao)
+  });
+  const selecionados = (alvos ?? canvas?.tokens?.controlled ?? [])
     .map((t) => t.actor)
     .filter((a) => a?.isOwner);
   // Sem nada selecionado no canvas, cai pro personagem vinculado do próprio
@@ -2073,11 +2191,23 @@ async function rolarTesteResistencia(item, chave, ev) {
     return ui.notifications.warn(game.i18n.localize('T20HaydGMTools.ResistSemAlvo'));
   }
 
-  const cd = Number(item?.system?.resistencia?.cd) || 0;
-  const txt = String(item?.system?.resistencia?.txt ?? '');
+  const { cd: cdPedida, txt = '' } = resistenciaDe(item, cartao);
+  const cd = Number(cdPedida) || 0;
+  // Fixado antes das janelas: a seleção pode mudar enquanto elas estão abertas.
+  const tokens = new Map(atores.map((ator) => [ator,
+    alvos?.find((t) => t.actor === ator)
+      ?? canvas?.tokens?.controlled?.find((t) => t.actor === ator)?.document
+      ?? ator.token ?? ator.getActiveTokens(true, true)[0] ?? null]));
+
+  if (encaixes.prepararTeste) {
+    const pronto = await encaixes.prepararTeste({ atores, nome: tokens.get(atores[0])?.name ?? atores[0].name, chave, ev, janela });
+    if (!pronto) return;
+    ({ chave, ev } = pronto);
+  }
 
   await Promise.all(atores.map(async (ator) => {
     let mensagem;
+    rolandoDoCartao.add(ator.uuid);
     try {
       mensagem = await ator.rollPericia(chave, { event: ev });
     } catch (err) {
@@ -2090,12 +2220,23 @@ async function rolarTesteResistencia(item, chave, ev) {
         game.i18n.format('T20HaydGMTools.ResistFalhaRolar', { nome: ator.name })
       );
       return;
+    } finally {
+      rolandoDoCartao.delete(ator.uuid);
     }
     // `rollPericia` devolve undefined se o jogador cancelar o diálogo — e a
     // CD só existe quando a resistência tem atributo configurado.
-    if (!mensagem || !cd) return;
+    if (!mensagem) return;
+    const token = tokens.get(ator);
+    // Quem testou contra qual cartão.
+    const origem = cartao ? {
+      mensagem: encaixes.cartaoDoTeste?.(cartao) ?? cartao.id,
+      ator: ator.uuid, token: token?.id ?? null, cena: token?.parent?.id ?? null, lote: alvos?.length > 1,
+      pericia: ator.system?.pericias?.[chave]?.label ?? null
+    } : null;
     try {
-      await anotarResultadoResistencia(mensagem, { cd, txt });
+      if (cd) await anotarResultadoResistencia(mensagem, { cd, txt, origem });
+      // Sem CD não há veredito, mas o alvo e o total interessam ao Mestre.
+      else if (origem) await mensagem.setFlag(MODULE_ID, FLAG_RESIST, { cd: 0, passou: null, origem });
     } catch (err) {
       // A rolagem já está no chat; só a nota de veredito falhou — não
       // esconde o que já funcionou atrás de um aviso.
@@ -2110,7 +2251,7 @@ async function rolarTesteResistencia(item, chave, ev) {
  * quem não é Mestre, ver `renderChatMessageHTML` em hooks.mjs). O total
  * rolado continua público para todo mundo; isto só anota o veredito ao lado.
  */
-async function anotarResultadoResistencia(message, { cd, txt }) {
+export async function anotarResultadoResistencia(message, { cd, txt, origem = null }) {
   const total = Number(message.rolls?.[0]?.total);
   if (!Number.isFinite(total)) return;
   const passou = passouNoTeste(total, cd);
@@ -2130,7 +2271,7 @@ async function anotarResultadoResistencia(message, { cd, txt }) {
 
   await message.update({
     content: wrapper.innerHTML,
-    [`flags.${MODULE_ID}.${FLAG_RESIST}`]: { total, cd, passou }
+    [`flags.${MODULE_ID}.${FLAG_RESIST}`]: { total, cd, passou, ...(origem ? { origem } : {}) }
   });
 }
 
@@ -2160,6 +2301,26 @@ function ultimoElementoNativo(card) {
   return null;
 }
 
+/**
+ * Os testes que um cartão pede, prontos para rolar em tokens escolhidos (e não
+ * na seleção do mapa).
+ */
+export function testesDoCartao(message) {
+  if (!automacoesAtivas()) return [];
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = message.content;
+  const card = wrapper.querySelector('.chat-card.item-card');
+  const item = card ? atorDoCard(card, message)?.items?.get(card.dataset.itemId) : null;
+  const resistencia = item ? resistenciaDe(item, message) : {};
+  return testesCitados(resistencia.txt).map(({ chave, rotulo }) => ({
+    chave,
+    rotulo,
+    // A do item: a que vai gravada no cartão ainda não foi calculada.
+    cd: Number(resistencia.cd) || 0,
+    rolar: (tokens, ev, janela) => rolarTesteResistencia(item, chave, ev, message, tokens, janela)
+  }));
+}
+
 export function injetarBotaoResistencia(message, html) {
   if (!automacoesAtivas()) return;
   const container = html?.querySelector ? html : (html?.[0] ?? null);
@@ -2168,7 +2329,7 @@ export function injetarBotaoResistencia(message, html) {
 
   const ator = atorDoCard(card, message);
   const item = ator?.items?.get(card.dataset.itemId);
-  const testes = testesCitados(item?.system?.resistencia?.txt);
+  const testes = item ? testesCitados(resistenciaDe(item, message).txt) : [];
   if (!testes.length) return;
 
   // Fica junto do "Colocar Área de Efeito" nativo, não junto das automações
@@ -2186,11 +2347,13 @@ export function injetarBotaoResistencia(message, html) {
     const botao = criarBotao(item, 'resistencia', 'fa-dice-d20', null,
       { largo: true, dataset: { chave } });
     botao.append(` ${game.i18n.format('T20HaydGMTools.ResistBotao', { teste: rotulo })}`);
+    const dica = encaixes.dicaDoBotao?.();
+    if (dica) botao.dataset.tooltip = dica;
 
     botao.addEventListener('click', async (ev) => {
       ev.preventDefault();
       botao.disabled = true;
-      try { await rolarTesteResistencia(item, chave, ev); }
+      try { await rolarTesteResistencia(item, chave, ev, message); }
       catch (err) { console.error(`${MODULE_ID} | Falha ao rolar teste de resistência`, err); }
       finally { botao.disabled = false; }
     });
@@ -3108,7 +3271,7 @@ async function sincronizarUsoSuspenso(item) {
   const dados = {
     name: item.name,
     img: item.img,
-    ...(ehV14() ? { description: descricaoDeUso(def.comoUsar) } : {}),
+    ...(ehV14() ? { description: descricaoDeUso(uso.texto) } : {}),
     disabled: !ativo,
     changes,
     flags: {
@@ -3130,6 +3293,10 @@ async function sincronizarUsoSuspenso(item) {
  */
 const chaveAoUsar = (item) => `${item.id}:aoUsar`;
 
+/** Procura direto na ficha: no v14, `efeitosPorChave` olha dentro do poder. */
+const bonusDoUso = (ator, item) => [...(ator?.effects ?? [])].filter((ef) =>
+  ef.getFlag(MODULE_ID, FLAG_ORIGEM) === chaveAoUsar(item));
+
 /** Ligou o uso num ataque: bônus na ficha e o efeito de uso passa a vir marcado. */
 async function ativarUsoSuspenso(item) {
   const def = definicaoDe(item);
@@ -3139,7 +3306,7 @@ async function ativarUsoSuspenso(item) {
 
   await item.setFlag(MODULE_ID, FLAG_USO_ATIVO, { combate: game.combat?.id ?? null, rodada: game.combat?.round ?? null });
   await sincronizarUsoSuspenso(item);
-  if (!efeitoPorChave(ator, chaveAoUsar(item))) {
+  if (!bonusDoUso(ator, item).length) {
     const dados = {
       name: `${item.name}: ${aoUsar.rotulo}`,
       img: item.img,
@@ -3159,7 +3326,7 @@ async function encerrarUsoSuspenso(item, { avisar = true } = {}) {
   const ator = item?.actor;
   if (!ator?.isOwner || !item.getFlag(MODULE_ID, FLAG_USO_ATIVO)) return;
   await item.unsetFlag(MODULE_ID, FLAG_USO_ATIVO);
-  for (const ef of efeitosPorChave(ator, chaveAoUsar(item))) await ef.delete();
+  for (const ef of bonusDoUso(ator, item)) await ef.delete();
   await sincronizarUsoSuspenso(item);
   if (avisar) ui.notifications.info(game.i18n.format('T20HaydGMTools.UsoEncerrado', { nome: item.name, ator: ator.name }));
 }
@@ -3664,9 +3831,12 @@ async function conjurarMagiasDoGolpe(item, configuracao) {
       continue;
     }
 
+    // A área da magia troca a mira; o ataque que vem depois é contra quem já estava marcado.
+    const mira = [...game.user.targets].map((token) => token.id);
     _conjurandoGolpe = true;
     try {
       await magia.roll(opcoesDeRoll());
+      if (mira.length) canvas.tokens?.setTargets(mira.filter((tokenId) => canvas.tokens.get(tokenId)));
     } catch (err) {
       console.error(`${MODULE_ID} | Falha ao conjurar a magia do Golpe Pessoal`, err);
     } finally {
@@ -3691,6 +3861,7 @@ async function sincronizarMiraAntesDaRolagem(item) {
   if (poderesDeCombinacao(ator).length) tarefas.push(sincronizarCombinacoes(ator));
   if (poderesDeEstudo(ator).length) tarefas.push(sincronizarEstudo(ator));
   if (poderesDeMarca(ator).length) tarefas.push(sincronizarMarca(ator));
+  if (amizade.poderes(ator).length) tarefas.push(amizade.sincronizar(ator, { so: 'custo' }));
   await Promise.all(tarefas);
 }
 
@@ -3705,6 +3876,7 @@ function ligarSincronizacaoDaMira() {
       await sincronizarMiraAntesDaRolagem(this).catch((err) =>
         console.error(`${MODULE_ID} | Falha ao preparar efeitos dependentes do alvo`, err)
       );
+      return amizade.comCustoLegivel(this, () => original(...args));
     }
     return original(...args);
   });
@@ -3715,8 +3887,8 @@ function ligarSincronizacaoDaMira() {
  * v13: sem a janela de uso, o `rollPericia` escolhe os efeitos ligados, mas só
  * a janela preenche `validOnUseEffects` — sem essa lista o sistema descarta
  * todos eles. O `itemData` da rolagem copia os campos da perícia, então a lista
- * entra por ali durante a rolagem. Só o Espreitar: é ele que precisa valer nos
- * dois caminhos. O v14 já monta a lista antes de decidir pela janela.
+ * entra por ali durante a rolagem. Só o Espreitar e o Poder da Amizade: são eles
+ * que precisam valer nos dois caminhos. O v14 já monta a lista antes de decidir pela janela.
  */
 function ligarEspreitarSemJanela() {
   const proto = CONFIG.Actor?.documentClass?.prototype;
@@ -3725,9 +3897,12 @@ function ligarEspreitarSemJanela() {
   proto.rollPericia = async function (chave, opcoes) {
     const pericia = this.system?.pericias?.[chave];
     const poder = automacoesAtivas() ? poderesDeEspreitar(this)[0] : null;
-    const efeito = poder ? efeitoPorChave(this, poder.id) : null;
-    if (!pericia || !efeito) return original.call(this, chave, opcoes);
-    pericia.validOnUseEffects = [efeito];
+    const efeitos = [
+      poder ? efeitoPorChave(this, poder.id) : null,
+      automacoesAtivas() ? amizade.efeitoDePericia(this) : null
+    ].filter(Boolean);
+    if (!pericia || !efeitos.length) return original.call(this, chave, opcoes);
+    pericia.validOnUseEffects = efeitos;
     try { return await original.call(this, chave, opcoes); }
     finally { delete pericia.validOnUseEffects; }
   };
@@ -3864,7 +4039,7 @@ function lerConstrutor(el) {
  * Devolve true quando o golpe foi salvo. Tudo o que o jogador escolhe aqui
  * vira um único efeito de uso (mais o de Carregado, quando escolhido).
  */
-async function abrirConstrutorGolpe(item) {
+export async function abrirConstrutorGolpe(item) {
   if (!item?.isOwner) return false;
   const cfg = golpeDoItem(item) ?? golpeVazio();
 
@@ -4652,10 +4827,10 @@ function montarBarra(item, { completo }) {
   if (def.grimorio) {
     const r = grimorio.resumo(item.actor);
     if (r) {
-      rotulo.append(': ');
+      // O nome do poder já é o título do cartão
       const numero = document.createElement('b');
-      numero.textContent = `${r.preparadas}/${r.limite} preparada(s)`;
-      rotulo.appendChild(numero);
+      numero.textContent = `${r.preparadas}/${r.limite}`;
+      rotulo.replaceChildren(icone, ' ', numero, r.preparadas === 1 ? ' magia preparada' : ' magias preparadas');
     }
   }
 
@@ -4772,7 +4947,8 @@ export function injetarControlesAutomacao(message, html) {
   const combinacoes = poderesDeCombinacao(ator);
   const estudos = poderesDeEstudo(ator);
   const marcas = poderesDeMarca(ator).slice(0, 1);
-  if (!comControles.length && !combinacoes.length && !estudos.length && !marcas.length) return;
+  const amizades = amizade.poderes(ator);
+  if (!comControles.length && !combinacoes.length && !estudos.length && !marcas.length && !amizades.length) return;
 
   const itemDoCard = ator.items.get(card.dataset.itemId);
   const ehAtaque = itemDoCard?.system?.rolls?.some((r) => r.type === 'ataque') ?? false;
@@ -4847,6 +5023,11 @@ export function injetarControlesAutomacao(message, html) {
     if (!noPoder && !temDano) continue;
     const barraMarca = montarBarraMarca(item, { completo: noPoder, message });
     if (barraMarca) card.appendChild(barraMarca);
+  }
+
+  // Poder da Amizade: escolher o amigo e ajustar o poder, só no cartão dele.
+  if (amizades.some((i) => i.id === itemDoCard?.id)) {
+    card.appendChild(amizade.montarBarra(amizades[0]));
   }
 
   card.addEventListener('click', async (ev) => {
@@ -5498,6 +5679,23 @@ function paginaDaAutomacao(def) {
             presa deixa de estar mirada.</li>
         <li>Mudar os PM extras ou o Inimigo é só refazer a marca; o bônus acompanha.</li>
       </ul>`;
+  } else if (def.amizade) {
+    comoFunciona = `
+      <ul>
+        <li>Role o poder e escolha o melhor amigo no cartão. A lista traz o grupo do personagem ou,
+            sem grupo, os personagens dos jogadores.</li>
+        <li><b>+2 em perícias</b> (ataques incluídos): efeito de uso que vem marcado enquanto os dois
+            estão em alcance médio (30 m), sem parede no caminho, e nenhum está cego, invisível,
+            inconsciente ou morto.</li>
+        <li>Em cena de teatro da mente (sem grade e sem visão de token), ou sem o token de um dos
+            dois, conta como se estivessem se vendo.</li>
+        <li><b>–1 PM</b>: efeito de uso das magias e dos poderes que gastam PM, marcado com o amigo na
+            mira. O custo nunca fica abaixo de 1 PM.</li>
+        <li>Os dois estão sempre na janela de uso, e dá para ligar e desligar também no cartão ou na
+            ficha. A sua escolha vale até a situação mudar de novo.</li>
+        <li><b>Se o amigo morrer</b>, use o coração partido no cartão: –1 PM máximo por nível, até você
+            encerrar o luto ou escolher outro amigo.</li>
+      </ul>`;
   } else if (def.usoSuspenso) {
     const u = def.usoSuspenso;
     comoFunciona = `
@@ -5670,6 +5868,7 @@ const CATEGORIAS = [
   { id: 'lutador', rotulo: 'T20HaydGMTools.DiarioCatLutador', abre: paginaCombinacoes },
   { id: 'paladino', rotulo: 'T20HaydGMTools.DiarioCatPaladino' },
   { id: 'combate', rotulo: 'T20HaydGMTools.DiarioCatCombate' },
+  { id: 'concedidos', rotulo: 'T20HaydGMTools.DiarioCatConcedidos' },
   { id: 'magia', rotulo: 'T20HaydGMTools.DiarioCatMagia' },
   { id: 'consumivel', rotulo: 'T20HaydGMTools.DiarioCatConsumivel' },
   { id: 'outras', rotulo: 'T20HaydGMTools.DiarioCatOutras', conteudo: paginaOutrasAutomacoes }
@@ -5822,6 +6021,7 @@ registrarHooksAutomacoes({
   atualizarRotulos,
   atualizarBarrasAura,
   aura: auras,
+  amizade,
   encerrarContadoresDeTurno,
   encerrarUsosNoTurno,
   encerrarUsosDoCombate,
@@ -5897,6 +6097,7 @@ async function migrarEfeitosParaOsItens() {
     }
     if (poderesDeEstudo(ator).length) await sincronizarEstudo(ator).catch(() => {});
     if (poderesDeMarca(ator).length) await sincronizarMarca(ator).catch(() => {});
+    if (amizade.poderes(ator).length) await amizade.sincronizar(ator).catch(() => {});
   }
   await game.settings.set(MODULE_ID, 'versaoEfeitosAutomacoes', 2);
 }
@@ -5917,12 +6118,16 @@ Hooks.once('ready', () => {
   ligarPassosDeDano();
   venenos.ligar();
   engenhocas.ligarFluxo();
+  if (automacoesAtivas()) amizade.agendar();
   for (const ator of game.actors ?? []) engenhocas.agendarSincronizacao(ator);
 
   const mod = game.modules.get(MODULE_ID);
   if (mod) {
     mod.api = {
       ...(mod.api ?? {}),
+      // Os testes que um cartão pede, para rolar em tokens escolhidos: `[{ chave, rotulo, cd, rolar(tokens, evento) }]`.
+      testesDoCartao,
+      pedirResistencia,
       automacoes: {
         catalogo: AUTOMACOES,
         ajustar: ajustarContador,

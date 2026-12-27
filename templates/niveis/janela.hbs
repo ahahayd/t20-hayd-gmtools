@@ -32,6 +32,16 @@
     </nav>
 
     <section class="t20g-cc-principal t20g-rola">
+      {{#if automacoes}}
+        <div class="t20g-nv-automacoes" role="status">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>{{automacoes.texto}}</span>
+          {{#each automacoes.itens}}
+            <button type="button" class="t20g-btn t20g-btn--pequeno" data-action="ligarAutomacao" data-item="{{id}}" data-tooltip="{{dica}}" aria-label="{{dica}}"><i class="fa-solid fa-power-off"></i> {{nome}}</button>
+          {{/each}}
+          <button type="button" class="t20g-btn t20g-btn--icone t20g-btn--fantasma" data-action="dispensarAutomacoes" data-tooltip="{{localize 'T20HaydGMTools.Varredura.NivelDispensar'}}" aria-label="{{localize 'T20HaydGMTools.Varredura.NivelDispensar'}}"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      {{/if}}
       {{#if resumo}}{{> "modules/t20-hayd-gmtools/templates/niveis/resumo.hbs" resumo}}{{/if}}
       {{#if alcancado}}{{> "modules/t20-hayd-gmtools/templates/niveis/alcancado.hbs" alcancado}}{{/if}}
       {{#if plano}}{{> "modules/t20-hayd-gmtools/templates/niveis/plano.hbs" plano}}{{/if}}

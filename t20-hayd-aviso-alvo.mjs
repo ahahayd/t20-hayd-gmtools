@@ -16,13 +16,16 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   if (app?.item?.type !== 'arma') return;
   const raiz = html?.[0] ?? html;
   const form = raiz?.querySelector?.('#ability-use-form') ?? raiz?.querySelector?.('form');
-  if (!form || form.querySelector('.t20g-aviso-alvo')) return;
+  if (!form || raiz.querySelector('.t20g-aviso-alvo')) return;
 
   const aviso = document.createElement('div');
   aviso.className = 't20g-aviso-alvo';
   aviso.innerHTML = `<i class="fa-solid fa-crosshairs"></i>
     <span>${esc(game.i18n.localize('T20HaydGMTools.AvisoSemAlvo'))}</span>`;
-  form.appendChild(aviso);
+  // Fora da parte que rola: numa ficha com muitas linhas o aviso sumiria.
+  const botoes = form.closest('.window-content')?.querySelector(':scope > .dialog-buttons');
+  if (botoes) botoes.before(aviso);
+  else form.appendChild(aviso);
   atualizar(aviso);
   app.setPosition?.({ height: 'auto' });
 });

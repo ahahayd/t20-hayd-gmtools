@@ -1004,16 +1004,21 @@
 .t20g-prato-chat h3 { margin: 0; padding: 0; border: 0; color: #33261a; font-size: 1.1em; line-height: 1.25; }
 .t20g-prato-chat ul { margin: 0 0 6px; padding-left: 18px; }
 .t20g-prato-meta { margin-bottom: 7px; color: #5b472b; font-size: 0.88em; }
-.t20g-prato-chat .t20g-prato-comer {
+/* `!important`: o tema do chat pinta todo botão contando com o fundo da
+   mensagem, e aqui o fundo é o pergaminho. */
+.message-content .t20g-prato-chat.t20g-prato-chat button.t20g-prato-comer {
   width: 100%;
-  border: 1px solid #4a2410;
-  border-radius: 4px;
-  background: linear-gradient(#b4652c, #7c3f17);
-  color: #fff6e8;
+  border: 1px solid #4a2410 !important;
+  border-radius: 4px !important;
+  background: linear-gradient(#b4652c, #7c3f17) !important;
+  color: #fff6e8 !important;
   font-weight: 600;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
 }
-.t20g-prato-chat .t20g-prato-comer:hover { border-color: #c6a04a; }
+.message-content .t20g-prato-chat.t20g-prato-chat button.t20g-prato-comer:hover {
+  border-color: #c6a04a !important;
+  background: linear-gradient(#c4743a, #8a4a1c) !important;
+}
 
 /* Compra na Feira, no chat. */
 .t20g-feira-chat {

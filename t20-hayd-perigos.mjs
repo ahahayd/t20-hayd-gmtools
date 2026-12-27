@@ -19,6 +19,7 @@
 
 import { acoesEmHtml, chaveDoTeste, lerPerigo } from './scripts/perigos.mjs';
 import { getPartyFolderIds, getPartyMembers } from './t20-hayd-management.mjs';
+import { tokensDaCena } from './scripts/versao.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const SETTING = 'perigosComplexos';
@@ -207,8 +208,7 @@ function htmlParaTexto(html, comQuebras = false) {
 }
 
 function participantesPadrao() {
-  const tokens = canvas?.tokens?.placeables ?? [];
-  return [...new Set(tokens.map((tk) => tk.actor).filter((a) => a?.type === 'character' && a.hasPlayerOwner).map((a) => a.uuid))];
+  return [...new Set(tokensDaCena().map((tk) => tk.actor).filter((a) => a?.type === 'character' && a.hasPlayerOwner).map((a) => a.uuid))];
 }
 
 function tabelas() {
@@ -294,6 +294,10 @@ async function editarAcao(acao = null) {
       const [tipo, chave] = c.value.split(':');
       return { tipo, chave };
     });
+    // Os testes que a ação já tinha ficam na ordem do livro; os novos vão para o fim.
+    const ordem = [...atuais];
+    const lugar = ({ tipo, chave }) => { const i = ordem.indexOf(`${tipo}:${chave}`); return i < 0 ? ordem.length : i; };
+    testes.sort((a, b) => lugar(a) - lugar(b));
     const semTeste = form.elements.semTeste.checked;
     return {
       ...(acao ?? {}),

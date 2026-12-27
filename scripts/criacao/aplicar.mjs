@@ -257,17 +257,24 @@ export async function aplicarCriacao(actor, est, calculo) {
   }
 
   // 6. Nível e recursos cheios (PV/PM máximos só existem depois da classe).
-  // O máximo depende dos efeitos dos itens recém-criados (a habilidade
-  // "Magias" soma o atributo-chave nos PM): recalcula antes de ler.
-  actor.reset();
-  const fim = { 'system.attributes.nivel.value': Math.max(1, Number(actor.system.attributes?.nivel?.value) || 0) };
-  const pv = actor.system.attributes?.pv;
-  const pm = actor.system.attributes?.pm;
-  if (Number.isFinite(pv?.max) && pv.max > 0) fim['system.attributes.pv.value'] = pv.max;
-  if (Number.isFinite(pm?.max) && pm.max > 0) fim['system.attributes.pm.value'] = pm.max;
-  await actor.update(fim);
+  await actor.update({ 'system.attributes.nivel.value': Math.max(1, Number(actor.system.attributes?.nivel?.value) || 0) });
+  await encherRecursos(actor);
 
   return { faltando };
+}
+
+/**
+ * PV e PM no máximo. O máximo depende dos efeitos recém-criados (a habilidade
+ * "Magias" soma o atributo-chave nos PM; a idade mexe na Constituição):
+ * recalcula antes de ler.
+ */
+export async function encherRecursos(actor) {
+  actor.reset();
+  const { pv, pm } = actor.system.attributes ?? {};
+  const upd = {};
+  if (Number.isFinite(pv?.max) && pv.max > 0) upd['system.attributes.pv.value'] = pv.max;
+  if (Number.isFinite(pm?.max) && pm.max > 0) upd['system.attributes.pm.value'] = pm.max;
+  if (!foundry.utils.isEmpty(upd)) await actor.update(upd);
 }
 
 /** Card de chat curto anunciando o personagem. */

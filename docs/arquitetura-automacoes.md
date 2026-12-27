@@ -13,6 +13,9 @@ automações sem quebrar itens e mundos existentes.
 - `indice-atores.mjs`: cache dos atores relevantes.
 - `hooks.mjs`: único registro dos hooks globais das automações.
 - `bonus-no-cartao.mjs`: soma de um contador numa rolagem já feita (sem Foundry).
+- `varredura.mjs`: estado das automações de cada personagem (só leitura);
+  `varredura-app.mjs` é a janela da aba Mestre. Quem liga é `ligarSugeridas`,
+  no motor.
 - `seta-infalivel.mjs`: análise e redistribuição dos projéteis.
 - `golpe-pessoal/catalogo.mjs`: efeitos e progressões do construtor.
 
@@ -23,8 +26,8 @@ automações sem quebrar itens e mundos existentes.
   `combDebuff`, `condicoesDeCombinacao`, `msgRetroativa`, `golpe`,
   `estudarAdversario`, `auras`, `auraEfeito`, `auraCura`, `alvosDaRolagem`,
   `resistenciaResultado`, `engenhoca`, `marcaDaPresa`, `marcaConfig`,
-  `marcaVisual`, `venenoConfig`, `veneno`, `venenos`, `venenoHistorico` e
-  `contadoresNoCartao` não devem ser renomeadas sem uma
+  `marcaVisual`, `venenoConfig`, `veneno`, `venenos`, `venenoHistorico`,
+  `contadoresNoCartao`, `amizade` e `amizadeAuto` não devem ser renomeadas sem uma
   migração de mundo.
 - `t20-hayd-automacoes.mjs` é a fachada pública e deve manter os exports já
   publicados.
@@ -213,6 +216,30 @@ pela fórmula exata que o efeito dela colocou.
 No v13 o Tormenta20 liga `legacyTransferral`: criar o item copia os efeitos
 "transfer" dele para o ator. Por isso `sugerirApagarEfeitosOriginais` também
 oferece apagar as cópias com `origin` no item.
+
+## Poder da Amizade
+
+`scripts/automacoes/amizade/regras.mjs` é puro (alcance, olhares, teatro da
+mente, quando ligar); `index.mjs` faz a integração. A direção de import é
+motor → amizade.
+
+Estado:
+- `amizade` no PODER: o melhor amigo escolhido e se o personagem está de luto.
+- `amizadeAuto` no EFEITO: a última situação que o automático gravou. Ele só
+  escreve quando a situação muda; ligar ou desligar à mão vale até lá.
+
+São três efeitos, pela chave `automacaoOrigem`: `:vinculo` (+2 em perícias),
+`:custo` (−1 PM) e `:luto` (PM máximos). Os dois primeiros são efeitos de uso
+que existem sempre que há um amigo escolhido, acesos ou apagados.
+
+Cena sem grade e sem visão de token, ou sem o token de um dos dois, conta como
+"trocando olhares". A mira que vale para o `:custo` é a do jogador responsável
+pela ficha (`souResponsavelPeloAtor`), nunca a do Mestre.
+
+O sistema não deixa o custo de uma habilidade cair abaixo de 1 PM. No v14, sem
+a janela de uso, uma mudança de custo −1 seria lida como truque e a magia sairia
+de graça: `comCustoLegivel` entrega o valor como texto durante a rolagem, só em
+memória.
 
 ## Venenos de dano contínuo
 

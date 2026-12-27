@@ -7,6 +7,7 @@
  * descontado sozinho: a mesa aplica pelo cartão, como em qualquer rolagem.
  */
 import { MODULE_ID } from '../runtime.mjs';
+import { opcaoDeModo, tokensDaCena } from '../../versao.mjs';
 import { TESTES, efeitoAfeta, danoFinal } from './modelo.mjs';
 import { tokensNaAura, nomeDaDisposicao } from './alcance.mjs';
 import { raioDaAura } from './estado.mjs';
@@ -25,9 +26,10 @@ function paraQuem(fonte) {
 
 /** Token da fonte na cena viva (mesma regra de efeitos.mjs). */
 function tokenDaFonte(fonte, estado) {
-  const porId = estado?.token ? canvas?.tokens?.get(estado.token) : null;
+  const daCena = tokensDaCena();
+  const porId = estado?.token ? daCena.find((tk) => tk.id === estado.token) : null;
   if (porId?.actor) return porId;
-  return canvas?.tokens?.placeables?.find((tk) => tk.actor?.uuid === fonte?.uuid) ?? null;
+  return daCena.find((tk) => tk.actor?.uuid === fonte?.uuid) ?? null;
 }
 
 /**
@@ -112,5 +114,5 @@ async function rolarDano(fonte, vivo, item, dano, alvos, tokenFonteId) {
   await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor: fonte }),
     flavor
-  }, { rollMode: privada ? CONST.DICE_ROLL_MODES.PRIVATE : game.settings.get('core', 'rollMode') });
+  }, opcaoDeModo(privada ? 'gmroll' : undefined));
 }

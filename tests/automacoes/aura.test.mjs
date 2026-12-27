@@ -16,8 +16,10 @@ import {
 import {
   distanciaEntre,
   paredeBloqueia,
+  pisoBloqueia,
   tokenDentroDaAura
 } from '../../scripts/automacoes/aura/alcance.mjs';
+import { tokensDaCena } from '../../scripts/versao.mjs';
 
 /* ─── Raio ───────────────────────────────────────────────────────────────── */
 
@@ -310,7 +312,7 @@ test('a fonte é lida do token vivo da cena, não da instância do índice', asy
   // velha depois de um movimento, e a área sairia medida na posição anterior
   // (o "andei uma vez e não valeu, andei de novo e valeu").
   assert.match(efeitos, /function tokenVivoDaFonte\(/);
-  assert.match(efeitos, /canvas\?\.tokens\?\.get\(estado\.token\)/);
+  assert.match(efeitos, /tokensDaCena\(\)[\s\S]{0,120}tk\.id === estado\.token/);
   assert.doesNotMatch(efeitos, /fonte\.token\?\.object/,
     'nenhum caminho pode voltar a confiar na instância do índice');
 });
@@ -475,4 +477,75 @@ test('duas rodadas de recalcular() nunca correm ao mesmo tempo', async () => {
   assert.match(dispararRecalculo, /if \(_executando\) \{\s*\n\s*_pendente = true;\s*\n\s*return;/);
   assert.match(dispararRecalculo, /_executando = recalcular\(\)/);
   assert.match(index, /_agendado \?\?= foundry\.utils\.debounce\(dispararRecalculo, 100\);/);
+});
+
+test('v14: quem está num andar fora da tela continua contando para as auras', () => {
+  const [canvasAnterior, gameAnterior] = [globalThis.canvas, globalThis.game];
+  const desenho = { id: 'a', document: { id: 'a' } };
+  const docs = [
+    { id: 'a', name: 'Fonte', rendered: true, object: desenho },
+    { id: 'b', name: 'Aliado', rendered: false, object: null, actor: { uuid: 'Actor.b' } }
+  ];
+  try {
+    globalThis.canvas = { ready: true, tokens: { placeables: [desenho] }, scene: { tokens: docs } };
+    globalThis.game = { release: { generation: 13 } };
+    assert.deepEqual(tokensDaCena(), [desenho], 'v13: todos os tokens já são desenhados');
+    globalThis.game = { release: { generation: 14 } };
+    const [fonte, aliado] = tokensDaCena();
+    assert.equal(fonte, desenho);
+    assert.equal(aliado.document, docs[1]);
+    assert.equal(aliado.actor.uuid, 'Actor.b');
+    globalThis.canvas.ready = false;
+    assert.deepEqual(tokensDaCena(), []);
+  } finally {
+    globalThis.canvas = canvasAnterior;
+    globalThis.game = gameAnterior;
+  }
+});
+
+test('a parede testada é a do andar da fonte, não a do andar na tela', () => {
+  const [canvasAnterior, configAnterior, gameAnterior] = [globalThis.canvas, globalThis.CONFIG, globalThis.game];
+  const usados = [];
+  const doc = { _source: { x: 0, y: 0, level: 'porao' }, getCenterPoint: () => ({ x: 50, y: 50 }) };
+  try {
+    globalThis.canvas = { scene: { levels: new Map([['porao', { id: 'porao' }]]) } };
+    globalThis.CONFIG = { Canvas: { polygonBackends: { sight: { testCollision: (_a, _b, o) => { usados.push(o.level?.id); return false; } } } } };
+    globalThis.game = { release: { generation: 14 } };
+    paredeBloqueia({ document: doc }, { document: doc });
+    globalThis.game = { release: { generation: 13 } };
+    paredeBloqueia({ document: doc }, { document: doc });
+    assert.deepEqual(usados, ['porao', undefined]);
+  } finally {
+    globalThis.canvas = canvasAnterior;
+    globalThis.CONFIG = configAnterior;
+    globalThis.game = gameAnterior;
+  }
+});
+
+test('o piso separa os andares: nativos no v14, do módulo Levels no v13', () => {
+  const [canvasAnterior, configAnterior] = [globalThis.canvas, globalThis.CONFIG];
+  const cena = (visiveis, piso) => ({
+    levels: new Map(Object.entries(visiveis).map(([id, ve]) => [id, { visibility: { levels: new Set(ve) } }])),
+    testSurfaceCollision: () => piso
+  });
+  const tk = (level, elevation, parent) => ({ document: { parent, _source: { x: 0, y: 0, elevation, level }, getCenterPoint: () => ({ x: 50, y: 50 }) } });
+  try {
+    globalThis.CONFIG = {};
+    // v14: mesmo andar; andares que não se enxergam; varanda aberta; varanda com piso no meio
+    let c = cena({ terreo: [], sotao: [] }, false);
+    assert.equal(pisoBloqueia(tk('terreo', 0, c), tk('terreo', 3, c)), false);
+    assert.equal(pisoBloqueia(tk('terreo', 0, c), tk('sotao', 3, c)), true);
+    c = cena({ terreo: ['sotao'], sotao: [] }, false);
+    assert.equal(pisoBloqueia(tk('terreo', 0, c), tk('sotao', 3, c)), false);
+    c = cena({ terreo: ['sotao'], sotao: [] }, true);
+    assert.equal(pisoBloqueia(tk('terreo', 0, c), tk('sotao', 3, c)), true);
+    // v13 sem Levels, e com ele
+    assert.equal(pisoBloqueia(tk(undefined, 0, {}), tk(undefined, 3, {})), false);
+    globalThis.CONFIG = { Levels: { API: { testCollision: () => true } } };
+    assert.equal(pisoBloqueia(tk(undefined, 0, {}), tk(undefined, 3, {})), true);
+    assert.equal(pisoBloqueia(tk(undefined, 0, {}), tk(undefined, 0, {})), false);
+  } finally {
+    globalThis.canvas = canvasAnterior;
+    globalThis.CONFIG = configAnterior;
+  }
 });

@@ -8,7 +8,7 @@
  */
 import { MODULE_ID } from '../tesouros/constantes.mjs';
 import { ndNumero, ndRotulo, parametros, patamar, PAPEIS } from './regras.mjs';
-import { itemDeMenu } from '../versao.mjs';
+import { apagarChave, itemDeMenu } from '../versao.mjs';
 import { ajustesChefe, ARENAS, RECURSOS, textoConducao, indicePatamar } from './dados-chefe.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -134,7 +134,7 @@ export async function removerChefeFinal(actor, { silencioso = false } = {}) {
     'system.attributes.pm.max': o.pmMax,
     'system.attributes.pm.value': Math.min(o.pmValue ?? o.pmMax, o.pmMax),
     'system.tracos.resistencias.dano.base': o.rd ?? 0,
-    [`flags.${MODULE_ID}.-=${FLAG}`]: null
+    ...apagarChave(`flags.${MODULE_ID}.${FLAG}`)
   });
   const ids = actor.items.filter(i => i.getFlag(MODULE_ID, FLAG)).map(i => i.id);
   if (ids.length) await actor.deleteEmbeddedDocuments('Item', ids);

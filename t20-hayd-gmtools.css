@@ -5,6 +5,10 @@
 @import url("styles/combate.css");
 @import url("styles/cozinha.css");
 @import url("styles/parceiros.css");
+@import url("styles/varredura.css");
+@import url("styles/entre-aventuras.css");
+@import url("styles/amizade.css");
+@import url("styles/migracao.css");
 
 /* Fórmula ocultada: aparência discreta para indicar que foi mascarada */
 .tormenta20 .dice-formula:is([data-formula-hidden]) {
@@ -456,6 +460,12 @@ a.header-button.t20g-atr-header {
   gap: 5px;
   padding: 0 8px;
   font-size: 0.85em;
+}
+
+/* Ao lado de um rótulo, quem encolhe é o rótulo: o texto do botão não quebra */
+.tormenta20.chat-card .t20g-auto-rotulo + button.t20g-auto-btn-largo:last-child {
+  min-width: max-content;
+  white-space: nowrap;
 }
 
 .tormenta20.chat-card button.t20g-auto-btn:hover:not(:disabled) {
@@ -1075,10 +1085,21 @@ a.header-button.t20g-atr-header {
   opacity: 0.8;
 }
 
-/* A janela do construtor é alta: rola por dentro em vez de estourar a tela. */
-.application.dialog.t20g-gp-janela .window-content {
-  overflow-y: auto;
+/* A janela do construtor é alta: a lista rola por dentro, e o custo e os botões ficam sempre à vista. */
+.application.dialog.t20g-gp-janela .window-content { overflow: hidden; }
+.application.dialog.t20g-gp-janela .dialog-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
 }
+.application.dialog.t20g-gp-janela .dialog-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+.application.dialog.t20g-gp-janela .form-footer { flex: none; }
 
 /* Magia/poder não identificado no cartão de chat */
 .tormenta20.chat-card .t20g-nao-identificado {
@@ -2083,13 +2104,19 @@ a.header-button.t20g-atr-header {
    si pode sair com fundo escuro dependendo de quem a publica (o Mestre, por
    exemplo) — um <h3> sem cor própria fica ilegível se isso acontecer, porque
    herdaria a cor de título pensada só para fundo claro. */
-.t20g-eng-descanso {
-  background: #f4ede9;
-  color: #43201a;
-  border-radius: 6px;
-  padding: 8px 10px;
+/* Sem fundo próprio: o cartão usa as cores do chat, e o botão continua legível em qualquer tema. */
+.t20g-eng-descanso h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 4px;
+  border: none;
+  color: inherit;
+  font-size: 1.1em;
+  line-height: 1.25;
 }
-.t20g-eng-descanso h3 { margin: 0 0 6px; color: #782e22; }
+.t20g-eng-descanso h3 i { font-size: 0.9em; opacity: 0.8; }
+.t20g-eng-descanso p { margin: 0 0 4px; }
 .t20g-eng-descanso ul { margin: 6px 0; padding-left: 20px; }
 .t20g-eng-descanso li { margin: 3px 0; }
 .t20g-eng-descanso small { opacity: 0.72; }
@@ -3158,7 +3185,7 @@ table.t20g-fontes .t20g-fontes-sem td:first-child { font-style: italic; opacity:
 .t20g-preview > summary::-webkit-details-marker { display: none; }
 .t20g-preview > summary::after {
   content: "\f078";
-  font-family: "Font Awesome 6 Pro", "Font Awesome 6 Free";
+  font-family: var(--font-awesome, "Font Awesome 6 Pro");
   font-weight: 900;
   font-size: 0.75em;
   opacity: 0.6;

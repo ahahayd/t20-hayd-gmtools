@@ -206,7 +206,7 @@ test('o botão de resistência funciona mesmo sem nenhuma automação configurad
   // botão.
   const inicio = motor.indexOf('export function injetarControlesAutomacao');
   const fimAutomacao = motor.indexOf(
-    'if (!comControles.length && !combinacoes.length && !estudos.length && !marcas.length) return;', inicio);
+    'if (!comControles.length && !combinacoes.length && !estudos.length && !marcas.length && !amizades.length) return;', inicio);
   const inicioResist = motor.indexOf('export function injetarBotaoResistencia');
   assert.ok(inicio > 0 && fimAutomacao > inicio, 'não achei o early-return de injetarControlesAutomacao');
   assert.ok(inicioResist > 0 && (inicioResist < inicio || inicioResist > fimAutomacao + 200),
@@ -270,7 +270,7 @@ test('o botão de resistência é largo, como o "Colocar Área de Efeito" nativo
   const corpo = motor.slice(
     motor.indexOf('export function injetarBotaoResistencia'),
     motor.indexOf('/**\n * Barra de contagem das Combinações'));
-  assert.match(corpo, /testesCitados\(item\?\.system\?\.resistencia\?\.txt\)/);
+  assert.match(corpo, /testesCitados\(resistenciaDe\(item, message\)\.txt\)/);
   assert.match(corpo, /criarBotao\(item, 'resistencia',[\s\S]*\{ largo: true, dataset: \{ chave \} \}\)/);
   assert.match(corpo, /criarBotao\(item, 'resistencia', 'fa-dice-d20', null,/,
     'o botão de resistência não deve criar data-tooltip');
@@ -311,4 +311,11 @@ test('o botão de resistência usa a mesma fonte do cartão, sem o tamanho fixo 
   assert.ok(css.includes(marca), 'não achei a regra de fonte do botão de resistência');
   const regra = css.slice(css.indexOf(marca), css.indexOf('}', css.indexOf(marca)));
   assert.match(regra, /font:\s*inherit/);
+});
+
+test('teste de perícia recebe `event`: o rollPericia do sistema não lê `configureDialog`', async () => {
+  // No v13 `opcoesDeRoll` devolve só `configureDialog`, e a janela do teste abria e travava a aura.
+  const aura = await readFile(new URL('scripts/automacoes/aura/resistencia.mjs', raiz), 'utf8');
+  assert.match(aura, /rollPericia\(res\.teste, \{ event: eventoSemJanela\(\) \}\)/);
+  assert.doesNotMatch(motor, /rollPericia\([^)]*opcoesDeRoll/);
 });

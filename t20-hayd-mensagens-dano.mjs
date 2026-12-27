@@ -39,12 +39,16 @@ const TIPOS = {
 
 /** Fotos aguardando a mensagem, por uuid do ator (fila: o mais antigo sai primeiro). */
 const pendentes = new Map();
+/** Até quando não sai cartão individual, por uuid do ator (descanso do grupo, que tem o próprio). */
+const calados = new Map();
+/** De qual cartão veio o dano que está sendo aplicado agora, por uuid do ator. */
+const origens = new Map();
 
 const esc = (valor) => foundry.utils.escapeHTML(String(valor ?? ''));
 const t = (chave, dados) => (dados
   ? game.i18n.format(`T20HaydGMTools.${chave}`, dados)
   : game.i18n.localize(`T20HaydGMTools.${chave}`));
-const recursosDo = (ator) => lerRecursos(ator?.system?.attributes);
+export const recursosDo = (ator) => lerRecursos(ator?.system?.attributes);
 
 function ativo() {
   try { return !!game.settings.get(MODULE_ID, SETTING); }
@@ -60,7 +64,7 @@ function fotografar(ator) {
   if (!ativo() || !ator?.uuid || !cartoesDoSistemaLigados()) return;
   const agora = Date.now();
   const fila = (pendentes.get(ator.uuid) ?? []).filter((e) => agora - e.quando < VALIDADE_MS);
-  fila.push({ antes: recursosDo(ator), quando: agora, partes: [], multiplicador: 1 });
+  fila.push({ antes: recursosDo(ator), quando: agora, partes: [], multiplicador: 1, origem: origens.get(ator.uuid) ?? null });
   pendentes.set(ator.uuid, fila);
 }
 
@@ -68,6 +72,51 @@ function descartarUltima(ator) {
   const fila = pendentes.get(ator?.uuid);
   fila?.pop();
   if (fila && !fila.length) pendentes.delete(ator.uuid);
+}
+
+/**
+ * Roda `tarefa` com o cartão de dano deste ator marcado com `origem`, para
+ * quem aplicou em lote achar a mensagem depois.
+ */
+export async function comOrigem(ator, origem, tarefa) {
+  origens.set(ator.uuid, origem);
+  try { return await tarefa(); }
+  finally { origens.delete(ator.uuid); }
+}
+
+/**
+ * Roda `tarefa` sem o cartão de PV/PM deste ator: quem chama já conta tudo num cartão só. O sistema não
+ * espera a mensagem ser criada, então o silêncio dura mais um instante depois da tarefa.
+ */
+export async function semCartao(ator, tarefa) {
+  calados.set(ator.uuid, Infinity);
+  try { return await tarefa(); }
+  finally { calados.set(ator.uuid, Date.now() + 2000); }
+}
+
+/** Tira (sentido -1) ou põe de novo (+1) a diferença entre dois retratos dos recursos. */
+export async function mudarRecursos(ator, antes, depois, sentido) {
+  const { pv, pm } = ator.system.attributes;
+  const novo = aplicarDiferenca(
+    recursosDo(ator),
+    diferenca(antes, depois),
+    { pvMin: pv?.min, pvMax: pv?.max, pmMin: pm?.min, pmMax: pm?.max },
+    sentido
+  );
+  await ator.update({
+    'system.attributes.pv.value': novo.pv,
+    'system.attributes.pv.temp': novo.pvTemp,
+    'system.attributes.pm.value': novo.pm,
+    'system.attributes.pm.temp': novo.pmTemp
+  }, { t20gSemDano: true });
+}
+
+/** Marca o cartão de dano como desfeito (ou refeito), sem mexer na ficha. */
+export function marcarDesfeito(message, desfeito) {
+  return message.update({
+    [`flags.${MODULE_ID}.${FLAG}.desfeito`]: desfeito,
+    [`flags.${MODULE_ID}.${FLAG}.desfeitoPor`]: desfeito ? game.user.id : null
+  });
 }
 
 /** Guarda os tipos de dano da rolagem na foto que acabou de ser tirada. */
@@ -126,18 +175,21 @@ function montarCartao(message, dados) {
       ? t('DanoDesfeitoPor', { nome: autorDesfazer })
       : t('DanoDesfeito'))}</p>`
     : '';
+  // Dano aplicado em vários de uma vez: um cartão por alvo, então cada um numa linha só.
+  const curto = !!dados.origem?.lote;
+  const rotulo = esc(t(dados.desfeito ? 'DanoRefazer' : 'DanoDesfazer'));
   const botao = podeMexer
-    ? `<button type="button" class="t20g-dano-acao" data-t20g-dano-acao>
+    ? `<button type="button" class="t20g-dano-acao" data-t20g-dano-acao ${curto ? `data-tooltip="${rotulo}" aria-label="${rotulo}"` : ''}>
         <i class="fa-solid ${dados.desfeito ? 'fa-rotate-right' : 'fa-rotate-left'}"></i>
-        ${esc(t(dados.desfeito ? 'DanoRefazer' : 'DanoDesfazer'))}</button>`
+        ${curto ? '' : rotulo}</button>`
     : '';
 
-  return `<div class="t20g-dano${dados.desfeito ? ' t20g-dano-desfeito' : ''}" data-tipo="${principal}">
+  return `<div class="t20g-dano${dados.desfeito ? ' t20g-dano-desfeito' : ''}${curto ? ' t20g-dano-curto' : ''}" data-tipo="${principal}">
     <div class="t20g-dano-log">
       ${retrato ? `<img class="t20g-dano-retrato" src="${esc(retrato)}" alt="">` : ''}
-      <div class="t20g-dano-linhas">${htmlLinhas}</div>
+      <div class="t20g-dano-linhas">${htmlLinhas}</div>${curto ? botao : ''}
     </div>
-    ${aviso}${botao}
+    ${curto ? '' : `${aviso}${botao}`}
   </div>`;
 }
 
@@ -150,23 +202,8 @@ async function alternar(message) {
   if (!ator) return ui.notifications.warn(t('DanoSemAtor'));
   if (!ator.isOwner) return ui.notifications.warn(t('DanoSemPermissao', { nome: ator.name }));
 
-  const { pv, pm } = ator.system.attributes;
-  const novo = aplicarDiferenca(
-    recursosDo(ator),
-    diferenca(dados.antes, dados.depois),
-    { pvMin: pv?.min, pvMax: pv?.max, pmMin: pm?.min, pmMax: pm?.max },
-    dados.desfeito ? 1 : -1
-  );
-  await ator.update({
-    'system.attributes.pv.value': novo.pv,
-    'system.attributes.pv.temp': novo.pvTemp,
-    'system.attributes.pm.value': novo.pm,
-    'system.attributes.pm.temp': novo.pmTemp
-  }, { t20gSemDano: true });
-  await message.update({
-    [`flags.${MODULE_ID}.${FLAG}.desfeito`]: !dados.desfeito,
-    [`flags.${MODULE_ID}.${FLAG}.desfeitoPor`]: dados.desfeito ? null : game.user.id
-  });
+  await mudarRecursos(ator, dados.antes, dados.depois, dados.desfeito ? 1 : -1);
+  await marcarDesfeito(message, !dados.desfeito);
 }
 
 /* ─── Integração ──────────────────────────────────────────────────────────── */
@@ -196,8 +233,12 @@ Hooks.once('setup', () => {
     if (typeof original !== 'function') continue;
     proto[metodo] = async function (...args) {
       fotografar(this);
-      try { return await original.apply(this, args); }
-      catch (err) { descartarUltima(this); throw err; }
+      try {
+        const resultado = await original.apply(this, args);
+        // O dano foi para um item (Manobra Quebrar): não vem cartão do ator.
+        if (resultado?.t20gQuebrar) descartarUltima(this);
+        return resultado;
+      } catch (err) { descartarUltima(this); throw err; }
     };
   }
 
@@ -210,8 +251,10 @@ Hooks.once('setup', () => {
 });
 
 Hooks.on('preCreateChatMessage', (message) => {
-  if (!ativo()) return;
   if (!String(message.flags?.tormenta20?.cssClass ?? '').includes('damage-card')) return;
+  const calado = calados.get(ChatMessage.getSpeakerActor(message.speaker)?.uuid);
+  if (calado && Date.now() < calado) return false;
+  if (!ativo()) return;
   const achado = consumir(message);
   if (!achado) return;
   const { ator, entrada } = achado;
@@ -224,6 +267,7 @@ Hooks.on('preCreateChatMessage', (message) => {
       depois: recursosDo(ator),
       partes: entrada.partes,
       multiplicador: entrada.multiplicador,
+      ...(entrada.origem ? { origem: entrada.origem } : {}),
       desfeito: false
     }
   });

@@ -20,7 +20,7 @@ import {
   modificadoresAbertos, racialAberto, formatarTibares, formatarMoedas, lerEscolasLimitadas, ESCOLAS_DE_MAGIA
 } from './regras.mjs';
 import { ehOficioNovo, nomeOficioNovo, chaveDoOficio, rotuloPericia } from './oficios.mjs';
-import { aplicarCriacao, anunciarPersonagem, FLAG_RASCUNHO, FLAG_CONCLUIDA, PROFICIENCIAS } from './aplicar.mjs';
+import { aplicarCriacao, anunciarPersonagem, encherRecursos, FLAG_RASCUNHO, FLAG_CONCLUIDA, PROFICIENCIAS } from './aplicar.mjs';
 import { escolherAtributos, metodosDeAtributos } from '../../t20-hayd-atributos.mjs';
 import { COMPLICACOES_IDADE, faixa as faixaEtaria, faixasDaRegra, faixaPorIdade, complicacoesExigidas, efeitosDaIdade } from './idade.mjs';
 
@@ -1125,7 +1125,12 @@ export class CriacaoAssistenteApp extends HandlebarsApplicationMixin(Application
       tamanho: this.actor.system?.tracos?.tamanho ?? 'med',
       regra
     });
-    if (efeitos.length) await this.actor.createEmbeddedDocuments('ActiveEffect', efeitos);
+    if (efeitos.length) {
+      await this.actor.createEmbeddedDocuments('ActiveEffect', efeitos);
+      // A idade muda a Constituição e os PV por nível: enche de novo, senão o
+      // personagem nasce com mais PV do que o máximo.
+      await encherRecursos(this.actor);
+    }
     const f = faixaEtaria(i.faixa, regra);
     if (f.niveis) ui.notifications.info(`${this.actor.name} é ${f.rotulo.toLowerCase()}: suba ${f.niveis} nível(is) extra(s) pelo Planejador de Níveis.`);
     if (i.jaViCoisas && regra === 'hda') ui.notifications.info('Já Vi Coisas: adicione o poder geral extra na ficha.');

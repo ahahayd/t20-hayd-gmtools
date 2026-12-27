@@ -22,6 +22,13 @@ const MODULE_ID = 't20-hayd-gmtools';
 const cadeias = new Map();
 const PESO = { WRAPPER: 0, MIXED: 1, OVERRIDE: 2 };
 
+/*
+ * Barrar o uso (item destruído, sem munição, sem PM...) é não chamar o resto da cadeia, e o libWrapper
+ * avisa disso ao Mestre como conflito entre módulos. Entre os módulos da família é o comportamento normal.
+ */
+const daFamilia = (id) => /^(t20-)?hayd-/.test(id ?? '');
+globalThis.Hooks?.on('libWrapper.ConflictDetected', (id, outro) => (daFamilia(id) && daFamilia(outro) ? false : undefined));
+
 /** Chama `fns[i]` com `this`; o "original" de cada um é o anterior da lista. */
 export function chamarCadeia(fns, original, self, args) {
   const passo = (i, a) => (i < 0 ? original(...a) : fns[i].call(self, (...b) => passo(i - 1, b), ...a));

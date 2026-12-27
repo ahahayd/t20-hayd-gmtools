@@ -6,6 +6,9 @@ import { ehV14 } from '../versao.mjs';
  * compêndio) só duplicam ou conflitam com o bônus. Ao ligar a automação, o
  * módulo oferece apagar esses efeitos originais (opt-in, nunca automático).
  * Ao criar uma automação nova, decida se ela merece essa marca.
+ *
+ * `frase` — uma linha com o que a automação FAZ, para a lista de automações do
+ * grupo. Sem ela, a lista usa a primeira frase do `resumo`.
  */
 export const AUTOMACOES = {
   'veneno-dano-continuo': {
@@ -84,6 +87,7 @@ export const AUTOMACOES = {
     icone: 'fa-solid fa-hand-fist',
     tipos: ['poder'],
     apagarEfeitos: true,
+    frase: 'Soma +1 em ataque e dano a cada acerto corpo a corpo na mesma criatura e zera no fim do turno.',
     resumo:
       'Você desfere uma tempestade de golpes, usando a força de um movimento para impulsionar '
       + 'o outro, sem dar chance para sua vítima reagir. Quando você acerta um ataque corpo a '
@@ -138,6 +142,7 @@ export const AUTOMACOES = {
     icone: 'fa-solid fa-gears',
     tipos: ['poder'],
     ordemDiario: 0,
+    frase: 'Cuida da ativação, da CD diária e dos aparatos de todas as engenhocas da ficha.',
     comoUsar:
       'Ligue no poder. Todas as magias do ator com tipo Engenhoca passam a usar o fluxo de '
       + 'ativação, CD diária e aparatos; o cartão do poder mostra a quantidade fabricada.',
@@ -150,6 +155,7 @@ export const AUTOMACOES = {
     fonte: 'Livro Básico',
     icone: 'fa-solid fa-feather-pointed',
     tipos: ['poder'],
+    frase: 'Abre a janela de aprender magias, que desconta o dinheiro e registra os dias de trabalho.',
     resumo:
       'Você pode aprender magias copiando os textos de pergaminhos e grimórios de outros magos. '
       + 'Aprender uma magia dessa forma exige um dia de trabalho e T$ 250 em matérias-primas por '
@@ -168,6 +174,7 @@ export const AUTOMACOES = {
     fonte: 'Livro Básico',
     icone: 'fa-solid fa-book-skull',
     tipos: ['poder'],
+    frase: 'Abre o grimório para preparar as magias e avisa quando uma não foi preparada.',
     resumo:
       'Você lança magias através de estudo e memorização de fórmulas arcanas. Só pode lançar '
       + 'magias memorizadas: estudando o grimório por uma hora, escolhe metade das magias que '
@@ -187,6 +194,7 @@ export const AUTOMACOES = {
     icone: 'fa-solid fa-sun',
     tipos: ['poder'],
     apagarEfeitos: true,
+    frase: 'Os aliados dentro da aura recebem o bônus sozinhos, e ele sai quando se afastam.',
     comoUsar:
       'Role o poder e use <b>Ativar aura</b> no cartão. Os aliados dentro do raio recebem o '
       + 'bônus sozinhos, e ele sai quando eles se afastam ou uma parede entra no caminho.',
@@ -224,6 +232,7 @@ export const AUTOMACOES = {
     tipos: ['poder', 'magia'],
     // O `aura` vem da configuração do item (estado.mjs → aura/modelo.mjs).
     auraModelo: true,
+    frase: 'Monta uma aura própria, com raio, efeitos e custo por rodada.',
     comoUsar:
       'Monte uma aura própria: raio, efeitos passivos e de uso para aliados e/ou inimigos, '
       + 'valores pelo atributo da fonte ou do alvo, condições, aprimoramentos por PM e custo '
@@ -236,6 +245,7 @@ export const AUTOMACOES = {
     fonte: 'Livro Básico',
     icone: 'fa-solid fa-arrows-left-right',
     tipos: ['poder'],
+    frase: 'O raio da aura passa a ser 30 m.',
     comoUsar: 'Basta ter o poder na ficha: o raio da sua aura passa a ser 30 m.',
     auraModificador: { raio: 30 }
   },
@@ -246,6 +256,7 @@ export const AUTOMACOES = {
     fonte: 'Livro Básico',
     icone: 'fa-solid fa-hand-holding-medical',
     tipos: ['poder'],
+    frase: 'Põe o botão de curar na mensagem de manter a aura.',
     comoUsar:
       'Com o poder na ficha, a mensagem de manter a aura ganha o botão de curar. Não há cura '
       + 'na ativação — só nos turnos seguintes.',
@@ -258,6 +269,7 @@ export const AUTOMACOES = {
     fonte: 'Livro Básico',
     icone: 'fa-solid fa-hand-sparkles',
     tipos: ['poder'],
+    frase: 'Dá os 2 PM temporários por um botão no cartão do ataque.',
     resumo:
       'Você pode marcar um inimigo em alcance curto. Quando acerta um ataque corpo a corpo '
       + 'nesse inimigo, você recebe 2 PM temporários. Você só pode proferir este julgamento '
@@ -297,6 +309,7 @@ export const AUTOMACOES = {
     fonte: 'Livro Básico',
     icone: 'fa-solid fa-wand-sparkles',
     tipos: ['poder'],
+    frase: 'Dá os 2 PM temporários por um botão no cartão do ataque e para no limite da cena.',
     resumo:
       'Enquanto estiver sob efeito de Inspiração, sempre que você acertar um ataque corpo a '
       + 'corpo em um inimigo, recebe 2 PM temporários cumulativos. Você pode ganhar um máximo '
@@ -329,9 +342,12 @@ export const AUTOMACOES = {
   'seta-infalivel': {
     categoria: 'magia',
     nome: 'Seta Infalível de Talude',
+    // No compêndio do sistema a magia se chama só "Seta Infalível"
+    prefixoSugestao: 'Seta Infalível',
     fonte: 'Livro Básico',
     icone: 'fa-solid fa-bolt',
     tipos: ['magia'],
+    frase: 'Distribui as setas entre os alvos por um botão no cartão da magia.',
     resumo:
       'Lança duas setas de energia que causam 1d4+1 pontos de dano de essência cada. '
       + 'Você pode lançar as setas em alvos diferentes ou concentrá-las num mesmo alvo. '
@@ -356,6 +372,7 @@ export const AUTOMACOES = {
     fonte: 'Livro Básico',
     icone: 'fa-solid fa-fire',
     tipos: ['magia'],
+    frase: 'Guarda a esfera flamejante embaixo da magia, na ficha, para rolar o dano de novo com um clique.',
     resumo:
       'Aprimoramento (+2 PM): muda a área para efeito de esfera flamejante com tamanho Médio e a '
       + 'duração para cena. Em vez do normal, cria uma esfera flamejante com 1,5m de diâmetro que '
@@ -401,6 +418,7 @@ export const AUTOMACOES = {
     fonte: 'Livro Básico e Heróis de Arton',
     icone: 'fa-solid fa-burst',
     tipos: ['poder'],
+    frase: 'Monta o golpe efeito por efeito e leva o custo já somado para a janela do ataque.',
     resumo:
       'Quando faz um ataque, você pode desferir seu Golpe Pessoal, uma técnica única, com '
       + 'efeitos determinados por você. Cada efeito tem um custo; a soma deles é o custo do '
@@ -422,6 +440,7 @@ export const AUTOMACOES = {
     tipos: ['poder'],
     // O −2 e o +5 do compêndio duplicariam os da automação
     apagarEfeitos: true,
+    frase: 'Dá +5 na Defesa e –2 nos ataques e tira os dois no início do próximo turno.',
     resumo:
       'Quando usa a ação agredir, você pode usar este poder. Se fizer isso, até seu próximo '
       + 'turno, sofre –2 em todos os testes de ataque, mas recebe +5 na Defesa. Pré-requisito: Int 1.',
@@ -430,6 +449,7 @@ export const AUTOMACOES = {
       + 'seu próximo turno, o –2 já vem marcado em todos os seus ataques (inclusive fora do seu turno). '
       + 'No início do seu próximo turno os dois somem sozinhos e o efeito volta a vir desmarcado.',
     usoSuspenso: {
+      texto: '–2 nos ataques e +5 na Defesa até o início do seu próximo turno.',
       alvos: { attack: true, power: true, spell: true },
       changes: () => [{ key: 'ataque', mode: 2, value: '-2', priority: 20 }],
       // Marcado num ataque: liga o bônus de Defesa e deixa o −2 marcado até o
@@ -448,6 +468,7 @@ export const AUTOMACOES = {
     icone: 'fa-solid fa-shuffle',
     tipos: ['poder'],
     apagarEfeitos: true,
+    frase: 'Soma +1 em ataque e dano a cada arma nova na sequência, por um botão no cartão do ataque.',
     resumo:
       'Você gasta 2 PM para iniciar uma sequência de movimentos inovadores. A cada vez que ataca '
       + 'com uma arma que ainda não usou nessa sequência, recebe +1 em testes de ataque e rolagens '
@@ -498,6 +519,7 @@ export const AUTOMACOES = {
     tipos: ['poder'],
     ordemDiario: 0,
     apagarEfeitos: true,
+    frase: 'Põe o dado extra no dano sempre que a presa marcada estiver na mira.',
     resumo:
       'Você pode gastar uma ação de movimento e 1 PM para analisar uma criatura em alcance '
       + 'curto. Até o fim da cena, você recebe +1d4 nas rolagens de dano contra essa criatura. '
@@ -521,6 +543,7 @@ export const AUTOMACOES = {
     icone: 'fa-solid fa-skull-crossbones',
     tipos: ['poder'],
     apagarEfeitos: true,
+    frase: 'Dobra os dados da Marca da Presa contra o tipo de criatura escolhido.',
     resumo:
       'Escolha um tipo de criatura (ou duas raças humanoides). Quando você usa a Marca da Presa '
       + 'contra uma criatura do tipo escolhido, dobra os dados de bônus no dano.',
@@ -528,6 +551,33 @@ export const AUTOMACOES = {
       'Basta ter o poder na ficha. Ao marcar uma presa, a janela da Marca da Presa pergunta se '
       + 'ela é do tipo deste poder; marcando, os dados da marca dobram contra ela.',
     marcador: 'inimigo'
+  },
+
+  'poder-da-amizade': {
+    categoria: 'concedidos',
+    nome: 'Poder da Amizade',
+    fonte: 'Guia de Deuses Menores',
+    icone: 'fa-solid fa-handshake',
+    tipos: ['poder'],
+    // O +2 e o –1 PM do compêndio duplicariam os da automação
+    apagarEfeitos: true,
+    frase: 'Dá +2 em perícias perto do melhor amigo e –1 PM no que o tiver como alvo.',
+    resumo:
+      'Escolha um personagem para ser seu melhor amigo. Em alcance médio dele e trocando olhares, '
+      + 'você recebe +2 em testes de perícia, e suas habilidades que o tenham como alvo custam –1 PM. '
+      + 'Se ele morrer, seus PM máximos diminuem em 1 por nível até o fim da aventura.',
+    comoUsar:
+      'Role o poder e escolha o amigo no cartão. Os dois bônus vêm marcados sozinhos na janela de uso '
+      + '(o +2 pela distância e pela visão, o –1 PM pela mira), e você liga e desliga quando quiser. O '
+      + 'cartão também troca de amigo e aplica a perda de PM se ele morrer.',
+    amizade: {
+      // Mesmas chaves do Espreitar: "roll" nas perícias, "ataque" nas armas.
+      alvos: { attack: true, skill: true, pericia: true },
+      changes: (bonus) => [
+        { key: 'roll', mode: 2, value: String(bonus), priority: 20 },
+        { key: 'ataque', mode: 2, value: String(bonus), priority: 20 }
+      ]
+    }
   },
 
   espreitar: {
@@ -592,6 +642,7 @@ export const AUTOMACOES = {
       'Ao mirar, marque o efeito na janela de rolagem do ataque à distância. No crítico, os '
       + 'dados da Marca da Presa são multiplicados junto com os da arma.',
     usoSuspenso: {
+      texto: 'Se você mirou, +2 no ataque e na margem de ameaça, e o crítico multiplica também os dados da Marca da Presa.',
       alvos: { attack: true },
       multiplicaMarca: true,
       changes: () => [
@@ -615,6 +666,7 @@ export const AUTOMACOES = {
       'Na primeira rodada, marque o efeito na janela de rolagem. Todos os dados de dano sobem '
       + 'dois passos antes do crítico, inclusive os da Marca da Presa; perda de PV não sobe.',
     usoSuspenso: {
+      texto: 'Na primeira rodada, +2 no ataque e todos os dados de dano sobem dois passos.',
       alvos: { attack: true, power: true, spell: true },
       passosDano: 2,
       changes: () => [{ key: 'ataque', mode: 2, value: '2', priority: 20 }]
@@ -828,6 +880,7 @@ function montarCombinacoes() {
     catalogo[id] = {
       ...base,
       nome: p.nome,
+      frase: p.automatiza.join(' '),
       resumo: p.resumo,
       comoUsar:
         `Custa ${p.custo} PM. Mire o oponente e marque este efeito na janela de rolagem. `

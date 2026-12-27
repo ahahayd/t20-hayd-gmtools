@@ -1024,7 +1024,7 @@ Hooks.once('init', () => {
     config: true,
     type: Boolean,
     default: true,
-    onChange: () => ui.controls?.render?.()
+    onChange: () => ui.controls?.render({ reset: true })
   });
   game.settings.register(MODULE_ID, SETTING_PRATOS, {
     scope: 'world', config: false, type: Array, default: [],

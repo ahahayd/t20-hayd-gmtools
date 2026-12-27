@@ -1,0 +1,46 @@
+/* Automações do grupo: a lista da aba Mestre e o aviso do Planejador de Níveis.
+   Usa os tokens de hayd-ui-base.css e o seletor de parceiros.css. */
+
+.t20g-varredura.t20g-ui .t20g-varredura-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20g-e3) var(--t20g-e4); }
+.t20g-varredura.t20g-ui .t20g-varredura-topo > p { flex: 1 1 260px; }
+.t20g-varredura.t20g-ui .t20g-varredura-lista { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--t20g-e4); padding-inline-end: var(--t20g-e2); }
+
+.t20g-varredura.t20g-ui .t20g-varredura-membro { flex: none; background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r3); overflow: hidden; }
+.t20g-varredura.t20g-ui .t20g-varredura-membro > header { display: flex; align-items: center; gap: var(--t20g-e3); min-height: 50px; padding: var(--t20g-e2) var(--t20g-e4); }
+.t20g-varredura.t20g-ui .t20g-varredura-membro > header > img { flex: none; width: 34px; height: 34px; border-radius: 50%; }
+.t20g-varredura.t20g-ui .t20g-varredura-membro > header > small { flex: none; color: var(--t20g-ink-3); font-size: 0.75rem; }
+.t20g-varredura.t20g-ui .t20g-varredura-membro > header > .t20g-btn { flex: none; margin-inline-start: auto; }
+.t20g-varredura.t20g-ui .t20g-varredura-nada { padding: 0 var(--t20g-e4) var(--t20g-e4); color: var(--t20g-ink-3); font-size: 0.75rem; }
+
+.t20g-varredura.t20g-ui .t20g-varredura-nome {
+  display: block; width: auto; max-width: 100%; height: auto; min-height: 0; padding: 0; margin: 0; background: none; border: 0; box-shadow: none;
+  color: var(--t20g-ink); font-size: 0.8125rem; font-weight: 600; line-height: 1.3; text-align: start;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+.t20g-varredura.t20g-ui .t20g-varredura-nome:hover:not(:disabled) { background: none; box-shadow: none; color: var(--t20g-accent-forte); }
+.t20g-varredura.t20g-ui header > .t20g-varredura-nome { min-width: 0; font-size: 0.9375rem; }
+
+.t20g-varredura.t20g-ui .t20g-varredura-membro ul { margin: 0; padding: 0; list-style: none; }
+.t20g-varredura.t20g-ui .t20g-varredura-membro li { display: flex; align-items: center; gap: var(--t20g-e3); min-height: 48px; margin: 0; padding: var(--t20g-e2) var(--t20g-e4); border-top: 1px solid var(--t20g-line); }
+.t20g-varredura.t20g-ui .t20g-varredura-membro li > img { flex: none; width: 32px; height: 32px; border-radius: var(--t20g-r1); }
+.t20g-varredura.t20g-ui .t20g-varredura-membro li.desligada > img { opacity: 0.55; }
+.t20g-varredura.t20g-ui .t20g-varredura-membro li > :is(.t20g-chip, .t20g-btn) { flex: none; }
+.t20g-varredura.t20g-ui .t20g-varredura-texto { flex: 1; min-width: 0; }
+.t20g-varredura.t20g-ui .t20g-varredura-texto > small { display: block; color: var(--t20g-ink-2); font-size: 0.75rem; line-height: 1.35; text-wrap: pretty; }
+
+/* Quantas faltam, no botão da aba Mestre */
+.thm-party-sheet .thm-gm-titulo > .t20g-chip { margin-inline-start: var(--t20g-e2); vertical-align: middle; }
+
+/* Uma pergunta só para os efeitos originais de vários poderes */
+.t20g-auto-dialogo .t20g-auto-poderes { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; margin-block: 6px; }
+.t20g-auto-dialogo .t20g-auto-poderes > label { display: grid; grid-template-columns: auto 26px 1fr; align-items: center; gap: 2px 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.t20g-auto-dialogo .t20g-auto-poderes input { margin: 0; }
+.t20g-auto-dialogo .t20g-auto-poderes img { width: 26px; height: 26px; border: 0; border-radius: 4px; object-fit: cover; }
+.t20g-auto-dialogo .t20g-auto-poderes ul { grid-column: 3; margin: 0; padding: 0; list-style: none; font-size: 0.75rem; }
+.t20g-auto-dialogo .t20g-auto-poderes li { margin: 0; }
+.t20g-auto-dialogo .t20g-auto-poderes li > i { font-size: 0.625rem; opacity: 0.6; }
+
+/* Aviso do Planejador de Níveis */
+.t20g-criacao.t20g-ui .t20g-nv-automacoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20g-e2) var(--t20g-e3); margin-bottom: var(--t20g-e4); padding: var(--t20g-e2) var(--t20g-e3); background: var(--t20g-s1); border: 1px solid var(--t20g-line); border-radius: var(--t20g-r2); font-size: 0.75rem; color: var(--t20g-ink-2); }
+.t20g-criacao.t20g-ui .t20g-nv-automacoes > i { color: var(--t20g-accent); }
+.t20g-criacao.t20g-ui .t20g-nv-automacoes > span { margin-inline-end: auto; }

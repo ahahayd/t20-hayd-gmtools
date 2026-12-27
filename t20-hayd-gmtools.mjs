@@ -8,6 +8,8 @@
 // listado em esmodules, para que novas versões carreguem sem reiniciar o servidor.
 import './scripts/ui-base.mjs';
 import './t20-hayd-automacoes.mjs';
+// Passagem do Foundry 13 para o 14: preparo, revisão e conversão do que chega no formato antigo.
+import './scripts/migracao/index.mjs';
 // Régua opcional para efeitos (ignora diagonais). Mesmo motivo do import acima.
 import './t20-hayd-regua.mjs';
 // Alt + roda do mouse muda o tamanho da área ao posicionar. Mesmo motivo do import acima.
@@ -46,6 +48,8 @@ import './t20-hayd-perigos.mjs';
 import './t20-hayd-recursos.mjs';
 // Cozinha: pratos especiais, melhorias e cartão para comer. Mesmo motivo acima.
 import './t20-hayd-culinaria.mjs';
+// Entre aventuras: a ação de cada personagem no mês. Depois da Cozinha, para o botão ficar ao lado.
+import './t20-hayd-entre-aventuras.mjs';
 // Penalidade de armadura na janela de perícias. Mesmo motivo acima.
 import './t20-hayd-penalidade.mjs';
 // Correção opcional do "Custo de Mana Total" do sistema. Mesmo motivo acima.
@@ -58,7 +62,9 @@ import './t20-hayd-mensagens-dano.mjs';
 import './t20-hayd-presets.mjs';
 import { IMPACTO_CHAVES, nivelDaConfiguracao, temEtiquetaDeImpacto } from './scripts/impacto.mjs';
 import { atalhoDeMenu } from './scripts/atalho-menu.mjs';
-import { ehV14, itemDeMenu } from './scripts/versao.mjs';
+import './scripts/chat-no-fim.mjs';
+import { protegerCondicoes } from './scripts/condicoes.mjs';
+import { ehV14, itemDeMenu, tokensDaCena } from './scripts/versao.mjs';
 // Preview de dano na janela de uso, com maximizar/minimizar. Mesmo motivo acima.
 import './t20-hayd-preview-dano.mjs';
 // Fontes da rolagem (de onde veio cada número). Mesmo motivo acima.
@@ -1330,7 +1336,7 @@ Hooks.once('init', () => {
       invalidarMetagame();
       rerenderizarChat();
       for (const actor of game.actors ?? []) reavaliarEfeitos(actor);
-      for (const token of canvas?.tokens?.placeables ?? []) {
+      for (const token of tokensDaCena()) {
         if (!token.document.actorLink) reavaliarEfeitos(token.actor);
       }
     }
@@ -1429,6 +1435,8 @@ Hooks.once('ready', async () => {
  * A solução é fazer monkey-patch no método para que seja no-op quando o
  * usuário não deve ver a fórmula.
  */
+Hooks.once('setup', () => protegerCondicoes());
+
 Hooks.once('setup', () => {
   const ChatMsgClass = CONFIG.ChatMessage?.documentClass;
   if (typeof ChatMsgClass?.prototype?._highlightCriticalSuccessFailure !== 'function') {

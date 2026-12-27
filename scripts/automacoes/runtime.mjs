@@ -2,6 +2,9 @@
 
 export const MODULE_ID = 't20-hayd-gmtools';
 
+/** Fichas rolando agora por um cartão ou uma aura: esse teste já sabe a que responde. */
+export const rolandoDoCartao = new Set();
+
 /**
  * Interruptor mestre. Na inicialização, antes do registro da configuração,
  * mantém o comportamento histórico habilitado.

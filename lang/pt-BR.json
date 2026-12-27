@@ -1,5 +1,148 @@
 {
   "T20HaydGMTools": {
+    "Migracao": {
+      "Titulo13": "Preparar para o Foundry 14",
+      "Titulo14": "Revisão da migração",
+      "Menu13Nome": "Preparar para o Foundry 14",
+      "Menu13Botao": "Preparar o mundo",
+      "Menu13Dica": "Use logo antes de migrar. Acerta os efeitos das fichas, para nenhum bônus contar em dobro ou voltar ligado, e guarda os números de todas para comparar depois.",
+      "Menu14Nome": "Revisão da migração",
+      "Menu14Botao": "Revisar as fichas",
+      "Menu14Dica": "Procura o que a passagem do Foundry 13 para o 14 deixou para trás: bônus em dobro, nomes trocados e tokens com efeitos no formato antigo.",
+      "Lendo": "Lendo as fichas…",
+      "Dica13": "No Foundry 14, o bônus de um poder vale direto do item, sem a cópia que fica na ficha. Isto acerta cada cópia com o item dela. Nenhum número muda agora.",
+      "Dica14": "O que a migração do sistema deixou para trás neste mundo.",
+      "DeItem": "{efeito} (de {item})",
+      "UmEfeito": "{n} efeito",
+      "NEfeitos": "{n} efeitos",
+      "Vinculos": {
+        "Nome": "Efeitos sem o vínculo certo",
+        "Dica": "Vieram de uma ficha copiada ou importada. Sem acertar, o bônus contaria duas vezes."
+      },
+      "Estados": {
+        "Nome": "Efeitos mudados na ficha",
+        "Dica": "Foram desligados ou editados na ficha. O item passa a ficar igual."
+      },
+      "Parados": {
+        "Nome": "Bônus que não contavam",
+        "Dica": "O item tem o efeito, mas a ficha não. Ele fica desligado no item para continuar assim."
+      },
+      "Linhas": {
+        "Nome": "Linhas que não apareciam",
+        "Dica": "O poder tem o efeito de uso, mas ele foi tirado da ficha. Sem isto, a linha voltaria à janela de ataque ou de magia."
+      },
+      "Dobrados": {
+        "Nome": "Bônus em dobro",
+        "Dica": "O efeito vale do item e também de uma cópia que sobrou na ficha. A cópia sai."
+      },
+      "Alvos": {
+        "Nome": "Condições que caíam em quem ataca",
+        "Dica": "A arma causa Sangrando, Vulnerável ou outra condição no alvo, e no Foundry 14 ela também ia para quem empunha. Volta a sair só pelo cartão do ataque."
+      },
+      "Nomes": {
+        "Nome": "Nomes trocados",
+        "Dica": "Poderes que ficaram com o nome da criatura na janela de uso. Voltam ao nome deles."
+      },
+      "Antigos": {
+        "Nome": "Efeitos no formato antigo",
+        "Dica": "Não aparecem na janela de uso nem acabam no fim da cena. São convertidos."
+      },
+      "Guardados": {
+        "Nome": "Itens guardados com bônus ligado",
+        "Dica": "O item não está em uso, mas o bônus conta. Fica como está: confira se é isso mesmo."
+      },
+      "Prazos": {
+        "Nome": "Bônus ligados que têm prazo",
+        "Dica": "No Foundry 14 eles acabam sozinhos quando o prazo vence. Clique no que deve ficar ligado de vez para tirar o prazo dele.",
+        "Tirar": "Tirar o prazo: fica ligado até alguém desligar"
+      },
+      "Areas": {
+        "Nome": "Áreas de magia esquecidas nas cenas",
+        "Dica": "No Foundry 14 cada uma vira uma região que fica sempre à vista. Apague as que não servem mais. Clique no nome da cena para abrir o mapa.",
+        "Dica14": "Vieram do Foundry 13 e agora são regiões que ficam sempre à vista. Apague as que não servem mais. Clique no nome da cena para abrir o mapa.",
+        "Circulo": "{n} círculo",
+        "Circulos": "{n} círculos",
+        "Cone": "{n} cone",
+        "Cones": "{n} cones",
+        "Quadrado": "{n} quadrado",
+        "Quadrados": "{n} quadrados",
+        "Linha": "{n} linha",
+        "Linhas": "{n} linhas",
+        "Apagar": "Apagar",
+        "Cancelar": "Cancelar",
+        "ApagarTodas": "Apagar as {n} áreas",
+        "Confirmar": "Apagar as {n} áreas de magia de {cenas} cenas? Isso não dá para desfazer."
+      },
+      "PrazoCena": "até o fim da cena",
+      "UmaRodada": "{n} rodada",
+      "NRodadas": "{n} rodadas",
+      "UmDia": "{n} dia",
+      "NDias": "{n} dias",
+      "UmaHora": "{n} hora",
+      "NHoras": "{n} horas",
+      "UmMinuto": "{n} minuto",
+      "NMinutos": "{n} minutos",
+      "Preparar": "Preparar e guardar os números",
+      "Arrumar": "Arrumar tudo",
+      "Pronto": "Pronto",
+      "Gravando": "Arrumando {n} de {total}…",
+      "Nada13": "As fichas já estão prontas. Falta só guardar os números.",
+      "Nada14": "Nenhuma ficha precisa de conserto.",
+      "Feito13": "Mundo preparado. Agora:",
+      "Feito14": "Fichas arrumadas.",
+      "Passo1": "Feche o mundo e faça uma cópia de segurança dele.",
+      "Passo2": "Atualize o Foundry e o Tormenta20 e abra o mundo.",
+      "Passo3": "Espere a migração do sistema chegar a 100%. Ela pode levar alguns minutos parada em 10%.",
+      "Passo4": "Ligue de novo os módulos. A revisão abre sozinha e mostra as fichas que mudaram.",
+      "SemFoto": "Não há números guardados do Foundry 13, então não dá para comparar as fichas.",
+      "FotoDepois": "Os números do Foundry 13 estão guardados. Depois de arrumar, as fichas que mudaram aparecem aqui.",
+      "TudoIgual": "As {n} fichas têm os mesmos números de antes.",
+      "UmaMudou": "{n} ficha mudou de número",
+      "NMudaram": "{n} fichas mudaram de número",
+      "MudouDica": "Antes, no Foundry 13, e agora. Um efeito com prazo que estava ligado acaba na passagem, e uma cópia repetida deixa de contar duas vezes.",
+      "SoAntes": "Só contava antes: {efeitos}",
+      "SoAgora": "Só conta agora: {efeitos}",
+      "EMais": "e mais {n}",
+      "Falhas": "Não deu para arrumar: {nomes}. Tente de novo pelas configurações do módulo.",
+      "PreparoMexeu": "Estas fichas mudaram de número durante o preparo. Confira: {nomes}.",
+      "Resistencia": "Redução de {tipo}",
+      "Numero": {
+        "defesa": "Defesa",
+        "pv": "PV",
+        "pm": "PM",
+        "cd": "CD"
+      }
+    },
+    "Varredura": {
+      "TituloDe": "Automações: {nome}",
+      "Todas": "Todas",
+      "Faltam": "Faltam ({n})",
+      "Dica": "Poderes e magias das fichas que o GMTools sabe automatizar.",
+      "Desativadas": "As automações estão desligadas nas configurações do módulo.",
+      "SemMembros": "Coloque personagens na pasta do grupo e eles aparecem aqui.",
+      "SemPoderes": "Nada na ficha tem automação disponível.",
+      "NadaFaltando": "Nada por ligar.",
+      "Contagem": "{ligadas} de {total} ligadas",
+      "Ligada": "Ligada",
+      "Desligada": "Desligada",
+      "FaltaEscolher": "Falta escolher",
+      "Ligar": "Ligar",
+      "LigarUma": "Ligar a que falta",
+      "LigarTodas": "Ligar todas ({n})",
+      "Montar": "Montar golpe",
+      "Trocar": "Trocar ou desligar a automação",
+      "Repetido": "Repetido",
+      "RepetidoDica": "Este poder aparece mais de uma vez na ficha. Ligar os dois pode somar o bônus em dobro, então o Ligar todas pula este.",
+      "Originais": "Efeitos originais",
+      "OriginaisDica": "Efeitos que vieram com o poder e ainda estão na ficha: {n}. Eles podem repetir o que a automação faz. Clique para rever.",
+      "Ligadas": "{n} automações ligadas.",
+      "Falhou": "Não deu para ligar a automação de {nome}. Veja o console (F12).",
+      "ApagarVarios": "As automações já fazem o que estes efeitos originais faziam. Desmarque o poder que deve ficar com os dele:",
+      "NivelUm": "Um poder que você ganhou ao subir de nível tem automação:",
+      "NivelVarios": "Poderes que você ganhou ao subir de nível têm automação:",
+      "NivelLigar": "Ligar a automação de {nome}",
+      "NivelDispensar": "Dispensar o aviso"
+    },
     "Parc": {
       "Titulo": "Parceiros",
       "TituloDe": "Parceiros: {nome}",
@@ -733,8 +876,8 @@
     "RecursoRolarCartao": "Rolar extração",
     "RecursoCartaoDica": "Sobrevivência é o padrão; troque a perícia se o Mestre aceitar outra (Ofício, por exemplo). Leva uma hora; na falha, o recurso estraga.",
     "RecursoCartaoAguardando": "aguardando {nome} (ou o Mestre) rolar",
-    "RecursoCartaoSucesso": "extraiu {quantidade}x {recurso}",
-    "RecursoCartaoFalha": "{recurso} estragou",
+    "RecursoCartaoSucesso": "Extraiu {quantidade}x {recurso}",
+    "RecursoCartaoFalha": "Falhou: o recurso estragou",
     "RecursoSemPersonagem": "Nenhum personagem de jogador para extrair o recurso.",
     "RecursoNomeItem": "{recurso} de {criatura}",
     "RecursoFalhou": "{nome} tirou {total} contra CD {cd} e estragou {recurso}.",
@@ -752,6 +895,7 @@
     "SettingCulinariaHint": "Botão Cozinha nos controles de token, para todos: prepare pratos e poste no chat com o botão Comer.",
     "SettingCulinariaAvancadaName": "Culinária Avançada (Heróis de Arton)",
     "SettingCulinariaAvancadaHint": "Libera os pratos e o Tempero especial da regra opcional (HdA p. 306), com ingredientes e CDs próprias.",
+    "EntreAventuras": "Entre aventuras",
     "CozinhaTitulo": "Cozinha",
     "CozinhaCardapio": "Cardápio",
     "CozinhaReceita": "Receita",
@@ -1088,7 +1232,7 @@
     "DistAlvoN": "Alvo {n}",
     "DistNotaBonus": "Pela regra da magia, bônus fixos de dano (como Arcano de Batalha) valem para apenas uma seta — mantenha cada um em um único alvo.",
     "DistConfirmar": "Distribuir",
-    "DistFlavor": "{magia} — Alvo {alvo} ({setas} {nome})",
+    "DistFlavor": "{magia} — {alvo} ({setas} {nome})",
     "DistPronto": "Dano distribuído em {alvos} alvo(s). Selecione o token de cada alvo e aplique o dano pelo cartão correspondente.",
     "CombContagem": "Combinações",
     "CombVs": " vs {alvo}",
@@ -1415,6 +1559,37 @@
     "DiarioCatCacador": "Caçador",
     "DiarioCatLutador": "Lutador",
     "DiarioCatCombate": "Poderes de Combate",
+    "DiarioCatConcedidos": "Poderes concedidos",
+    "Amizade": {
+      "MelhorAmigo": "Melhor amigo",
+      "Ninguem": "Ninguém",
+      "Sumiu": "personagem apagado",
+      "SemGrupo": "Nenhum outro personagem no grupo.",
+      "Trocar": "Trocar de melhor amigo",
+      "TrocarLuto": "Escolher outro melhor amigo (encerra o luto)",
+      "Morreu": "Ele morreu: –{n} PM máximos até o fim da aventura",
+      "ConfirmarLuto": "<b>{amigo}</b> morreu? Seus PM máximos diminuem em <b>{n}</b> até o fim da aventura.",
+      "Luto": "Luto: –{n} PM máximos",
+      "FimLuto": "Encerrar",
+      "FimLutoDica": "Devolve os PM máximos: fim da aventura, ou ele voltou à vida",
+      "EfeitoVinculo": "{poder}: +2 perto de {amigo}",
+      "EfeitoCusto": "{poder}: {amigo} como alvo",
+      "EfeitoLuto": "{poder}: luto",
+      "DescricaoVinculo": "+{bonus} em testes de perícia perto de {amigo}.",
+      "DescricaoCusto": "–1 PM com {amigo} como alvo.",
+      "Chave": {
+        "vinculo": "+2 em perícias",
+        "custo": "–1 PM"
+      },
+      "Ligar": {
+        "vinculo": "Desligado. Liga sozinho em alcance médio e à vista do amigo; clique para ligar agora",
+        "custo": "Desligado. Liga sozinho com o amigo na mira; clique para ligar agora"
+      },
+      "Desligar": {
+        "vinculo": "Ligado. Clique para desligar até a situação mudar",
+        "custo": "Ligado. Clique para desligar até a mira mudar"
+      }
+    },
     "DiarioCatArcanista": "Arcanista",
     "DiarioCatMagia": "Magias",
     "DiarioCatGuerreiro": "Guerreiro",
@@ -1801,6 +1976,9 @@
   "THM.EncounterCalcWhichParty": "Para qual grupo é o encontro?",
   "THM.EncounterCalcOpen": "Abrir",
   "THM.EncounterBuildOff": "Os compêndios não têm criaturas nos NDs exatos desta estrutura: o encontro ficou ND {nd} (alvo {alvo}). Role de novo ou ajuste à mão.",
+  "THM.AutomationsTitle": "Automações do grupo",
+  "THM.AutomationsDesc": "Veja o que cada personagem pode automatizar e ligue tudo de uma vez.",
+  "THM.AutomationsPending": "Automações que ainda dá para ligar",
   "THM.PartnersTitle": "Gerenciar parceiros",
   "THM.PartnersDesc": "Arraste parceiros de um personagem para outro, ou da sua reserva para a mesa.",
   "THM.PartnerWith": "com {nome}",

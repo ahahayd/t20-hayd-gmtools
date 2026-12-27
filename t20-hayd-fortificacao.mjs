@@ -14,6 +14,7 @@
 
 import { FLAG_FORTIFICACAO, fortificacaoTotal } from './scripts/fortificacao.mjs';
 import { estadoDoAtaque } from './scripts/ataque.mjs';
+import { depoisDo3D } from './scripts/dados-3d.mjs';
 import { postarAviso } from './t20-hayd-chances.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
@@ -81,7 +82,9 @@ async function avisarFortificacao(message, alvos) {
 // Só no cliente de quem atacou: é ele quem tem os alvos marcados.
 Hooks.on('createChatMessage', async (message, _opcoes, userId) => {
   if (userId !== game.user.id || !game.user.targets.size) return;
-  await avisarFortificacao(message, [...game.user.targets].map((alvo) => alvo.document));
+  const alvos = [...game.user.targets].map((alvo) => alvo.document);
+  await depoisDo3D(message);
+  await avisarFortificacao(message, alvos);
 });
 
 // Rolagem refeita que virou crítico: avisa com os alvos guardados no ataque.

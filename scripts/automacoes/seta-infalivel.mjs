@@ -1,6 +1,13 @@
 import { definicaoDe } from './estado.mjs';
+import { MODULE_ID } from './runtime.mjs';
 
 const { DialogV2 } = foundry.applications.api;
+
+/** "essencia" → "Essência". */
+function rotuloDoTipo(tipo) {
+  const rotulo = globalThis.CONFIG?.T20?.damageTypes?.[tipo];
+  return rotulo ? game.i18n.localize(rotulo) : tipo || 'sem tipo';
+}
 
 export function analisarDano(message) {
   const roll = message.rolls?.find((r) => r.options?.type === 'damage') ?? message.rolls?.[0];
@@ -53,7 +60,7 @@ export function analisarDano(message) {
       if (!n) return;
       extras.push({
         rotulo: `Bônus ${n}d${o.termo.faces}`,
-        detalhe: tipo || 'sem tipo',
+        detalhe: rotuloDoTipo(tipo),
         dados: { quantidade: n, faces: o.termo.faces, sinal: o.sinal },
         tipo
       });
@@ -62,7 +69,7 @@ export function analisarDano(message) {
       if (!valor) return;
       extras.push({
         rotulo: `Bônus ${valor > 0 ? '+' : ''}${valor}`,
-        detalhe: tipo || 'sem tipo',
+        detalhe: rotuloDoTipo(tipo),
         valor,
         tipo
       });
@@ -104,7 +111,7 @@ export function montarEntradas(analise, numSetas, def) {
   if (sobrando > 0) {
     bonus.push({
       rotulo: `Bônus ${sobrando}d${base.faces}`,
-      detalhe: base.tipo || 'sem tipo',
+      detalhe: rotuloDoTipo(base.tipo),
       dados: { quantidade: sobrando, faces: base.faces, sinal: base.sinal },
       tipo: base.tipo
     });
@@ -115,7 +122,7 @@ export function montarEntradas(analise, numSetas, def) {
   if (resto) {
     bonus.push({
       rotulo: `Bônus ${resto > 0 ? '+' : ''}${resto}`,
-      detalhe: base.tipo || 'sem tipo',
+      detalhe: rotuloDoTipo(base.tipo),
       valor: resto,
       tipo: base.tipo
     });
@@ -138,9 +145,19 @@ export function formulaDaEntrada(entrada) {
   return partes;
 }
 
+/** Quem estava na mira quando a magia foi lançada, na ordem da mira. */
+export function alvosDaMagia(message) {
+  const marca = message?.getFlag?.(MODULE_ID, 'alvosDaRolagem');
+  const cena = game.scenes?.get(marca?.cena);
+  return (marca?.tokens ?? []).map((id) => cena?.tokens.get(id)).filter((t) => t?.name)
+    .map((t) => ({ id: t.id, nome: t.name, cena: cena.id }));
+}
+
 /** Diálogo de distribuição: cada seta e cada bônus vai para um alvo. */
 export async function abrirDistribuicao(item, message) {
   const def = definicaoDe(item);
+  const mirados = alvosDaMagia(message);
+  const nomeDoAlvo = (n) => mirados[n - 1]?.nome ?? game.i18n.format('T20HaydGMTools.DistAlvoN', { n });
   const analise = analisarDano(message);
   if (!analise) {
     return ui.notifications.warn(game.i18n.localize('T20HaydGMTools.DistSemDano'));
@@ -158,7 +175,7 @@ export async function abrirDistribuicao(item, message) {
       </div>
       <div class="form-group">
         <label>${game.i18n.localize('T20HaydGMTools.DistQtdAlvos')}</label>
-        <input type="number" name="alvos" min="1" max="${maxSetas}" value="1" step="1" />
+        <input type="number" name="alvos" min="1" max="${maxSetas}" value="${Math.min(Math.max(mirados.length, 1), maxSetas)}" step="1" />
       </div>
       <table class="t20g-dist-tabela">
         <thead><tr>
@@ -215,7 +232,7 @@ export async function abrirDistribuicao(item, message) {
         const { setas, bonus } = montarEntradas(analise, numSetas, def);
 
         const opcoes = Array.from({ length: numAlvos }, (_, i) =>
-          `<option value="${i + 1}">${game.i18n.format('T20HaydGMTools.DistAlvoN', { n: i + 1 })}</option>`
+          `<option value="${i + 1}">${foundry.utils.escapeHTML(nomeDoAlvo(i + 1))}</option>`
         ).join('');
 
         const linhas = (grupo, entradas) =>
@@ -242,14 +259,15 @@ export async function abrirDistribuicao(item, message) {
           acumular('s', setas);
           acumular('b', bonus);
           rodape.innerHTML = [...resumo.keys()].sort((a, b) => a - b)
-            .map((alvo) => `<b>${game.i18n.format('T20HaydGMTools.DistAlvoN', { n: alvo })}:</b> `
+            .map((alvo) => `<b>${foundry.utils.escapeHTML(nomeDoAlvo(alvo))}:</b> `
               + resumo.get(alvo).join(' + '))
             .join('<br>');
         };
 
-        // Restaura escolhas anteriores (padrão: alvo 1)
+        // Restaura escolhas anteriores (padrão: uma seta para cada alvo, em roda; bônus no primeiro)
         for (const select of corpo.querySelectorAll('.t20g-dist-alvo')) {
-          const anterior = escolhas.get(select.dataset.chave) ?? 1;
+          const [grupo, i] = select.name.split('.');
+          const anterior = escolhas.get(select.dataset.chave) ?? (grupo === 's' ? (Number(i) % numAlvos) + 1 : 1);
           select.value = String(Math.min(anterior, numAlvos));
           select.addEventListener('change', () => {
             escolhas.set(select.dataset.chave, Number(select.value) || 1);
@@ -271,7 +289,7 @@ export async function abrirDistribuicao(item, message) {
 
   if (!resultado) return;
   const entradas = montarEntradas(analise, resultado.numSetas, def);
-  await postarDanoPorAlvo(item, entradas, resultado);
+  await postarDanoPorAlvo(item, entradas, resultado, mirados);
 }
 
 /**
@@ -281,7 +299,7 @@ export async function abrirDistribuicao(item, message) {
  * a rolagem original da magia serve só para saber quantos dados e quais bônus
  * existem, nunca os valores.
  */
-async function postarDanoPorAlvo(item, { setas: projeteis, bonus }, escolhas) {
+async function postarDanoPorAlvo(item, { setas: projeteis, bonus }, escolhas, mirados) {
   const def = definicaoDe(item);
   const ator = item.actor;
   const porAlvo = new Map(); // alvo → { partes: string[], setas: number }
@@ -307,17 +325,21 @@ async function postarDanoPorAlvo(item, { setas: projeteis, bonus }, escolhas) {
       acc ? (p.startsWith('-') ? `${acc} - ${p.slice(1)}` : `${acc} + ${p}`) : p, '');
 
     const roll = await new Roll(formula).evaluate();
+    const quem = mirados[alvo - 1];
     await roll.toMessage({
       speaker,
+      ...(quem ? { flags: { [MODULE_ID]: { alvosDaRolagem: { cena: quem.cena, tokens: [quem.id] } } } } : {}),
       flavor: game.i18n.format('T20HaydGMTools.DistFlavor', {
         magia: item.name,
-        alvo,
+        alvo: quem?.nome ?? game.i18n.format('T20HaydGMTools.DistAlvoN', { n: alvo }),
         setas,
         nome: setas === 1 ? def.distribuicao.nomeProjetil.toLowerCase() : def.distribuicao.nomeProjetilPlural
       })
     });
   }
 
+  // Com a mira, cada cartão já nasce com o seu alvo: não há o que explicar.
+  if (alvosOrdenados.every((alvo) => mirados[alvo - 1])) return;
   ui.notifications.info(
     game.i18n.format('T20HaydGMTools.DistPronto', { alvos: alvosOrdenados.length })
   );

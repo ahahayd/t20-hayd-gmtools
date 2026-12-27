@@ -16,6 +16,7 @@
 import { ID_EFEITO_FLANCO } from './scripts/flanco.mjs';
 import { ID_EFEITO_ELEVADA, ID_EFEITO_INVESTIDA } from './scripts/situacionais.mjs';
 import { idsOcultos } from './scripts/janela-uso-ocultar.mjs';
+import { arrumarLinhasDeUso } from './scripts/linhas-de-uso.mjs';
 
 const t = (chave) => game.i18n.localize(`T20HaydGMTools.${chave}`);
 
@@ -63,6 +64,8 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   const lista = form?.querySelector?.('.aprimoramentos-list');
   if (!lista) return;
   ordenarTopo(lista);
+  const efeitos = new Map((item?.applicableOnUseEffects ?? item?.validOnUseEffects ?? []).map((ef) => [ef.id, ef]));
+  arrumarLinhasDeUso(lista, item, efeitos);
   // Linhas que o jogador escondeu (Gerenciar automações): somem e não se aplicam.
   for (const id of idsOcultos(item?.actor)) {
     const linha = lista.querySelector(`input[name="aprs.${id}.aplica"]`)?.closest('li');
@@ -75,7 +78,6 @@ Hooks.on('renderAbilityUseDialog', (app, html) => {
   const rotulo = { arma: 'CategoriaMelhorias', magia: 'CategoriaAprimoramentos' }[item?.type];
   if (!rotulo || lista.querySelector('.t20g-categoria')) return;
 
-  const efeitos = new Map((item.applicableOnUseEffects ?? item.validOnUseEffects ?? []).map((ef) => [ef.id, ef]));
   const melhorias = [];
   const outros = [];
   for (const linha of lista.children) {

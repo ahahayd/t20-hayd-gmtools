@@ -22,7 +22,8 @@ import {
 } from './scripts/criticos.mjs';
 import { estadoDoAtaque } from './scripts/ataque.mjs';
 import { garantirLista, montarLinhaVirtual, registrarEfeitoVirtual } from './t20-hayd-manobra.mjs';
-import { paraOSistema } from './scripts/versao.mjs';
+import { depoisDo3D } from './scripts/dados-3d.mjs';
+import { efeitosDoUso, ehV14, mudancasDe, opcaoDeModo, paraOSistema, usoNaMensagem } from './scripts/versao.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const FLAG = 'criticos';
@@ -43,11 +44,16 @@ async function criarMensagemSeguinte(ataque, dados) {
 
 const mensagemSeguinte = (ataque) => game.messages.find((m) => m.getFlag(MODULE_ID, FLAG_DE) === ataque.id);
 
-// Quem atacou cria a mensagem seguinte assim que o ataque aparece.
+// Quem atacou cria a mensagem seguinte assim que o resultado do ataque aparece.
 Hooks.on('createChatMessage', async (message, _opcoes, userId) => {
   if (userId !== game.user.id) return;
   const dados = message.getFlag?.(MODULE_ID, FLAG_PENDENTE);
-  if (dados) await criarMensagemSeguinte(message, dados);
+  if (!dados) return;
+  const total = estadoDoAtaque(message)?.rolagem.total;
+  await depoisDo3D(message);
+  // Rolagem refeita nesse meio-tempo: o gancho de atualização, abaixo, já cuidou dela.
+  if (!game.messages.has(message.id) || mensagemSeguinte(message) || estadoDoAtaque(message)?.rolagem.total !== total) return;
+  await criarMensagemSeguinte(message, dados);
 });
 const ID_MEMBRO = 't20gMiradoMembro';
 const ID_CABECA = 't20gMiradoCabeca';
@@ -167,11 +173,10 @@ function multiplicadorDoItem(message) {
   // Efeitos de uso aplicados no ataque (ex.: aprimoramento Maciço, +1 no multiplicador).
   const usados = message.flags?.tormenta20?.onUseEffects ?? [];
   if (!item || !usados.length) return mult;
-  for (const ef of [...(item.effects ?? []), ...(ator.effects ?? [])]) {
-    const changes = (ef.changes ?? []).filter((ch) => ch.key === 'criticoX');
+  for (const ef of efeitosDoUso(item)) {
+    const changes = mudancasDe(ef).filter((ch) => ch.key === 'criticoX');
     if (!changes.length) continue;
-    const nomes = [`${item.name} - ${ef.name}`, ef.name, ef.sourceName];
-    const uso = usados.find((u) => nomes.includes(u.description));
+    const uso = usoNaMensagem(usados, ef, item);
     if (!uso) continue;
     const qtd = Number(uso.qty) || 1;
     for (const ch of changes) {
@@ -339,7 +344,7 @@ async function sortearEPostar(tabela, rolagem, message) {
   await tabela.toMessage(resultados, {
     roll: rolagem,
     messageData: { speaker: message.speaker },
-    messageOptions: { rollMode: modoDaMensagem(message) }
+    messageOptions: opcaoDeModo(modoDaMensagem(message))
   });
   return true;
 }
@@ -364,7 +369,7 @@ async function rolarFalha(message) {
     await rolagem.toMessage({
       speaker: message.speaker,
       flavor: `${t('FalhaCriticaTitulo', { d100: rolagem.total })} ${t('FalhaCriticaReferencia')}`
-    }, { rollMode: modoDaMensagem(message) });
+    }, opcaoDeModo(modoDaMensagem(message)));
   }
   await message.setFlag(MODULE_ID, FLAG, { ...dados, falha: { d100: rolagem.total, rolagem: rolagem.toJSON(), pendente } });
 }
@@ -416,6 +421,8 @@ async function rodadasDe(valor) {
 
 /** Duração em rodadas, contando a partir da rodada atual do combate. */
 function duracao(rodadas) {
+  // No v14 o começo é marcado pelo próprio Foundry quando o efeito nasce.
+  if (ehV14()) return { value: rodadas, units: 'rounds', expiry: 'turnStart' };
   return { rounds: rodadas, startRound: game.combat?.round ?? null, startTurn: game.combat?.turn ?? null, combat: game.combat?.id ?? null };
 }
 
@@ -426,7 +433,10 @@ async function aplicarStatus(ator, id, rodadasBrutas) {
   const rodadas = await rodadasDe(rodadasBrutas);
   if (ator.statuses?.has(id)) return nome;
   const efeito = await ator.toggleStatusEffect(id, { active: true });
-  if (rodadas && efeito?.update) await efeito.update({ duration: duracao(rodadas) });
+  if (rodadas && efeito?.update) {
+    // No v13 toda condição vem marcada como "da cena", e a marca escondia as rodadas.
+    await efeito.update({ duration: duracao(rodadas), ...(ehV14() ? {} : { 'flags.tormenta20.durationScene': false }) });
+  }
   return rodadas ? `${nome} (${rodadas} ${t('CriticoRodadas')})` : nome;
 }
 

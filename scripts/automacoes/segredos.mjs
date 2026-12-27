@@ -13,7 +13,7 @@
 import { MODULE_ID } from './runtime.mjs';
 
 /** Tipos de ator considerados "do Mestre" pelo recurso de metagame. */
-const TIPOS_COM_SEGREDO = new Set(['npc', 'hazard', 'simple']);
+const TIPOS_COM_SEGREDO = new Set(['npc', 'hazard', 'simple', 't20-hayd-loja.mercador']);
 
 /** Flag no ator: o Mestre forçou esconder/mostrar os segredos da criatura. */
 const FLAG_ATOR_OCULTAR = 'ocultarSegredos';
@@ -37,6 +37,12 @@ function opcoes() {
   } catch {
     return { ativo: true, efeitos: true };
   }
+}
+
+/** Criatura do Mestre que eu não observo, sendo eu um usuário restrito. */
+export function temSegredoParaMim(ator) {
+  if (!ator || !TIPOS_COM_SEGREDO.has(ator.type) || !usuarioRestrito()) return false;
+  return !(ator.getUserLevel?.(game.user) >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER);
 }
 
 /**

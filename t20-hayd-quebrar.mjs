@@ -32,7 +32,9 @@ function ativo() {
 }
 
 /** Cartão de Quebrar que contém esta rolagem (a mesma instância ou a mesma fórmula e total). */
-function cartaoDeQuebrar(rolagem) {
+function cartaoDeQuebrar(aplicada) {
+  // Quem ajusta o dano antes de aplicar manda uma cópia que aponta para a rolagem do cartão.
+  const rolagem = aplicada?.original ?? aplicada;
   if (!rolagem) return null;
   const recentes = game.messages.contents.slice(-80).reverse();
   for (const mensagem of recentes) {
@@ -201,8 +203,9 @@ Hooks.once('setup', () => {
     const dano = Math.floor((Number(roll.total) || 0) * multiplier);
     const escolha = await escolherItem(this, dano);
     if (escolha === 'personagem') return original.call(this, roll, multiplier, ...resto);
-    if (!escolha?.item) return null;
-    return aplicarNoItem(this, escolha, dano);
+    if (!escolha?.item) return { t20gQuebrar: 'cancelado' };
+    await aplicarNoItem(this, escolha, dano);
+    return { t20gQuebrar: 'item' };
   };
   proto._t20gQuebrar = true;
 });

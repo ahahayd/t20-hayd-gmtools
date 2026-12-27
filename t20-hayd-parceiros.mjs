@@ -78,8 +78,7 @@ for (const evento of ['createItem', 'updateItem', 'deleteItem']) {
 const fecharCena = () => { if (souMestreAtivo()) encerrarCena().catch(registrarErro('encerrar a cena dos parceiros')); };
 
 Hooks.on('createChatMessage', (mensagem) => {
-  const conteudo = String(mensagem?.content ?? '');
-  if (ehMensagemDeCenaEncerrada(mensagem) || conteudo.includes('scene-ended')) fecharCena();
+  if (ehMensagemDeCenaEncerrada(mensagem)) fecharCena();
 });
 
 Hooks.once('setup', () => {

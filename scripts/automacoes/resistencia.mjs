@@ -32,6 +32,18 @@ export function testesCitados(txt) {
   return TESTES_RESISTENCIA.filter(({ regex }) => regex.test(texto));
 }
 
+/**
+ * Quem testa ao clicar no botão do cartão: os selecionados. Quem usou a habilidade costuma continuar
+ * selecionado, e não resiste à própria magia: com só ele (ou ninguém), valem os alvos gravados no cartão.
+ * @param {{ selecionados: object[], autor: object|null, doCartao: object[] }} args tokens, com `actor`
+ * @returns {object[]|null} os tokens do cartão, ou null para seguir com a seleção
+ */
+export function alvosNoLugarDaSelecao({ selecionados, autor, doCartao }) {
+  const soQuemUsou = selecionados.every((t) => t.actor === autor);
+  if (!soQuemUsou || !doCartao.length || doCartao.some((t) => t.actor === autor)) return null;
+  return doCartao;
+}
+
 /** O total da rolagem bate a CD da habilidade? */
 export function passouNoTeste(total, cd) {
   return (Number(total) || 0) >= (Number(cd) || 0);

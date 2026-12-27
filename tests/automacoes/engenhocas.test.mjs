@@ -208,8 +208,10 @@ test('a marca de "conjuração falhou" só aparece no cartão quando a engenhoca
   assert.match(fonte, /if \(!message\?\.id \|\| message\.getFlag\(MODULE_ID, FLAG_CONJURACAO_FALHOU\)\) return;/);
   assert.match(fonte, /if \(!message\?\.id \|\| !message\.getFlag\(MODULE_ID, FLAG_CONJURACAO_FALHOU\)\) return;/);
   // Chamado só quando a magia FOI conjurada E o teste falhou — não em toda
-  // falha (às vezes o sistema nem chega a criar o cartão da magia).
-  assert.match(fonte, /if \(conjurada && registro\.resultado === 'falha'\) \{/);
+  // falha (às vezes o sistema nem chega a criar o cartão da magia), nem quando
+  // o Supressor de Segurança impediu o enguiço.
+  assert.match(fonte, /if \(conjurada && registro\.resultado === 'falha' && !registro\.supressorAplicado\) \{/);
+  assert.match(fonte, /if \(mensagemMagia && !usarSupressor\) \{/);
 });
 
 test('o cartão de resultado oferece só o botão oposto ao resultado atual', () => {
@@ -392,4 +394,11 @@ test('gravar estado e atualizar a mensagem não chamam .update()/.setFlag() sem 
   // mensagem sem `.id` vira o erro nativo "You must provide an _id...".
   assert.match(fonte, /if \(!real\?\.id\) \{/);
   assert.match(fonte, /if \(!message\?\.id\) return;/);
+});
+
+test('os envoltórios saem do CONFIG: `game.tormenta20.entities` não existe no Tormenta20 1.6', () => {
+  const fonte = readFileSync(new URL('../../scripts/automacoes/engenhocas/index.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(fonte.replace(/\/\/.*$/gm, ''), /tormenta20\??\.entities/);
+  assert.match(fonte, /const ItemT20 = CONFIG\.Item\?\.documentClass/);
+  assert.match(fonte, /const ActorT20 = CONFIG\.Actor\?\.documentClass/);
 });

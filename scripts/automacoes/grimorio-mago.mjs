@@ -58,13 +58,16 @@ function configDoPoder(poder) {
   return { ajuste: Math.trunc(Number(f.ajuste)) || 0, novasDeMago: f.novasDeMago !== false };
 }
 
+/** Engenhoca é um item do tipo magia, mas não vai para o grimório nem se memoriza. */
+const ehEngenhoca = (magia) => magia?.system?.tipo === 'eng';
+
 export function estadoDaMagia(magia) {
   const f = magia?.getFlag?.(MODULE_ID, FLAG) ?? {};
-  const mago = f.mago !== false;
+  const mago = f.mago !== false && !ehEngenhoca(magia);
   return { mago, preparada: mago && !!magia?.system?.preparada };
 }
 
-const magiasDe = (ator) => (ator?.items ?? []).filter((i) => i.type === 'magia');
+const magiasDe = (ator) => (ator?.items ?? []).filter((i) => i.type === 'magia' && !ehEngenhoca(i));
 
 /** Contagem que a janela, a ficha e o cartão do poder mostram. */
 export function resumo(ator) {
@@ -208,7 +211,8 @@ export function injetarNaFichaDoSistema(app, html) {
  */
 export function marcarMagiaNaoPreparada(message) {
   const conteudo = String(message?._source?.content ?? '');
-  if (!conteudo.includes('chat-card')) return;
+  // Só o cartão do sistema (com as flags do T20): um resumo da mesma magia não repete o aviso
+  if (!conteudo.includes('chat-card') || !message.flags?.tormenta20) return;
   const itemId = conteudo.match(/data-item-id="([^"]+)"/)?.[1];
   if (!itemId) return;
   const ator = ChatMessage.getSpeakerActor(message.speaker)

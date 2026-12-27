@@ -6,7 +6,7 @@
  */
 import { MODULE_ID } from '../runtime.mjs';
 import { efeitoEmDia } from '../efeitos.mjs';
-import { ehV14, paraOSistema } from '../../versao.mjs';
+import { ehV14, paraOSistema, tokensDaCena } from '../../versao.mjs';
 import { tokensNaAura, nomeDaDisposicao } from './alcance.mjs';
 import { efeitoAfeta } from './modelo.mjs';
 import { testar, registroDe, situacaoDoAlvo, gravarResistencias } from './resistencia.mjs';
@@ -37,11 +37,12 @@ function atoresAlcancaveis() {
  * pelo id do token na cena garante posição e atributos do momento.
  */
 function tokenVivoDaFonte(fonte, estado) {
-  const porId = estado?.token ? canvas?.tokens?.get(estado.token) : null;
+  const daCena = tokensDaCena();
+  const porId = estado?.token ? daCena.find((tk) => tk.id === estado.token) : null;
   if (porId?.actor) return porId;
 
   const uuid = fonte?.uuid;
-  return canvas?.tokens?.placeables?.find((t) => t.actor?.uuid === uuid) ?? null;
+  return daCena.find((t) => t.actor?.uuid === uuid) ?? null;
 }
 
 /**
@@ -298,11 +299,13 @@ export async function aplicarCura(fonte, { item, def, estado }) {
   if (!tokenFonte) return { quanto, alvos: [] };
 
   const raio = raioDaAura(vivo, def);
+  const lado = nomeDaDisposicao(tokenFonte);
   const alvos = [];
 
   for (const token of tokensNaAura(tokenFonte, def.aura, raio)) {
     const ator = token.actor;
-    if (!ator) continue;
+    // Um Modelo de Aura também pega inimigos (medo, dano); a cura é só de quem está do lado da fonte.
+    if (!ator || nomeDaDisposicao(token) !== lado) continue;
     if (!ator.isOwner && !game.user.isGM) continue;
 
     const pv = ator.system?.attributes?.pv ?? {};

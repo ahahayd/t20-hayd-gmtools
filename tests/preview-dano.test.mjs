@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  alternarModo, aplicarBonusAcerto, aplicarBonusDano, textoDaMargem
+  alternarModo, aplicarBonusAcerto, aplicarBonusDano, formulaLegivel, textoDaMargem
 } from '../scripts/preview-dano.mjs';
 
 const rolagemDeDano = () => ([
@@ -50,4 +50,13 @@ test('o bônus de acerto entra nas parcelas da rolagem de ataque', () => {
   const limpo = rolagemDeDano();
   aplicarBonusAcerto(limpo, '');
   assert.equal(limpo[0].parts.length, 2);
+});
+
+test('o resumo mostra o tipo por extenso, uma vez por grupo', () => {
+  const nomes = { corte: 'Corte', fogo: 'Fogo', acido: 'Ácido', curapv: 'Cura', curatpv: 'PV Temporários' };
+  assert.equal(formulaLegivel('2d4[curapv]', nomes), '2d4 cura');
+  assert.equal(formulaLegivel('1d8[corte] + 4[corte] + 2d6[fogo]', nomes), '1d8 + 4 corte + 2d6 fogo');
+  assert.equal(formulaLegivel('1d8[corte] + 2', nomes), '1d8 corte + 2');
+  assert.equal(formulaLegivel('5[curatpv]', nomes), '5 PV temporários');
+  assert.equal(formulaLegivel('1d6[surpresa]', nomes), '1d6[surpresa]');
 });

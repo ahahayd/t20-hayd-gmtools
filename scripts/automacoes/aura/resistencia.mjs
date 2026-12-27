@@ -6,8 +6,8 @@
  * O resultado fica no estado da aura, na ficha da fonte, e é ele que decide
  * se o efeito entra no alvo.
  */
-import { MODULE_ID } from '../runtime.mjs';
-import { opcoesDeRoll } from '../../versao.mjs';
+import { MODULE_ID, rolandoDoCartao } from '../runtime.mjs';
+import { eventoSemJanela } from '../../versao.mjs';
 import { TESTES, situacaoDoAlvo } from './modelo.mjs';
 import { gravarResistencias } from './estado.mjs';
 
@@ -18,11 +18,15 @@ import { gravarResistencias } from './estado.mjs';
 export async function rolarTeste(token, res, item) {
   const ator = token.actor;
   let mensagem;
+  // Este teste já tem dono: não é resposta a um cartão que ainda espera resistência.
+  rolandoDoCartao.add(ator.uuid);
   try {
-    mensagem = await ator.rollPericia(res.teste, opcoesDeRoll({ janela: false }));
+    mensagem = await ator.rollPericia(res.teste, { event: eventoSemJanela() });
   } catch (err) {
     console.error(`${MODULE_ID} | Falha ao rolar a resistência de ${ator?.name} contra ${item.name}`, err);
     return null;
+  } finally {
+    rolandoDoCartao.delete(ator.uuid);
   }
   const total = Number(mensagem?.rolls?.[0]?.total);
   if (!Number.isFinite(total)) return null;

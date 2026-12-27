@@ -240,7 +240,82 @@ export function itemDeMenu({ name, icon, condition, callback, ...resto }) {
   return item;
 }
 
+const MODO_V14 = { publicroll: "public", gmroll: "gm", blindroll: "blind", selfroll: "self", roll: "public" };
+
+/**
+ * O modo de rolagem nas opções de Roll#toMessage: `rollMode` no v13, `messageMode` no v14. Recebe o
+ * nome antigo ("gmroll"); sem ele, vale o que está escolhido no chat.
+ */
+export function opcaoDeModo(modo) {
+  const chave = ehV14() ? "messageMode" : "rollMode";
+  modo ??= game.settings.get("core", chave);
+  return { [chave]: ehV14() ? (MODO_V14[modo] ?? modo) : modo };
+}
+
 /** Modo da mensagem escolhido na janela de uso (`messageMode` no v14, `rollMode` no v13). */
 export function modoDaJanela(configuracao) {
   return ehV14() ? (configuracao?.messageMode ?? configuracao?.rollMode) : configuracao?.rollMode;
+}
+
+/**
+ * Chama `fn` quando a lista de condições está pronta. O Tormenta20 1.6 remonta CONFIG.statusEffects
+ * depois do `ready`, a partir do compêndio do mundo, e joga fora o que os módulos puseram antes.
+ */
+export function comCondicoesProntas(fn) {
+  // A versão só é conhecida dentro dos ganchos: na leitura do arquivo `game` ainda está vazio.
+  Hooks.once("setup", () => { if (!ehV14()) fn(); });
+  Hooks.once("ready", async () => {
+    if (!ehV14()) return;
+    for (let i = 0; i < 600 && CONFIG.specialStatusEffects.DEFEATED !== "morto"; i++) await new Promise((r) => setTimeout(r, 100));
+    fn();
+  });
+}
+
+/** Texto de um efeito como o cartão do Tormenta20 1.6 o escreve, sem marcas nem espaços sobrando. */
+const textoCorrido = (html) => String(html ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * O registro deste efeito entre os efeitos de uso de uma mensagem (flags.tormenta20.onUseEffects).
+ * v13: a mensagem guarda o nome do efeito. v14: a descrição, com o nome na frente se for de outro item.
+ */
+export function usoNaMensagem(usados, efeito, item) {
+  const descricao = textoCorrido(efeito.description);
+  const formas = new Set([efeito.name, `${item?.name} - ${efeito.name}`, efeito.sourceName]);
+  if (ehV14() && descricao) {
+    formas.clear();
+    formas.add(efeito.parent?.id === item?.id ? descricao : `${textoCorrido(efeito.name)} - ${descricao}`);
+  }
+  return usados.find((u) => formas.has(ehV14() ? textoCorrido(u.description) : u.description));
+}
+
+/** Efeitos que podem entrar num uso: os do item, os do personagem e, no v14, os dos outros itens dele. */
+export function efeitosDoUso(item) {
+  const ator = item?.actor;
+  const outros = ehV14() ? [...(ator?.items ?? [])].filter((i) => i.id !== item.id).flatMap((i) => [...i.effects]) : [];
+  return [...(item?.effects ?? []), ...(ator?.effects ?? []), ...outros];
+}
+
+/**
+ * Tokens da cena aberta, de todos os andares.
+ *
+ * No v14 só o andar na tela vira desenho, e quem está em outro some de `canvas.tokens.placeables`.
+ * Para esses vem o bastante para as contas: documento, ator, id e nome.
+ */
+export function tokensDaCena() {
+  if (!canvas?.ready) return [];
+  if (!ehV14()) return canvas.tokens.placeables;
+  return canvas.scene.tokens.map((doc) => (doc.rendered ? doc.object
+    : { id: doc.id, name: doc.name, document: doc, actor: doc.actor }));
+}
+
+/**
+ * O desenho deste token, levando a tela até o andar dele se for preciso: no v14 só o andar que está na
+ * tela é desenhado. Só troca de andar para quem pode olhar de lá (o Mestre e o dono do token).
+ */
+export async function tokenNaTela(doc) {
+  if (!canvas?.ready || !doc || doc.parent !== canvas.scene) return null;
+  if (doc.rendered) return doc.object;
+  if (!ehV14() || canvas.loading || !(game.user.isGM || doc.isOwner)) return null;
+  await doc.parent.view({ level: doc._source.level });
+  return doc.rendered ? doc.object : null;
 }

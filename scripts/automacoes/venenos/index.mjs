@@ -8,7 +8,7 @@
 
 import { MODULE_ID, podeControlar, souResponsavelPeloAtor } from '../runtime.mjs';
 import { definicaoDe } from '../estado.mjs';
-import { ehV14 } from '../../versao.mjs';
+import { ehV14, opcaoDeModo } from '../../versao.mjs';
 import { criarBotao } from '../ui.mjs';
 import {
   CONDICAO,
@@ -385,7 +385,7 @@ async function aoIniciarTurno(combate) {
   await rolagem.toMessage({
     speaker: ChatMessage.getSpeaker({ actor: ator, token: combatente.token }),
     flavor: resumoDoTurno(combatente.name, ativos)
-  }, { rollMode: combatente.hidden ? CONST.DICE_ROLL_MODES.PRIVATE : game.settings.get('core', 'rollMode') });
+  }, opcaoDeModo(combatente.hidden ? 'gmroll' : undefined));
 
   const { restantes, encerrados } = avancarRodada(ativos);
   const raiz = `flags.${MODULE_ID}`;

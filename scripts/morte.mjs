@@ -77,7 +77,7 @@ export const DURACAO_LESAO = { rounds: 999 };
 
 /** Penalidade atual gravada num efeito de lesões (0 se não houver). */
 export function penalidadeDasLesoes(efeito) {
-  const mudanca = (efeito?.changes ?? []).find((c) => c.key === CHAVE_LESAO);
+  const mudanca = (efeito?.system?.changes ?? efeito?.changes ?? []).find((c) => c.key === CHAVE_LESAO);
   const valor = Number(mudanca?.value);
   return Number.isFinite(valor) ? Math.min(0, valor) : 0;
 }

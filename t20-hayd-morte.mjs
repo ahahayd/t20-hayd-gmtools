@@ -29,6 +29,7 @@ import {
   resultadoDoTesteDeMorte
 } from './scripts/morte.mjs';
 import { FLAG_LIMITE } from './scripts/limite-pm.mjs';
+import { comCondicoesProntas, ehV14, mudancasDe, paraOSistema } from './scripts/versao.mjs';
 
 const MODULE_ID = 't20-hayd-gmtools';
 const ZAPERA = 't20-zaperas-automations';
@@ -99,10 +100,11 @@ async function somarLesoes(ator, delta) {
       : (await ator.createEmbeddedDocuments('ActiveEffect', [{ name: nomeDasLesoes(nova), img: 'icons/svg/blood.svg', statuses: [STATUS_LESAO], duration: { ...DURACAO_LESAO } }]))[0];
     efeito = criado?.update ? criado : efeitoDeLesoes(ator);
   }
-  const outras = (efeito.changes ?? []).filter((c) => c.key !== CHAVE_LESAO);
+  const outras = mudancasDe(efeito.toObject()).filter((c) => c.key !== CHAVE_LESAO);
   // Efeito antigo, sem duração: vira temporário. Duração editada à mão fica como está.
-  const duracao = efeito.duration?.rounds ? {} : { duration: { ...DURACAO_LESAO } };
-  await efeito.update({ name: nomeDasLesoes(nova), changes: [...outras, mudancaDasLesoes(nova)], statuses: [STATUS_LESAO], ...duracao });
+  const { duration } = efeito._source;
+  const duracao = (ehV14() ? duration?.value : duration?.rounds) ? {} : { duration: { ...DURACAO_LESAO } };
+  await efeito.update(paraOSistema({ name: nomeDasLesoes(nova), changes: [...outras, mudancaDasLesoes(nova)], statuses: [STATUS_LESAO], ...duracao }));
   return nova;
 }
 
@@ -265,13 +267,13 @@ async function desafiarAMorte(ator) {
   if (!confirmado) return;
   const nivel = Number(ator.system?.attributes?.nivel?.value) || 1;
   const rolagem = await new Roll(`${2 * patamar(nivel)}d6`).evaluate();
-  await ator.createEmbeddedDocuments('ActiveEffect', [{
+  await ator.createEmbeddedDocuments('ActiveEffect', [paraOSistema({
     _id: ID_EFEITO_DESAFIANDO,
     name: t('MorteDesafiandoNome'),
     img: 'icons/svg/skull.svg',
     changes: [{ key: `flags.${MODULE_ID}.${FLAG_LIMITE}.geral`, mode: 2, value: '2', priority: 20 }],
     flags: { tormenta20: { durationScene: true } }
-  }], { keepId: true });
+  })], { keepId: true });
   // PM temporários não se somam: fica o maior.
   const atual = Number(ator.system?.attributes?.pm?.temp) || 0;
   await ator.update({ 'system.attributes.pm.temp': Math.max(atual, rolagem.total) });
@@ -347,10 +349,10 @@ Hooks.on('updateActor', async (ator, mudancas, opcoes) => {
       }
       await status(ator, 'inconsciente');
       if (!ator.effects.has(ID_EFEITO_FORA)) {
-        await ator.createEmbeddedDocuments('ActiveEffect', [{
+        await ator.createEmbeddedDocuments('ActiveEffect', [paraOSistema({
           _id: ID_EFEITO_FORA, name: t('MorteForaDeJogo'), img: 'icons/svg/unconscious.svg',
           flags: { tormenta20: { durationScene: true } }
-        }], { keepId: true });
+        })], { keepId: true });
       }
       await mensagem(ator, `<i class="fa-solid fa-bed"></i> ${esc(t('MorteForaDeJogoChat', { nome: ator.name }))}`);
       if (config('morteDesafiandoCruel')) await ferimentoPermanente(ator);
@@ -390,22 +392,23 @@ Hooks.on('updateCombat', async (combate, mudancas) => {
  * ligada). Ligar no HUD aplica uma lesão (−2); o valor pode ser editado no
  * efeito, e o nome acompanha a penalidade.
  */
-Hooks.once('setup', () => {
+comCondicoesProntas(() => {
   if (!config('morteLesoes') || CONFIG.statusEffects.some((s) => s.id === STATUS_LESAO)) return;
-  CONFIG.statusEffects.push({
+  CONFIG.statusEffects.push(paraOSistema({
     id: STATUS_LESAO,
     name: 'T20HaydGMTools.MorteLesaoCondicao',
     img: 'icons/svg/blood.svg',
     description: '<p>Penalidade em todas as perícias: −2 por lesão (Heróis de Arton, p. 304). Edite o valor no efeito para ajustar. Cada noite de sono em condição normal ou melhor tira uma lesão (duas com cuidados prolongados).</p>',
     changes: [mudancaDasLesoes(-2)],
     duration: { ...DURACAO_LESAO }
-  });
+  }));
 });
 
 // Editou a penalidade à mão: o nome acompanha.
 Hooks.on('preUpdateActiveEffect', (efeito, mudancas) => {
-  if (!efeito.statuses?.has(STATUS_LESAO) || !mudancas.changes || 'name' in mudancas) return;
-  const penalidade = penalidadeDasLesoes({ changes: mudancas.changes });
+  const novas = mudancas.system?.changes ?? mudancas.changes;
+  if (!efeito.statuses?.has(STATUS_LESAO) || !novas || 'name' in mudancas) return;
+  const penalidade = penalidadeDasLesoes({ changes: novas });
   if (penalidade) mudancas.name = nomeDasLesoes(penalidade);
 });
 

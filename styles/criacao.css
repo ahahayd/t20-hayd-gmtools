@@ -42,7 +42,8 @@
   display: flex;
   align-items: center;
   gap: var(--t20g-e3);
-  flex: 1 1 0;
+  /* A largura segue o nome: "Idade e complicação" cabe inteiro. */
+  flex: 1 1 auto;
   min-width: 0;
   width: auto;
   height: auto;

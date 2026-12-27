@@ -1,10 +1,15 @@
 import { MODULE_ID, automacoesAtivas, souResponsavelPeloAtor } from './runtime.mjs';
 import { ehV14 } from '../versao.mjs';
 import * as dica from './dica-automacao.mjs';
+import { apagarRepetido } from './efeitos.mjs';
 
-/** Reconhece o cartão criado pelo botão nativo "Terminar Cena" do T20. */
+/**
+ * Reconhece o cartão criado pelo botão nativo de fim de cena do T20: "Terminar
+ * Cena" no 1.5 (Foundry v13) e "Encerrar cena" no 1.6 (v14).
+ */
 export function ehMensagemDeCenaEncerrada(message) {
   const conteudo = String(message?.content ?? '');
+  if (conteudo.includes('class="scene-ended"')) return true;
   return conteudo.includes('fa-clapperboard')
     && conteudo.includes('Cena Finalizada')
     && conteudo.includes('A cena atual foi terminada pelo mestre');
@@ -18,6 +23,7 @@ export function registrarHooksAutomacoes(s) {
     s.indiceEstudo.invalidar();
     s.indiceMarca.invalidar();
     s.aura.indice.invalidar();
+    s.amizade.indice.invalidar();
   };
   // Ator ou token apagado continuaria no índice e quebraria a sincronização
   // de todos os outros; um novo, com poder já na ficha, ficaria de fora.
@@ -33,6 +39,7 @@ export function registrarHooksAutomacoes(s) {
    * trabalho quando não há nenhuma aura ligada na mesa.
    */
   const aoMexerNaCena = () => {
+    if (automacoesAtivas()) s.amizade.agendar();
     if (!automacoesAtivas() || !s.aura.existeAlguma()) return;
     s.aura.agendarRecalculo();
   };
@@ -40,7 +47,7 @@ export function registrarHooksAutomacoes(s) {
   // Token: só posição, tamanho, visibilidade e disposição mexem na área
   for (const evento of ['createToken', 'deleteToken']) Hooks.on(evento, aoMexerNaCena);
   Hooks.on('updateToken', (doc, mudancas) => {
-    const relevante = ['x', 'y', 'elevation', 'hidden', 'disposition', 'width', 'height']
+    const relevante = ['x', 'y', 'elevation', 'level', 'hidden', 'disposition', 'width', 'height']
       .some((campo) => campo in mudancas);
     if (relevante) aoMexerNaCena();
   });
@@ -66,8 +73,15 @@ export function registrarHooksAutomacoes(s) {
   for (const evento of ['createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) {
     Hooks.on(evento, (efeito) => {
       if (efeito?.parent?.documentName === 'Actor') aoMexerNaCena();
+      if (automacoesAtivas()) s.amizade.aoMudarEfeito(efeito);
     });
   }
+
+  Hooks.on('createActiveEffect', (efeito) => {
+    if (!automacoesAtivas()) return;
+    apagarRepetido(efeito).catch((err) =>
+      console.error(`${MODULE_ID} | Falha ao apagar o efeito repetido`, err));
+  });
 
   // Tirar a condição à mão encerra os venenos que dependiam dela
   Hooks.on('deleteActiveEffect', (efeito) => {
@@ -129,7 +143,7 @@ export function registrarHooksAutomacoes(s) {
   });
   // Poder com automação disponível adicionado na ficha: avisa quem adicionou
   Hooks.on('createItem', (item, options, userId) => {
-    try { dica.aoCriarItem(item, userId); }
+    try { dica.aoCriarItem(item, userId, options); }
     catch (err) { console.error(`${MODULE_ID} | Falha ao preparar a dica de automação`, err); }
   });
   Hooks.on('renderChatMessageHTML', (message, html) => {
@@ -204,6 +218,9 @@ export function registrarHooksAutomacoes(s) {
     sincronizarEstudos().catch((err) =>
       console.error(`${MODULE_ID} | Falha ao sincronizar estudos`, err)
     );
+    s.amizade.aoMirar().catch((err) =>
+      console.error(`${MODULE_ID} | Falha ao sincronizar o Poder da Amizade`, err)
+    );
   });
 
   Hooks.on('updateCombat', (combate, mudancas) => {
@@ -275,6 +292,10 @@ export function registrarHooksAutomacoes(s) {
     catch (err) { console.error(`${MODULE_ID} | Falha ao marcar o cartão do veneno`, err); }
   });
 
+  // No v14 o fim de cena apaga o combate antes de postar o cartão: o
+  // deleteCombat já sugeriu zerar, e a mensagem não repete a sugestão.
+  let ultimoFimDeCombate = 0;
+
   Hooks.on('createChatMessage', (message, options, userId) => {
     if (!automacoesAtivas()) return;
 
@@ -282,9 +303,10 @@ export function registrarHooksAutomacoes(s) {
     // sinal confiável é o cartão criado depois que os efeitos de cena foram
     // removidos. Somente o GM ativo publica a sugestão para evitar duplicatas.
     if (ehMensagemDeCenaEncerrada(message)) {
-      if (game.user.isGM && game.user === game.users.activeGM) {
+      const jaSugeriu = ehV14() && Date.now() - ultimoFimDeCombate < 15000;
+      if (!jaSugeriu && game.user.isGM && game.user === game.users.activeGM) {
         s.sugerirZerarContadores(
-          game.i18n.localize('T20HaydGMTools.FimCenaManual')
+          game.i18n.localize(ehV14() ? 'T20HaydGMTools.FimCenaSistema' : 'T20HaydGMTools.FimCenaManual')
         ).catch((err) =>
           console.error(`${MODULE_ID} | Falha ao sugerir zerar contadores`, err)
         );
@@ -315,6 +337,17 @@ export function registrarHooksAutomacoes(s) {
     if (!automacoesAtivas() || userId !== game.user.id) return;
     s.grimorio.garantirPreparo(item.parent).catch(() => {});
   });
+
+  // Poder da Amizade: o –1 PM lista as habilidades da ficha que gastam PM
+  for (const evento of ['createItem', 'updateItem', 'deleteItem']) {
+    Hooks.on(evento, (item) => {
+      if (!item.actor) return;
+      s.amizade.indice.invalidar();
+      if (!automacoesAtivas() || !s.amizade.poderes(item.actor).length) return;
+      s.amizade.agendar();
+      s.amizade.atualizarBarras(item.actor);
+    });
+  }
 
   Hooks.on('createItem', (item) => {
     invalidarIndices();
@@ -367,23 +400,6 @@ export function registrarHooksAutomacoes(s) {
     s.corrigirRetroativasDoAtor(ator).catch((err) =>
       console.error(`${MODULE_ID} | Falha ao corrigir dano retroativo`, err));
   });
-
-  // v14 (Tormenta20 1.6): o botão "Encerrar cena" (lista de jogadores)
-  // expira os efeitos de cena, apaga o combate se houver e posta uma mensagem
-  // `.scene-ended`. Sem combate, só a mensagem avisa que a cena acabou; com
-  // combate, o deleteCombat já sugeriu e a mensagem não repete. O v13 não tem
-  // esse botão.
-  let ultimoFimDeCombate = 0;
-  if (ehV14()) {
-    Hooks.on('createChatMessage', (mensagem) => {
-      if (!automacoesAtivas() || !String(mensagem?.content ?? '').includes('scene-ended')) return;
-      if (Date.now() - ultimoFimDeCombate < 15000) return;
-      s.sugerirZerarContadores(game.i18n.localize('T20HaydGMTools.FimCenaSistema'))
-        .catch((err) => console.error(`${MODULE_ID} | Falha ao sugerir zerar contadores`, err));
-      s.engenhocas.resetarSupressores().catch((err) =>
-        console.error(`${MODULE_ID} | Falha ao resetar supressores`, err));
-    });
-  }
 
   Hooks.on('deleteCombat', (combate) => {
     if (!automacoesAtivas()) return;
@@ -493,6 +509,7 @@ export function registrarHooksAutomacoes(s) {
 
   Hooks.on('canvasReady', () => {
     invalidarIndices();
+    if (automacoesAtivas()) s.amizade.agendar();
     s.aura.aoTrocarCena(canvas?.scene?.id).catch((err) =>
       console.error(`${MODULE_ID} | Falha ao trocar a cena das auras`, err));
   });

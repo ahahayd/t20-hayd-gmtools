@@ -55,3 +55,17 @@ export function aplicarBonusAcerto(rolls, bonus) {
   }
   return rolls ?? [];
 }
+
+/**
+ * "1d8[corte] + 4[corte] + 2d6[fogo]" vira "1d8 + 4 corte + 2d6 fogo": o tipo aparece
+ * uma vez, no fim das parcelas dele. Etiqueta que não é tipo de dano nem de cura fica.
+ */
+export function formulaLegivel(formula, nomes) {
+  const partes = String(formula ?? '').split(/\[([^\]]*)\]/);
+  return partes.map((texto, i) => {
+    if (i % 2 === 0) return texto;
+    if (texto === partes[i + 2]) return '';
+    const nome = nomes?.[texto];
+    return nome ? ` ${nome.toLocaleLowerCase('pt-BR').replace(/\bp([vm])\b/g, (_, l) => `P${l.toUpperCase()}`)}` : `[${texto}]`;
+  }).join('');
+}

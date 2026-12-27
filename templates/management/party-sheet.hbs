@@ -175,7 +175,7 @@
     {{#each items}}
     <div class="thm-inv-item t20g-linha" data-item-id="{{this.id}}" draggable="true">
       <img class="t20g-miniatura" src="{{this.img}}" alt="" />
-      <span class="thm-item-name t20g-linha__nome">{{this.name}}</span>
+      <span class="thm-item-name t20g-linha__nome">{{this.name}}{{{this.selos}}}</span>
       <span class="thm-item-qty">×{{this.qtd}}</span>
       <span class="thm-item-type t20g-chip">{{this.typeLabel}}</span>
       <div class="thm-item-acoes">
@@ -243,6 +243,11 @@
       <span class="thm-gm-icone"><i class="fa-solid fa-paw"></i></span>
       <span class="thm-gm-titulo">{{localize "THM.PartnersTitle"}}</span>
       <small>{{localize "THM.PartnersDesc"}}</small>
+    </button>
+    <button type="button" class="thm-gm-acao" data-action="gmAutomations">
+      <span class="thm-gm-icone"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+      <span class="thm-gm-titulo">{{localize "THM.AutomationsTitle"}}{{#if automacoesParaLigar}}<span class="t20g-chip t20g-chip--accent" data-tooltip="{{localize 'THM.AutomationsPending'}}">{{automacoesParaLigar}}</span>{{/if}}</span>
+      <small>{{localize "THM.AutomationsDesc"}}</small>
     </button>
   </div>
   <p class="thm-hint t20g-apoio">{{localize "THM.GmToolsHint"}}</p>

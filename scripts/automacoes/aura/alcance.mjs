@@ -5,6 +5,7 @@
  * canvas. As regras (raio efetivo, elegibilidade) ficam em `regras.mjs`, puras.
  */
 import { dentroDoRaio, alvoElegivel } from './regras.mjs';
+import { ehV14, tokensDaCena } from '../../versao.mjs';
 
 /** Nome da disposição do token ('FRIENDLY', 'HOSTILE', 'NEUTRAL', 'SECRET'). */
 export function nomeDaDisposicao(token) {
@@ -126,6 +127,7 @@ export function distanciaEntre(origem, alvo) {
 export function tokenDentroDaAura(fonte, alvo, spec, raio) {
   const origem = pontosDoToken(fonte);
   const deOnde = centroGravado(fonte);
+  const andar = andarDe(fonte);
 
   for (const ponto of pontosDoToken(alvo)) {
     let menor = Infinity;
@@ -136,23 +138,28 @@ export function tokenDentroDaAura(fonte, alvo, spec, raio) {
 
     if (!dentroDoRaio(menor, raio)) continue;
     if (spec?.bloqueavel
-      && pontoBloqueado(deOnde, { ...ponto, elevation: deOnde.elevation })) continue;
+      && pontoBloqueado(deOnde, { ...ponto, elevation: deOnde.elevation }, andar)) continue;
     return true;
   }
   return false;
 }
 
+/** Andar em que o token está (v14); sem andares, `undefined`. */
+const andarDe = (token) => token?.document?._source?.level ?? token?.document?.level;
+
 /**
  * Existe parede entre dois pontos?
  *
  * Usa o mesmo teste de linha de visão do Foundry — é o que faz o efeito sair
- * quando alguém fecha uma porta entre a fonte e o aliado.
+ * quando alguém fecha uma porta entre a fonte e o aliado. No v14 cada andar
+ * tem as suas paredes: valem as do andar da fonte, não as do que está na tela.
  */
-export function pontoBloqueado(de, para) {
+export function pontoBloqueado(de, para, andar) {
   const backend = CONFIG?.Canvas?.polygonBackends?.sight;
   if (!backend?.testCollision) return false;
   try {
-    return backend.testCollision(de, para, { type: 'sight', mode: 'any' });
+    const level = ehV14() && andar ? canvas.scene?.levels?.get(andar) : null;
+    return backend.testCollision(de, para, { type: 'sight', mode: 'any', ...(level ? { level } : {}) });
   } catch {
     // Cena sem paredes carregadas: não bloquear é o comportamento seguro.
     return false;
@@ -161,7 +168,34 @@ export function pontoBloqueado(de, para) {
 
 /** Existe parede entre os dois tokens? */
 export function paredeBloqueia(origem, alvo) {
-  return pontoBloqueado(centroGravado(origem), centroGravado(alvo));
+  return pontoBloqueado(centroGravado(origem), centroGravado(alvo), andarDe(origem));
+}
+
+/**
+ * Há um piso entre os dois tokens?
+ *
+ * No v14 os andares são da própria cena: vale o piso desenhado nela e, sem
+ * piso, o andar que nenhum dos dois enxerga. No v13 os andares são do módulo
+ * Levels.
+ */
+export function pisoBloqueia(origem, alvo) {
+  const [a, b] = [origem?.document, alvo?.document];
+  const [de, para] = [centroGravado(origem), centroGravado(alvo)];
+  try {
+    const cena = a?.parent;
+    if (cena?.testSurfaceCollision) {
+      const [andarA, andarB] = [a._source?.level ?? a.level, b?._source?.level ?? b?.level];
+      if (!andarA || !andarB || andarA === andarB) return false;
+      const enxerga = (x, y) => cena.levels.get(x)?.visibility?.levels?.has(y);
+      if (!enxerga(andarA, andarB) && !enxerga(andarB, andarA)) return true;
+      return !!cena.testSurfaceCollision(de, para, { type: 'sight', mode: 'any', level: andarA });
+    }
+    const levels = CONFIG.Levels?.API;
+    if (!levels?.testCollision || de.elevation === para.elevation) return false;
+    return !!levels.testCollision(
+      { x: de.x, y: de.y, z: origem.losHeight ?? de.elevation },
+      { x: para.x, y: para.y, z: alvo.losHeight ?? para.elevation }, 'sight');
+  } catch { return false; }
 }
 
 /**
@@ -195,7 +229,7 @@ export function quadradosNaAura(fonte, spec, raio) {
         if (d !== null && d < menor) menor = d;
       }
       if (!dentroDoRaio(menor, raio)) continue;
-      if (spec?.bloqueavel && pontoBloqueado(deOnde, { ...ponto, elevation: deOnde.elevation })) continue;
+      if (spec?.bloqueavel && pontoBloqueado(deOnde, { ...ponto, elevation: deOnde.elevation }, andarDe(fonte))) continue;
 
       saida.push(grade.getTopLeftPoint({ i, j }));
     }
@@ -215,7 +249,7 @@ export function tokensNaAura(fonte, spec, raio) {
   if (!fonte || !canvas?.tokens) return [];
 
   const saida = [];
-  for (const token of canvas.tokens.placeables) {
+  for (const token of tokensDaCena()) {
     if (!token?.actor) continue;
 
     const ehFonte = token.id === fonte.id;
@@ -229,6 +263,7 @@ export function tokensNaAura(fonte, spec, raio) {
     // A fonte não precisa de medição nem de linha de visão consigo mesma.
     if (!ehFonte) {
       if (!tokenDentroDaAura(fonte, token, spec, raio)) continue;
+      if (spec?.bloqueavel && pisoBloqueia(fonte, token)) continue;
     }
 
     saida.push(token);

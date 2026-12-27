@@ -1,0 +1,61 @@
+/* Poder da Amizade: barra no cartão do poder. A base (linha, rótulo, botão) é a
+   das outras automações; aqui só a lista de escolha e as chaves de liga/desliga. */
+
+.tormenta20.chat-card .t20g-amizade-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.85em;
+}
+
+.tormenta20.chat-card button.t20g-amizade-opcao {
+  display: inline-flex;
+  flex: 1 1 calc(50% - 4px);
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 2px 8px 2px 3px;
+  font-size: inherit;
+  line-height: 1;
+  color: inherit;
+  background: rgba(120, 46, 34, 0.08);
+  border: 1px solid color-mix(in srgb, var(--t20a-chat-cor, #782e22) 45%, transparent);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tormenta20.chat-card button.t20g-amizade-opcao img {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  object-fit: cover;
+  object-position: top;
+  border: none;
+  border-radius: 3px;
+}
+.tormenta20.chat-card button.t20g-amizade-opcao i { flex: 0 0 26px; margin: 0; text-align: center; }
+.tormenta20.chat-card button.t20g-amizade-opcao span {
+  position: static;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tormenta20.chat-card button.t20g-amizade-opcao:hover:not(:disabled),
+.tormenta20.chat-card button.t20g-amizade-opcao[aria-pressed="true"] {
+  background: var(--t20a-chat-cor, #782e22);
+  color: var(--t20a-chat-sobre-cor, #fff);
+}
+
+/* Aceso: vem marcado na janela de uso. Apagado: está lá, desmarcado. */
+.tormenta20.chat-card button.t20g-auto-btn.t20g-amizade-chave { flex: 1 1 0; transition: opacity 0.15s ease; }
+.tormenta20.chat-card button.t20g-amizade-chave[aria-pressed="false"] { opacity: 0.5; border-style: dashed; }
+.tormenta20.chat-card button.t20g-amizade-chave[aria-pressed="false"]:hover { opacity: 1; }
+.tormenta20.chat-card button.t20g-amizade-chave[aria-pressed="true"] {
+  background: var(--t20a-chat-cor, #782e22);
+  color: var(--t20a-chat-sobre-cor, #fff);
+}

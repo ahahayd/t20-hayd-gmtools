@@ -536,7 +536,7 @@ export function specDoModelo(bruto, { lerDados = () => ({}), condicao = () => nu
         alvos: e.alvos,
         rotulo: rotuloDasMudancas(changes),
         changes: [...changes, ...extras.flatMap((c) => c.changes ?? [])],
-        statuses: [...e.condicoes],
+        statuses: [...new Set([...e.condicoes, ...extras.flatMap((c) => c.statuses ?? [])])],
         flagsT20: flagsDe(e),
         // A fonte nunca testa contra a própria aura
         resistencia: e.resistencia.ativa

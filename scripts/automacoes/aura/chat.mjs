@@ -235,7 +235,7 @@ function confirmarRepetir() {
  */
 function fonteDoBotao(botao) {
   const doToken = botao.dataset.token
-    ? canvas?.tokens?.get(botao.dataset.token)?.actor
+    ? canvas?.scene?.tokens?.get(botao.dataset.token)?.actor
     : null;
   return doToken ?? game.actors.get(botao.dataset.fonte) ?? null;
 }

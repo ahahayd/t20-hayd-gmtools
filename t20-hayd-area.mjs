@@ -35,9 +35,11 @@ function gabaritoEmPosicionamento() {
 function redimensionarGabarito(gabarito, sentido) {
   const doc = gabarito.document;
   if (doc.t === 'rect') {
-    // O sistema guarda o cubo pela diagonal (lado × √2, direção 45°).
-    const lado = ajustar(doc.distance / Math.SQRT2, sentido);
-    doc.updateSource({ distance: lado * Math.SQRT2 });
+    // O sistema guarda o cubo pela diagonal, e quanto ela mede depende da regra de diagonais da cena:
+    // a conta é feita pelo lado que a grade dá para ela.
+    const fim = canvas.grid.getTranslatedPoint({ x: 0, y: 0 }, doc.direction || 45, doc.distance);
+    const lado = Math.abs(fim.x) / canvas.dimensions.distancePixels;
+    if (lado) doc.updateSource({ distance: doc.distance * ajustar(lado, sentido) / lado });
   } else {
     doc.updateSource({ distance: ajustar(doc.distance, sentido) });
   }

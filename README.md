@@ -128,6 +128,7 @@ Uma ficha compartilhada por todos os personagens de uma pasta de atores, com um 
 - **Membros** — vida, mana, defesa, deslocamento, resistências, percepção e iniciativa de todo mundo numa tela só. Quanto os jogadores enxergam de vida e mana dos colegas (valores exatos, porcentagem ou oculto) é configurável; o Mestre sempre vê os números. Quem tem [parceiros](#parceiros) mostra quais são e com quem estão.
 - **Inventário do grupo** — o estoque comum. Os jogadores podem **pegar** e **depositar** itens e dinheiro por conta própria, e apagar itens do estoque; transferências entre personagens podem exigir confirmação de quem recebe.
 - **Ferramentas do Mestre** — descanso do grupo (com qualidade da hospedagem e PV/PM extras), pedido de rolagem de perícia para os personagens escolhidos (pública, para o Mestre, às cegas ou secreta), distribuição do dinheiro do estoque e o quadro de [parceiros](#parceiros).
+- **Automações do grupo** — na aba Mestre, a lista dos poderes e magias de cada personagem que o GMTools sabe automatizar, com uma linha sobre o que cada automação faz e se ela está ligada. Ligue uma por uma ou todas de um personagem de uma vez.
 
 Os grupos são definidos em *Gerenciar grupos*, apontando uma pasta de atores para cada um. Sem nenhuma pasta configurada, a Ficha do Grupo não aparece. A transferência de itens e dinheiro entre personagens funciona mesmo com a Ficha do Grupo desligada.
 
@@ -163,6 +164,8 @@ Na **Sequência Especial**, clicar em **+** no cartão do ataque já soma o bôn
 
 Na aba **Efeitos** da ficha do personagem, o botão **Gerenciar automações** reúne os valores de todas essas automações e permite encerrar efeitos que ainda estejam ativos. Ali o proprietário da ficha ou o Mestre pode corrigir diretamente contadores comuns, o Sequencial do Golpe Pessoal e valores separados por inimigo de Combinações e Estudar o Adversário. A correção também sincroniza os efeitos e os cartões relacionados no chat.
 
+O **Poder da Amizade** mostra no chat os personagens do grupo para o jogador escolher o melhor amigo. O +2 em perícias acende sozinho enquanto os dois se veem em alcance médio (em cenas de teatro da mente ou sem tokens, conta como se vendo), e o −1 PM acende ao mirar o amigo. O jogador pode ligar ou desligar os dois à mão, e o mesmo cartão permite trocar de amigo e registrar a morte dele, com a perda de PM máximos.
+
 Em itens do tipo **Consumível**, a automação **Veneno de dano contínuo** pergunta o dano por rodada e a duração para sucesso e para falha no teste de resistência, além de **Ignora imunidade?**. O dano é sempre perda de PV: basta digitar `1d12`. Ao usar o item, o cartão traz um botão para cada resultado, que aplica o veneno nos tokens mirados; sem mira, nos alvos de quem rolou ou nos selecionados.
 
 Cada veneno aplicado conta as próprias rodadas, sem reiniciar os outros. No início do turno da criatura, o dano de todos os venenos sai numa rolagem só no chat, para o Mestre aplicar pelos botões do cartão. A condição Envenenado acompanha a lista: entra com o primeiro veneno e sai com o último, e tirá-la à mão encerra os venenos. Criaturas imunes não são afetadas, a menos que o veneno ignore imunidade. Em **Gerenciar automações** dá para ver cada veneno ativo e mudar dano, rodadas e imunidade, ou encerrá-lo. As rodadas só correm em combate. Se o Mestre voltar para antes do turno em que o veneno rolou, a duração volta junto; a perda de PV fica para a mesa desfazer pelo cartão da rolagem.
@@ -184,6 +187,28 @@ O botão **Parceiros** abre o elenco do personagem. Ele fica no cabeçalho da fi
 - **Parceiros vulneráveis** — a regra opcional do *Tormenta20* (p. 262), na própria janela de Parceiros: marque quem pode se ferir. Quando o personagem sofre dano, um cartão no chat traz um dado para rolar por parceiro. Com 1, ele fica ferido; com outro 1, já ferido, morre. As caixas Ferido e Morto podem ser mudadas à mão.
 - **Gerenciar parceiros** — na Ficha do Grupo, aba Mestre: um quadro com todos os personagens para arrastar parceiros de um para outro. A **reserva** guarda os parceiros do Mestre fora de qualquer ficha, prontos para entregar, e um NPC arrastado da lista de atores vira um parceiro novo. Com Ctrl, vai uma cópia.
 - **Passar a um aliado** — o parceiro vai para a ficha de outro personagem até o fim da cena.
+
+### Entre aventuras
+
+O botão da barraca, ao lado do Cozinhar nos controles de token, abre o tempo entre aventuras.
+
+**O Mestre** escolhe quanto tempo passa (um mês, uma estação ou um ano), quem participa e quantas ações cada um tem. A janela pode abrir sozinha na tela dos jogadores, na hora ou depois, em **Mostrar aos jogadores**. Aberto o período, vê a mesa inteira num quadro: o que cada personagem escolheu, os testes já feitos e o que ainda depende dele. Ao encerrar, tudo fica no histórico e no diário "Entre aventuras".
+
+**O jogador** vê a barraca brilhar enquanto tiver algo a fazer. Na janela, vê a ação do próprio personagem, com os números da ficha já calculados. Escolhe, confirma e rola dali mesmo ou pelo cartão do chat. O resultado entra na ficha: dinheiro, itens, benefícios e penalidades, cada um com a duração certa. Não precisa do Mestre conectado, a não ser no que depende dele.
+
+- **Trabalho**: sustento (por semana, em T$ ou, com ábaco, em TO), apresentações e fabricação de itens.
+- **Treinamento**: um benefício do próximo nível, que sai sozinho quando o personagem sobe.
+- **Busca**: os três desafios, a busca ousada, recompensas e castigos já aplicados. Um lembrete avisa que, pelo livro, habilidades que modificam perícias não valem em buscas.
+- **Bases, domínios e negócios**: obras e administração pelo T20 Hayd Bases e Domínios, se ele estiver ativo. As duas ações de domínio gastam a ação do regente, e um lembrete avisa que o turno de domínio acontece de qualquer jeito. Sem ele, o resto funciona igual.
+- **Outras**: ajudar um aliado, engenhocas, tomos e mais ações de poderes, itens e livros. As que a ficha não pode usar aparecem à parte, com o motivo.
+- **Dinheiro**: o que os personagens ganham sai do caixa da cidade, um Mercado do T20 Hayd Loja escolhido na abertura. Quando o caixa acaba, acaba o ganho. Sem a loja, a janela só lembra de descontar.
+- **Além da ação**: o que acontece uma vez por período sem gastar a ação, como o Banquete de Aventureiros e a renda do empreendimento.
+
+Cada teste traz a perícia recomendada. Quem tem um poder que permita pode trocar por outra ali mesmo.
+
+Em **Regras da mesa**, o Mestre liga e desliga cada ação e muda CDs, valores e variantes. Em **Criar ação**, inventa as da própria mesa: testes, custo, dinheiro, itens e o que acontece em cada caso. Elas levam a etiqueta "Homebrew". **Refazer** tira da ficha o que uma ação deu e devolve a escolha.
+
+Outros módulos podem acrescentar ações pelo gancho `t20-hayd-gmtools.entreAventuras`.
 
 ### Régua para efeitos (ignora diagonais)
 
@@ -231,56 +256,15 @@ A cada mudança numa ficha (PV, PM, um item, um efeito), o Tormenta20 refaz as c
 
 O cartão que o sistema envia ao aplicar dano, cura, PV/PM temporários ou gastar mana vira uma linha simples, com o retrato do personagem e o valor. Um botão **Desfazer** (e depois **Refazer**) corrige um clique errado na hora. O botão aparece para o Mestre e para quem aplicou a mudança, se for dono da ficha.
 
-### Primeira configuração e impacto de cada função
+### Passar o mundo para o Foundry 14
 
-Na primeira vez que o módulo roda em um mundo, o Mestre escolhe por onde começar: ligar tudo, ligar só até o impacto baixo, só as de impacto irrelevante, ou decidir depois. Nada é apagado com essa escolha: todas as opções continuam nas configurações, cada uma com uma etiqueta de impacto.
+O Tormenta20 mudou como os efeitos funcionam: no Foundry 14, o bônus de um poder ou item vale direto do item, sem a cópia que ficava na ficha. Em fichas duplicadas ou importadas a cópia pode sobrar, e o bônus passa a contar duas vezes. O módulo cuida disso em duas etapas, nas configurações dele:
 
-| Impacto | O que significa |
-| --- | --- |
-| Irrelevante | Só trabalha quando você abre ou usa a função. Ligado, não custa nada. |
-| Baixo | Participa de toda mensagem do chat ou de toda ficha aberta, numa conta pequena. |
-| Médio | Acompanha o jogo o tempo todo (movimento de tokens, turnos e efeitos) ou refaz as contas a cada tecla, ainda em poucos milissegundos por evento. Se a mesa ficar lenta, comece desligando estas. |
-| Alto | Reservado para o que pesar de verdade. Hoje nenhuma função do módulo chega lá. |
+1. **No Foundry 13, "Preparar o mundo"**: acerta a ligação de cada efeito com o item dele e guarda os números de todas as fichas (Defesa, PV, PM, perícias, ataques). Nenhum número muda nessa hora. Também desliga os efeitos de uso que alguém tinha apagado da ficha: no Foundry 14 eles voltariam a aparecer na janela de uso. A mesma janela avisa quais bônus ligados têm prazo (no Foundry 14 eles acabam sozinhos; um clique tira o prazo dos que devem ficar) e mostra as áreas de magia esquecidas em cada cena, com um botão para apagar as que não servem mais.
+2. Faça uma cópia de segurança, atualize o Foundry e o sistema, abra o mundo e espere a migração do Tormenta20 chegar a 100%. Ela pode passar alguns minutos parada em 10%.
+3. **No Foundry 14, "Revisar as fichas"**: abre sozinha para o Mestre. Tira as cópias que sobraram, devolve o nome dos poderes que ficaram com o nome da criatura, converte os efeitos dos tokens sem vínculo e lista as fichas que mudaram de número, dizendo qual efeito parou ou passou a contar.
 
-### Definição de atributos
-
-Um botão nas configurações do personagem abre o assistente de atributos iniciais, com todos os métodos: **compra por pontos** (com pontos variados), **rolagens do Livro Básico** e as variantes do **Heróis de Arton** (Clássica, Épica, Valkaria e Nimb) além do arranjo de Khalmyr. O assistente escreve apenas os valores base; o bônus racial continua por sua conta.
-
-![Janela "Definir atributos iniciais" com os métodos Compra por Pontos, Rolagem padrão, Clássica, Épica, Valkaria, Nimb e Khalmyr, este último marcado como "Padrão da mesa", e o botão que abre o assistente destacado no cabeçalho da ficha](docs/icone%20de%20atributos.png)
-
-*Cada método traz a página do livro e um resumo da regra; o padrão escolhido pelo Mestre vem destacado.*
-
-### Assistente de Criação de Personagem
-
-Ao criar um Personagem de Jogador, abre uma janela que conduz pelas etapas do Livro Básico, uma por vez: **Atributos** (com os mesmos métodos da definição de atributos), **Raça**, **Classe**, **Origem**, **Complicação** e **Divindade** (opcionais), **Equipamento** e um **Resumo** no fim. Só no botão *Criar personagem* tudo vai para a ficha — raça e classe como itens do sistema, atributos base e raciais, perícias treinadas, proficiências, origem, divindade, poderes, magias, itens e o dinheiro que sobrou, com PV e PM cheios.
-
-- **Raça e classe** são escolhidas em cartões com os modificadores e os PV/PM por nível. Os atributos à escolha da raça (o +1 em três atributos do humano, por exemplo) são marcados ali mesmo, e os poderes que a raça concede já entram prontos. Com a variante **Raças Abertas** ligada no mundo, cada modificador da raça (o +2, +1 e −1 do anão) é colocado no atributo que o jogador quiser, um por atributo. Na classe, um botão adiciona de uma vez todas as habilidades de 1º nível.
-- **Perícias** são marcadas em cada etapa. Na classe, o assistente lê o texto do livro: as perícias fixas entram marcadas, as do "ou" pedem uma escolha, as opções da classe ficam destacadas, e a contagem mostra quantas faltam — já somando as perícias da Inteligência. Uma perícia ganha em outra etapa aparece travada.
-- **Poderes, magias e itens** podem ser arrastados de qualquer lugar (barra de compêndios, aba Itens, a própria lista do assistente) para a etapa certa. Ao lado, cada etapa sugere o que cabe ali: os poderes da raça, os poderes gerais por categoria (Destino, Combate, Tormenta, Magia, Grupo, Geral), as habilidades de 1º nível da classe, os poderes de classe (com a classe escolhível, para classes variantes), o poder da origem escolhida, os concedidos da divindade. A aba **Todos** tem filtro por tipo e subtipo, e a lista carrega de 30 em 30 conforme rola. Passar o mouse mostra a descrição.
-- **Magias** entram na raça, na classe, na origem ou na divindade — onde forem ganhas. Na classe, o assistente diz quantas ela conhece no 1º nível (somando o que uma habilidade escolhida dá, como a magia a mais do Caminho do Arcanista: Mago) e já filtra as do círculo e tipo certos.
-- **Complicação** (regra opcional do Heróis de Arton): um poder de complicação e, em troca, um poder geral à escolha, com as mesmas categorias de poderes gerais da raça.
-- **Origem e divindade** são texto livre, com sugestões das origens dos livros e dos vinte deuses do Panteão. Os concedidos aparecem tanto pelo domínio ("Guerra") quanto pelo nome do deus ("Arsenal"), como os suplementos escrevem, e os deuses menores dos suplementos ("Neruíte, a Deusa do Sono") ficam na aba **Outras divindades**, caso tenha algum suplemento que adicione o poder desses deuses.
-- **Equipamento:** o jogador marca as proficiências (que vão para a ficha) e escolhe o equipamento inicial do livro — o kit de viagem, uma arma simples, uma marcial se tiver proficiência, a armadura (ou brunea; arcanistas começam sem) e o escudo leve. Esses entram como **recebidos**. Com **Posso comprar** ligado, o resto sai do dinheiro inicial (T$ 4d6 por padrão): a conta aparece na hora e, se passar do dinheiro, fica vermelha e a criação não é concluída.
-- O que foi montado fica salvo no ator: fechar a janela não perde nada, e Mestre e jogador podem preencher juntos. Enquanto a ficha não tem raça nem classe, o cabeçalho mostra o botão **Criar personagem**.
-
-![Assistente de Criação na etapa Classe: Arcanista com as perícias da classe marcadas, o Caminho do Mago entre as habilidades de 1º nível e três de quatro magias escolhidas (o caminho soma uma às três da classe); à direita, a aba Magias já filtrada para magias arcanas de 1º círculo](docs/assistente-de-criacao.png)
-
-*Etapas no topo, a escolha no meio e, à direita, o que cabe na etapa — pronto para arrastar.*
-
-O Mestre escolhe em *Fontes do Assistente de Criação* quais compêndios (do sistema, de módulos como os suplementos, e do mundo) e se os itens do mundo entram nas listas. Com o **T20 Hayd UI**, cada poder e magia criado já leva a anotação de origem (raça, origem, devoção, 1º nível) da Ficha Hayd.
-
-O assistente e o planejador são de **impacto irrelevante**: só trabalham com a janela aberta. Fora dela, o que roda é uma checagem ao criar um ator e outra ao abrir ou redesenhar uma ficha (para trocar entre os botões *Criar personagem* e *Níveis*), na casa de milésimos de milissegundo. O Mestre desliga cada um no mundo pelas chaves *Assistente de Criação de Personagem* e *Planejador de Níveis*, na categoria Criação das configurações.
-
-### Planejador de Níveis
-
-O botão **Níveis** no cabeçalho da ficha abre uma janela com o mesmo jeito do assistente, com os níveis de 1 a 20 na lateral. O 1º nível mostra um resumo da ficha, e os seguintes servem para planejar e subir de nível:
-
-- **Classe do nível:** um cartão para cada classe da ficha (com o nível de classe que ela vai ganhar) e um **+** para entrar numa classe nova (multiclasse). Na lista ao lado, as habilidades daquele nível da classe ficam destacadas — nada entra sozinho, porque algumas classes (como o arcanista) escolhem entre elas.
-- **Poderes, magias, perícias e proficiências** do nível, com as mesmas listas, filtros e arrastar-e-soltar do assistente. Para classes que lançam magias, a lista de magias já abre no tipo da classe (arcanas ou divinas) e nos círculos que ela lança naquele nível, e a janela avisa quantas magias a classe aprende e quando chega a um círculo novo.
-- **Habilidades que melhoram com o nível** são ajustadas sozinhas quando dá — o *Ataque Furtivo* ganha +1d6 nos níveis certos. Quando o assistente não consegue mudar o valor, ele avisa para conferir à mão.
-- Dá para planejar vários níveis à frente: a lateral mostra a classe planejada em cada um, e o plano fica salvo no ator. *Subir para o Nº nível* aplica o próximo nível, ajusta PV e PM e anuncia no chat. Se todos os níveis até um nível à frente já têm classe planejada, o botão vira *Subir até o Nº nível* e aplica todos de uma vez, um de cada vez e na ordem.
-- A lateral separa os níveis pelos **patamares de jogo** do livro — Iniciante (1º–4º), Veterano (5º–10º), Campeão (11º–16º) e Lenda (17º–20º) —, cada um com a sua cor e mais lendário que o anterior. Subir de nível abre uma comemoração na janela; o nível que abre um patamar novo é avisado no plano e ganha uma comemoração maior, também anunciada no chat.
-- Nos níveis já alcançados, a janela lista o que foi anotado em cada nível e os poderes e magias da ficha **sem nível anotado**, com um botão para pôr cada um no nível certo. Assim, personagens que já existiam também ficam organizados por nível na Ficha Hayd (precisa do **T20 Hayd UI**). Um nível alcançado sem classe (de uma ficha antiga, ou subido fora do planejador) pede para o jogador dizer em que classe foi; uma classe com todos os níveis já vinculados fica travada.
+Também no Foundry 14, itens, fichas e cenas feitos no Foundry 13 são convertidos ao entrar no mundo, e uma fórmula como "some a Constituição na Defesa" volta a contar a Constituição com os bônus.
 
 ### Configurações
 

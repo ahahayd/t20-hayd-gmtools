@@ -8,6 +8,7 @@
  *   (vários poderes de uma vez, como ao importar um personagem, saem numa
  *   mensagem só);
  * - o botão "Automações" da ficha do item brilhando.
+ * No Planejador de Níveis o aviso sai na própria janela, e não no chat.
  * Ignorar não custa nada: a mensagem fica lá e o brilho some quando a
  * automação é ligada. Dá para desligar as dicas nas configurações.
  */
@@ -33,24 +34,33 @@ export function registrarConfiguracaoDica() {
   });
 }
 
-function dicasLigadas() {
+export function dicasLigadas() {
   if (!automacoesAtivas()) return false;
   try { return !!game.settings.get(MODULE_ID, SETTING_DICA); }
   catch { return true; }
 }
 
+/** `tipo|nome` → automação (ou null). O catálogo não muda, e uma varredura do
+ *  grupo repete a mesma pergunta para centenas de itens a cada redesenho. */
+const sugestoesPorNome = new Map();
+
 /** Automação que o item poderia ligar e ainda não ligou (ou null). */
 export function sugestaoPendente(item) {
   if (!item || idAutomacao(item)) return null;
-  return automacaoSugeridaForte(item.name, automacoesPara(item));
+  const chave = `${item.type}|${item.name}`;
+  if (!sugestoesPorNome.has(chave)) {
+    sugestoesPorNome.set(chave, automacaoSugeridaForte(item.name, automacoesPara(item)));
+  }
+  return sugestoesPorNome.get(chave);
 }
 
 /* ─── Mensagem ao adicionar na ficha ─────────────────────────────────────── */
 
 const pendentesPorAtor = new Map(); // atorId → { ator, itens: Set, timer }
 
-export function aoCriarItem(item, userId) {
-  if (userId !== game.user.id || !dicasLigadas()) return;
+export function aoCriarItem(item, userId, opcoes) {
+  // O Planejador de Níveis avisa na própria janela
+  if (userId !== game.user.id || opcoes?.t20gSemDica || !dicasLigadas()) return;
   const ator = item?.parent;
   if (ator?.documentName !== 'Actor' || !item.isOwner || !sugestaoPendente(item)) return;
 

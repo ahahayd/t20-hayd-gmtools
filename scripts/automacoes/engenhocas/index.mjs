@@ -80,7 +80,12 @@ export function estadoDaEngenhoca(item) {
 const itensReaisPendentes = new Map();
 
 function itemReal(item) {
-  return itensReaisPendentes.get(chaveItem(item)) ?? item;
+  const guardado = itensReaisPendentes.get(chaveItem(item));
+  if (guardado) return guardado;
+  // Ativada de novo antes de a primeira terminar (mira aberta), a primeira limpa a
+  // lista ao fechar. A ficha ainda diz qual é o item: pelo id ou, sem ele, pelo nome.
+  const itens = item?.actor?.items;
+  return itens?.get?.(item.id) ?? itens?.find?.((i) => i.type === item.type && i.name === item.name) ?? item;
 }
 
 async function gravarEstado(item, estado) {
@@ -896,7 +901,8 @@ function podeComecar(item) {
 
 /** Instala os dois wrappers necessários: item, diálogo e descanso. */
 export function ligarFluxo() {
-  const ItemT20 = game.tormenta20?.entities?.ItemT20;
+  // As classes saem do CONFIG: o Tormenta20 1.6 trocou `game.tormenta20.entities` por `documents`.
+  const ItemT20 = CONFIG.Item?.documentClass;
   if (ItemT20 && !ItemT20.prototype._t20gEngenhocas) {
     // Pelo libWrapper quando ativo: o t20-hayd-itens também envolve o roll.
     // MIXED porque a engenhoca enguiçada barra o uso sem chamar o original.
@@ -963,7 +969,7 @@ export function ligarFluxo() {
         // A magia é conjurada de qualquer jeito agora — o cartão DELA
         // recebe uma marca simples quando veio de um teste que falhou, já
         // que ela é idêntica à de um sucesso fora isso.
-        if (conjurada && registro.resultado === 'falha') {
+        if (conjurada && registro.resultado === 'falha' && !registro.supressorAplicado) {
           await marcarConjuracaoFalhou(resultado).catch((err) =>
             console.error(`${MODULE_ID} | Falha ao marcar conjuração como falha`, err));
         }
@@ -992,8 +998,8 @@ export function ligarFluxo() {
     Dialogo._t20gEngenhocas = true;
   }
 
-  const ActorT20 = game.tormenta20?.entities?.ActorT20;
-  if (ActorT20 && !ActorT20.prototype._t20gDescansoEngenhocas) {
+  const ActorT20 = CONFIG.Actor?.documentClass;
+  if (ActorT20?.prototype.descanso && !ActorT20.prototype._t20gDescansoEngenhocas) {
     const original = ActorT20.prototype.descanso;
     ActorT20.prototype.descanso = async function (...args) {
       const resultado = await original.call(this, ...args);
@@ -1090,7 +1096,7 @@ async function transformarEmFalha(message, registro, item) {
 
   if (registro.mensagemConjuracaoId) {
     const mensagemMagia = game.messages.get(registro.mensagemConjuracaoId);
-    if (mensagemMagia) {
+    if (mensagemMagia && !usarSupressor) {
       await marcarConjuracaoFalhou(mensagemMagia).catch((err) =>
         console.error(`${MODULE_ID} | Falha ao marcar a conjuração como falha`, err));
     }
@@ -1267,7 +1273,7 @@ async function aplicarReset(atores) {
     const base = calcularCD({ custoBase: depois.custoBase, aparatos: depois.aparatos });
     snapshot.push({ actorId: item.actor.id, itemId: item.id, estado });
     await gravarEstado(item, depois);
-    linhas.push(`<li>${esc(item.name)}</b>: CD ${antes} → ${base}
+    linhas.push(`<li><b>${esc(item.name)}</b>: CD ${antes} → ${base}
       </li>`);
   }
   return { snapshot, linhas };

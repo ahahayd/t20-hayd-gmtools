@@ -27,7 +27,7 @@
  */
 
 import {
-  alternarModo, aplicarBonusAcerto, aplicarBonusDano, textoDaMargem
+  alternarModo, aplicarBonusAcerto, aplicarBonusDano, formulaLegivel, textoDaMargem
 } from './scripts/preview-dano.mjs';
 import { engenhocas } from './scripts/automacoes/engenhocas/index.mjs';
 import { automacoesAtivas } from './scripts/automacoes/runtime.mjs';
@@ -238,6 +238,8 @@ async function calcularPreview(item, form) {
     const comAtaque = temRolagem(clone, 'ataque');
     const comDano = temRolagem(clone, 'dano');
     const rolagemAtaque = clone.system.rolls.find((r) => r.type === 'ataque');
+    // Só item com margem de ameaça dá crítico no sistema: poder e consumível com ataque nunca dão.
+    const podeCritico = comAtaque && Number(clone.system.criticoM) > 0;
 
     clone.system.rolled = {};
     let ataque = null;
@@ -248,7 +250,7 @@ async function calcularPreview(item, form) {
         ataque = {
           formula: roll.formula,
           roll,
-          margem: textoDaMargem(clone.system.criticoM),
+          margem: podeCritico ? textoDaMargem(clone.system.criticoM) : null,
           multiplicador: Number(clone.system.criticoX) || 2
         };
       }
@@ -264,7 +266,7 @@ async function calcularPreview(item, form) {
       await clone.rollDamage({ options: { ...config, critical: false } });
       dano = colherDano(clone);
 
-      if (comAtaque) {
+      if (podeCritico) {
         // Crítico forjado: é assim que o sistema (armas) e o t20-hayd-itens
         // (Pena de Kraken, Assassina) descobrem que houve crítico. Só o
         // parâmetro `critical` não bastaria — eles nem olham para ele.
@@ -357,7 +359,8 @@ function textoDasLinhas(linhas, modo) {
   return linhas.map((linha) => {
     const nome = varias ? `${linha.nome}: ` : '';
     const total = modo ? ` = ${linha.total}` : '';
-    return `${nome}${linha.formula}${total}`;
+    const { damageTypes, healingTypes } = CONFIG.T20;
+    return `${nome}${formulaLegivel(linha.formula, { ...damageTypes, ...healingTypes })}${total}`;
   }).join('  ·  ');
 }
 
@@ -376,7 +379,7 @@ function pintar(painel, linhas, dados) {
     escrever(linhas.acerto, formulaDe(dados?.ataque), !!dados?.ataque);
     const extra = linhas.acerto.querySelector('.t20g-preview-extra');
     if (extra) {
-      extra.textContent = dados?.ataque
+      extra.textContent = dados?.ataque?.margem
         ? t('PreviewCriticoInfo', {
           margem: dados.ataque.margem,
           mult: dados.ataque.multiplicador

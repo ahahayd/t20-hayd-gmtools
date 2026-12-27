@@ -43,3 +43,15 @@ test('jovem sem complicações não cria nada; cada complicação vira um efeito
   assert.equal(efeitos.length, 4);
   assert.equal(new Set(COMPLICACOES_IDADE.map((c) => c.id)).size, COMPLICACOES_IDADE.length);
 });
+
+// Perícia que não existe no sistema derruba a ficha inteira (PV e perícias viram 0).
+test('as complicações só mexem em perícias que existem no sistema', () => {
+  const existem = new Set(('acro ades atle atua cava conh cura dipl enga fort furt guer inic inti intu inve '
+    + 'joga ladi luta mist nobr perc pilo pont refl reli sobr vont').split(' '));
+  for (const c of COMPLICACOES_IDADE) {
+    for (const { key } of c.mudancas) {
+      const chave = key.match(/^system\.pericias\.([^.]+)\.bonus$/)?.[1];
+      if (chave) assert.ok(existem.has(chave), `${c.nome}: perícia "${chave}" não existe`);
+    }
+  }
+});

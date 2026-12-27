@@ -1,4 +1,5 @@
 import { AUTOMACOES } from './catalogo.mjs';
+import { condicaoCompleta } from '../condicoes.mjs';
 import { MODULE_ID } from './runtime.mjs';
 import { FLAG_MODELO, specDoModelo } from './aura/modelo.mjs';
 
@@ -14,7 +15,7 @@ export function definicaoDe(item) {
   // Modelo de Aura: o bloco `aura` vem da configuração do próprio item.
   if (def.auraModelo) {
     def.aura = specDoModelo(item.getFlag(MODULE_ID, FLAG_MODELO), {
-      lerDados: dadosDeRolagem, condicao: condicaoDoSistema
+      lerDados: dadosDeRolagem, condicao: condicaoCompleta
     });
   }
   return def;
@@ -42,10 +43,6 @@ function dadosDeRolagem(ator) {
   }
   dados.defesa = Number(sistema.attributes?.defesa?.value) || 0;
   return dados;
-}
-
-function condicaoDoSistema(id) {
-  return (CONFIG.statusEffects ?? []).find((s) => s.id === id) ?? null;
 }
 
 export function valorContador(item) {

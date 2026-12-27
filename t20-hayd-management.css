@@ -511,7 +511,7 @@ ul.currency li.currency-item.thm-send {
 }
 
 .thm-chat-card .thm-chat-header i {
-  color: #782e22;
+  color: var(--t20a-chat-cor, #782e22);
 }
 
 .thm-chat-card .thm-chat-body {
@@ -561,7 +561,9 @@ ul.currency li.currency-item.thm-send {
   gap: var(--t20g-e3);
 }
 
-.thm-party-sheet .thm-gm-acao {
+/* O `.thm-gm-tools` a mais vence a regra geral de botão do hayd-ui-base, que
+   empata em especificidade, carrega depois e achatava o cartão. */
+.thm-party-sheet .thm-gm-tools .thm-gm-acao {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr);
   grid-template-areas:
@@ -571,7 +573,7 @@ ul.currency li.currency-item.thm-send {
   gap: 0 var(--t20g-e3);
   width: 100%;
   height: auto;
-  padding: var(--t20g-e4);
+  padding: var(--t20g-e3);
   background: var(--t20g-s1);
   border: 1px solid var(--t20g-line);
   border-radius: var(--t20g-r2);
@@ -584,7 +586,7 @@ ul.currency li.currency-item.thm-send {
     transform var(--t20g-transicao);
 }
 
-.thm-party-sheet .thm-gm-acao:hover {
+.thm-party-sheet .thm-gm-tools .thm-gm-acao:hover {
   background: var(--t20g-s2);
   border-color: var(--t20g-accent-linha);
 }
@@ -770,6 +772,7 @@ ul.currency li.currency-item.thm-send {
 .thm-rc-pv { color: var(--thm-pv-cor, #4caf50); }
 .thm-rc-pm { color: var(--thm-pm-cor, #42a5f5); }
 .thm-rc-note { font-size: 0.85em; opacity: 0.7; margin: 2px 0 0; }
+.thm-desfeito .thm-rest-chat { opacity: 0.5; text-decoration: line-through; }
 
 /* ===== Gerenciar Parties — linhas de pasta e toggle de subpasta ========== */
 

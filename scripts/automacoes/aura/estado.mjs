@@ -8,7 +8,7 @@
 import { MODULE_ID } from '../runtime.mjs';
 import { definicaoDe } from '../estado.mjs';
 import { aurasAtivas, raioEfetivo, normalizarEstado } from './regras.mjs';
-import { apagarChave } from '../../versao.mjs';
+import { apagarChave, tokensDaCena } from '../../versao.mjs';
 
 /** Flag no ATOR fonte: `{ [itemId]: estado }`. */
 export const FLAG_AURAS = 'auras';
@@ -77,7 +77,8 @@ export async function ativarAura(item, { aprimoramentos = {} } = {}) {
   const ator = item?.actor;
   if (!ator) return null;
 
-  const token = ator.token?.object ?? ator.getActiveTokens?.()[0] ?? null;
+  // O documento, não o desenho: no v14 quem está em outro andar não é desenhado
+  const token = ator.token ?? ator.getActiveTokens?.(false, true)[0] ?? null;
   if (!token) {
     ui.notifications.warn(game.i18n.localize('T20HaydGMTools.AuraPrecisaToken'));
     return null;
@@ -116,8 +117,8 @@ export async function desativarAura(ator, itemId) {
  * na cena nova, a aura continua presa à anterior (o recálculo a ignora).
  */
 export async function mudarDeCena(ator, itemId, cenaId) {
-  const token = ator?.getActiveTokens?.().find((t) => t.document?.parent?.id === cenaId)
-    ?? canvas?.tokens?.placeables?.find((t) => t.actor?.uuid === ator?.uuid)
+  const token = ator?.getActiveTokens?.(false, true).find((doc) => doc.parent?.id === cenaId)
+    ?? tokensDaCena().find((t) => t.actor?.uuid === ator?.uuid)
     ?? null;
   if (!token) return;
   await ator.update({

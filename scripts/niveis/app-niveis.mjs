@@ -31,6 +31,9 @@ import {
   aplicarNivel, anunciarNiveis, escalasDaClasse, uiAtivo, UI_ID, FLAG_PLANO, CATEGORIA_POR_TIPO
 } from './aplicar-nivel.mjs';
 
+import { ligarSugeridas } from '../automacoes/motor.mjs';
+import { dicasLigadas, sugestaoPendente } from '../automacoes/dica-automacao.mjs';
+
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const TextEditorImpl = () => foundry.applications.ux.TextEditor.implementation;
 
@@ -97,6 +100,8 @@ export class NiveisApp extends HandlebarsApplicationMixin(ApplicationV2) {
       tirarAnotacao: NiveisApp.#onTirarAnotacao,
       vincularClasse: NiveisApp.#onVincularClasse,
       desvincularClasse: NiveisApp.#onDesvincularClasse,
+      ligarAutomacao: NiveisApp.#onLigarAutomacao,
+      dispensarAutomacoes: NiveisApp.#onDispensarAutomacoes,
       quantidade: () => {}
     }
   };
@@ -130,6 +135,8 @@ export class NiveisApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #ocupado = false;
   /** A lista "sem nível anotado" fica aberta entre redesenhos se o jogador a abriu. */
   #semNivelAberto = false;
+  /** Itens cujo aviso de automação foi dispensado nesta janela. */
+  #semAviso = new Set();
   /** uuid da classe → PV e PM por nível, de classes que não estão na ficha. */
   #porNivelClasse = new Map();
 
@@ -259,13 +266,39 @@ export class NiveisApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ...p, alcancado: atual >= p.de, atual: p.id === patamarAtual,
       niveis: lateral.filter(l => l.n >= p.de && l.n <= p.ate)
     }));
-    const ctx = { lateral, patamares, nivel: n, atual, ocupado: this.#ocupado };
+    const ctx = { lateral, patamares, nivel: n, atual, ocupado: this.#ocupado, automacoes: this.#ctxAutomacoes() };
     if (n === 1) ctx.resumo = this.#ctxResumo();
     if (n <= atual) ctx.alcancado = await this.#ctxAlcancado(n);
     else ctx.plano = await this.#ctxPlano(n, porNivel);
     ctx.temSugestoes = !!ctx.plano?.sugestoes;
     ctx.sugestoes = ctx.plano?.sugestoes ?? null;
     return ctx;
+  }
+
+  /** O que o planejador pôs na ficha e tem automação ainda desligada. */
+  #itensComAutomacao() {
+    if (!this.actor.isOwner || !dicasLigadas()) return [];
+    return Object.values(this.#plano.aplicados ?? {}).flatMap(a => a?.itens ?? [])
+      .filter(id => !this.#semAviso.has(id)).map(id => this.actor.items.get(id)).filter(sugestaoPendente);
+  }
+
+  #ctxAutomacoes() {
+    const itens = this.#itensComAutomacao();
+    if (!itens.length) return null;
+    return {
+      texto: game.i18n.localize(`T20HaydGMTools.Varredura.${itens.length > 1 ? 'NivelVarios' : 'NivelUm'}`),
+      itens: itens.map(i => ({ id: i.id, nome: i.name, dica: game.i18n.format('T20HaydGMTools.Varredura.NivelLigar', { nome: i.name }) }))
+    };
+  }
+
+  static async #onLigarAutomacao(event, target) {
+    const item = this.actor.items.get(target.dataset.item);
+    if (item) await ligarSugeridas([item]);
+  }
+
+  static #onDispensarAutomacoes() {
+    for (const item of this.#itensComAutomacao()) this.#semAviso.add(item.id);
+    this.render();
   }
 
   #ctxResumo() {

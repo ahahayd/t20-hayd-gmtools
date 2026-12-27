@@ -119,7 +119,7 @@ export const COMPLICACOES_IDADE = [
   { id: 'pulmao', nome: 'Pulmão Ruim', texto: 'Testes de Fortitude para não ficar fatigado desde a primeira rodada ao correr ou prender o fôlego; fica fatigado ao fazer investida.', mudancas: [] },
   {
     id: 'rabugento', nome: 'Rabugento', texto: '−5 em testes de Carisma e perícias de Carisma, exceto Intimidação.',
-    mudancas: [M('system.modificadores.atributos.car', -5), pericia('adles', -5), pericia('atua', -5), pericia('dipl', -5), pericia('enga', -5), pericia('joga', -5)]
+    mudancas: [M('system.modificadores.atributos.car', -5), pericia('ades', -5), pericia('atua', -5), pericia('dipl', -5), pericia('enga', -5), pericia('joga', -5)]
   },
   { id: 'recurvado', nome: 'Recurvado', texto: 'Conta como um tamanho menor para alcance natural, manobras e armas que empunha.', mudancas: [] },
   { id: 'sono', nome: 'Sono Ruim', texto: 'Recuperação de PV e PM no descanso sempre uma categoria pior.', mudancas: [] },

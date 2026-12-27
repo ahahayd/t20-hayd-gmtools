@@ -209,7 +209,9 @@ function textoDosAprimoramentos(message) {
   return div.textContent;
 }
 
+/** Item do cartão do sistema. Só ele traz as flags do T20: um resumo de outro módulo não conta de novo. */
 function itemDaMensagem(message) {
+  if (!message.flags?.tormenta20) return null;
   const id = String(message.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
   if (!id) return null;
   const ator = ChatMessage.getSpeakerActor(message.speaker)
@@ -342,7 +344,7 @@ export async function rolar(ator, id) {
   await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor: ator }),
     flavor: `<div class="t20g-dc-flavor"><i class="${ICONE}"></i> <b>${esc(inst.rotulo)}</b>
-      <span class="t20g-dc-origem">${esc(inst.itemNome)}</span>${pe}</div>`,
+      ${inst.itemNome === inst.rotulo ? '' : `<span class="t20g-dc-origem">${esc(inst.itemNome)}</span>`}${pe}</div>`,
     flags: { [MODULE_ID]: { danoContinuo: { id: inst.id, item: inst.itemId } } }
   });
   await gravar(ator, id, proxima);
