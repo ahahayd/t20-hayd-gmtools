@@ -28,3 +28,10 @@ test('a margem do cartão (a que o sistema usa no dano) vence a do dado', async 
   const rolagem = { options: { type: 'attack' }, dice: [{ faces: 20, options: { critical: 20 }, results: [{ result: 19, active: true }] }] };
   assert.equal(estadoDoAtaque({ flags: { tormenta20: { itemData: { criticoM: 19 } } }, rolls: [rolagem] }).critico, true);
 });
+
+test('a margem com efeitos de uso sobrevive à rerrolagem e vence a da arma', async () => {
+  // Arma 19 com +1 na margem pelo uso: o cartão salvo diz 19, a rolagem anotada, 18.
+  const { estadoDoAtaque, OPCAO_MARGEM } = await import('../scripts/ataque.mjs');
+  const refeita = { options: { type: 'attack', [OPCAO_MARGEM]: 18 }, dice: [{ faces: 20, options: {}, results: [{ result: 18, active: true }] }] };
+  assert.equal(estadoDoAtaque({ flags: { tormenta20: { itemData: { criticoM: 19 } } }, rolls: [refeita] }).critico, true);
+});

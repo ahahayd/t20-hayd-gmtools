@@ -141,3 +141,92 @@ test('o termo que só vale no crítico volta ao virar crítico de novo', () => {
   assert.match(aplicar, /Object\.assign\(flagsExtra, sub\.flags \?\? \{\}\)/);
   assert.match(aplicar, /const update = \{\r?\n\s*\.\.\.flagsExtra,/);
 });
+
+// Funções do recálculo do crítico, com termos de dado e de número de mentira.
+function carregarRecalculo(versaoLancinante = 'default') {
+  const trecho = (de, ate) => gmtools.slice(gmtools.indexOf(de), gmtools.indexOf(ate));
+  const flavor = (t) => (t.options.flavor ? `[${t.options.flavor}]` : '');
+  class Die {
+    constructor(number, faces, tipo = '') { Object.assign(this, { number, faces, options: { flavor: tipo }, modifiers: [] }); }
+    get formula() { return `${this.number}d${this.faces}${flavor(this)}`; }
+  }
+  class NumericTerm {
+    constructor(number, tipo = '') { Object.assign(this, { number, options: { flavor: tipo } }); }
+    get formula() { return `${this.number}${flavor(this)}`; }
+  }
+  const mais = () => ({ formula: '+', options: {} });
+  const api = new Function('foundry', 'game', 'Hooks', 'envolverMetodo', 'OPCAO_MARGEM', 'resolverItemDaMensagem', `
+    const OPCAO_CRITICO = 't20gCritico';
+    ${trecho('/** Como o Lancinante multiplica', '/** Rola de novo uma rolagem de dano')}
+    return { anotarCriticoDoUso, criticoDoUso, indicesDeDano, termosNoCritico, termosSemCritico };
+  `)({ dice: { terms: { Die, NumericTerm }, Roll: { replaceFormulaData: (f) => f } } },
+    { settings: { get: () => versaoLancinante } }, { once() {} }, () => {}, 'margem', () => null);
+  /** Rola uma arma e devolve o dano como ele volta da mensagem salva. */
+  const usar = ({ criticoX, partes = [], termos, critico = false, lancinante = false }) => {
+    const dano = { options: {}, terms: termos };
+    api.anotarCriticoDoUso({
+      type: 'arma',
+      effects: lancinante ? [{ system: { identifier: 'lancinating' } }] : [],
+      getRollData: () => ({}),
+      system: { criticoX, rolls: [{ name: 'Dano', type: 'dano', parts: partes }], rolled: { Ataque: { _critical: critico }, Dano: dano } }
+    });
+    dano.options = JSON.parse(JSON.stringify(dano.options));
+    return dano;
+  };
+  return { ...api, usar, Die, NumericTerm, mais };
+}
+// A mensagem guarda a arma de origem, sem os efeitos marcados na janela de uso.
+const mensagemDaAdaga = { getFlag: () => ({ criticoX: 2 }) };
+
+test('o crítico inserido ou rerolado usa o multiplicador com os efeitos de uso', () => {
+  // Bug relatado: adaga (1d4, x2) com um efeito de uso de +1 no multiplicador;
+  // inserir um resultado que vira crítico dava 2d4, e não 3d4.
+  const r = carregarRecalculo();
+  const normal = r.usar({ criticoX: 3, termos: [new r.Die(1, 4)] });
+  assert.deepEqual(r.termosNoCritico(normal, r.criticoDoUso(mensagemDaAdaga, normal)), ['3d4']);
+  const critico = r.usar({ criticoX: 3, critico: true, termos: [new r.Die(3, 4)] });
+  assert.deepEqual(r.termosSemCritico(critico, r.criticoDoUso(mensagemDaAdaga, critico)), ['1d4']);
+  // Cartão antigo, sem a anotação: continua valendo o multiplicador da arma.
+  assert.equal(r.criticoDoUso(mensagemDaAdaga, { options: {} }).mult, 2);
+});
+
+test('virar crítico soma o que só vale no crítico e aplica o Lancinante', () => {
+  // O sistema tira o +10 do Dilacerante da rolagem normal: ele vem da anotação.
+  const dilacerante = { criticoX: 3, partes: [['1d8', 'corte'], ['4', ''], ['10', 'danoCritico']] };
+  const virar = (versao, lancinante) => {
+    const r = carregarRecalculo(versao);
+    const dano = r.usar({ ...dilacerante, lancinante, termos: [new r.Die(1, 8), r.mais(), new r.NumericTerm(4)] });
+    return r.termosNoCritico(dano, r.criticoDoUso(mensagemDaAdaga, dano)).join(' ');
+  };
+  assert.equal(virar('default', false), '3d8 + 4 + 10[danoCritico]');
+  assert.equal(virar('default', true), '3d8 + 12 + 30[danoCritico]');
+  assert.equal(virar('revised', true), '3d8 + 4 + 30[danoCritico]');
+});
+
+test('um crítico natural que deixa de ser crítico desfaz os dados multiplicáveis', () => {
+  // No crítico o sistema apaga o tipo danoMultiplicavel do termo.
+  const r = carregarRecalculo();
+  const dano = r.usar({
+    criticoX: 3, critico: true, partes: [['1d4', 'corte'], ['1d6', 'danoMultiplicavel']],
+    termos: [new r.Die(3, 4), r.mais(), new r.Die(3, 6)]
+  });
+  assert.equal(r.termosSemCritico(dano, r.criticoDoUso(mensagemDaAdaga, dano)).join(' '), '1d4 + 1d6[danoMultiplicavel]');
+});
+
+test('rolagens extras do cartão não são multiplicadas pelo crítico', () => {
+  const { indicesDeDano } = carregarRecalculo();
+  const ataque = { options: { type: 'attack' } };
+  const extra = { options: { haydExtra: true } };
+  assert.deepEqual(indicesDeDano({ rolls: [ataque, { options: { t20gCritico: { mult: 3 } } }, extra] }), [1]);
+});
+
+test('Pena de Kraken (T20 Hayd Itens): o dado muda ao entrar e ao sair do crítico', () => {
+  const r = carregarRecalculo();
+  const pena = { normal: '1d8', critico: '2d6' };
+  const normal = r.usar({ criticoX: 3, termos: [new r.Die(1, 8, 'corte')] });
+  normal.options.haydDadoBase = pena;
+  assert.deepEqual(r.termosNoCritico(normal, r.criticoDoUso(mensagemDaAdaga, normal)), ['6d6[corte]']);
+  const critico = r.usar({ criticoX: 3, critico: true, termos: [new r.Die(6, 6, 'corte')] });
+  critico.options.haydDadoBase = pena;
+  assert.deepEqual(r.termosSemCritico(critico, r.criticoDoUso(mensagemDaAdaga, critico)), ['1d8[corte]']);
+});

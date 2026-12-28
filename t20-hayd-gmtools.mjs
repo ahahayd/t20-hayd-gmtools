@@ -62,6 +62,8 @@ import './t20-hayd-mensagens-dano.mjs';
 import './t20-hayd-presets.mjs';
 import { IMPACTO_CHAVES, nivelDaConfiguracao, temEtiquetaDeImpacto } from './scripts/impacto.mjs';
 import { atalhoDeMenu } from './scripts/atalho-menu.mjs';
+import { OPCAO_MARGEM } from './scripts/ataque.mjs';
+import { envolverMetodo } from './scripts/envolver.mjs';
 import './scripts/chat-no-fim.mjs';
 import { protegerCondicoes } from './scripts/condicoes.mjs';
 import { ehV14, itemDeMenu, tokensDaCena } from './scripts/versao.mjs';
@@ -593,6 +595,11 @@ async function aplicarNovasRolagens(message, substituicoes) {
 
 /** Flag com os termos do dano em cada estado de crítico (ver abaixo). */
 const FLAG_DANO_CRITICO = 'danoPorCritico';
+/**
+ * Opção da rolagem de dano com o que valeu no uso, já com os efeitos marcados:
+ * { mult, lancinante, soCritico, minmax } (ver anotarCriticoDoUso).
+ */
+const OPCAO_CRITICO = 't20gCritico';
 
 /** Resolve o item (arma) de um card de rolagem a partir do conteúdo da mensagem. */
 function resolverItemDaMensagem(message) {
@@ -616,13 +623,13 @@ function resolverItemDaMensagem(message) {
 }
 
 /**
- * Margem de crítico da rolagem. A rolagem pode perder `dice[0].options.critical`
- * (o `clone()` da rerolagem re-parseia a fórmula e descarta as options do dado),
- * então o valor confiável vem do flag `tormenta20.itemData.criticoM`, gravado
- * pela arma no momento do teste. Ordem: options do dado → flag → 20.
+ * Margem de crítico da rolagem: a anotada no uso, já com os efeitos marcados.
+ * Cartões sem a anotação usam a do dado (que a rerrolagem perde: o `clone()`
+ * re-parseia a fórmula) e depois a da arma, que não tem os efeitos de uso.
  */
 function margemCritico(message, roll) {
-  return Number(roll?.dice?.[0]?.options?.critical)
+  return Number(roll?.options?.[OPCAO_MARGEM])
+    || Number(roll?.dice?.[0]?.options?.critical)
     || Number(message?.getFlag?.('tormenta20', 'itemData')?.criticoM)
     || 20;
 }
@@ -643,15 +650,87 @@ function classesDeDestaqueAtaque(message, roll) {
   return [];
 }
 
+/** Como o Lancinante multiplica os números no crítico: 'todos', 'soCritico' ou '' (não tem). */
+function modoLancinante(item) {
+  // Efeito na arma no T20 1.6; marca em `upgrades` no 1.5.
+  const tem = [...(item.effects ?? [])].some((e) => e.system?.identifier === 'lancinating')
+    || Object.values(item.system.upgrades ?? {}).includes('lancinating');
+  if (!tem) return '';
+  return game.settings.get('tormenta20', 'lancinatingVersion') === 'revised' ? 'soCritico' : 'todos';
+}
+
+/** Fórmulas das partes do dano com este tipo, separadas como o `damageRoll` separa. */
+function partesDoTipo(partes, tipo, dados) {
+  return (partes ?? []).filter((p) => p?.[1] === tipo)
+    .flatMap(([formula]) => String(formula ?? '').split('+').map((f) => f.trim()).filter((f) => f && f !== '0'))
+    .map((f) => foundry.dice.Roll.replaceFormulaData(f, dados, { missing: '0' }));
+}
+
 /**
- * Multiplicador de crítico da arma (`criticoX`): o do item do ator, já que o
- * flag da mensagem guarda o item de origem. Padrão 2.
+ * Anota em cada rolagem de dano da arma o que o recálculo do crítico precisa.
+ * Só dá para saber na hora do uso: a mensagem guarda a arma de origem, sem os
+ * efeitos marcados na janela, e o sistema tira da rolagem normal os termos que
+ * só valem no crítico.
  */
-function multiplicadorCritico(message) {
-  const doFlag = Number(message?.getFlag?.('tormenta20', 'itemData')?.criticoX);
-  if (doFlag > 0) return doFlag;
-  const doItem = Number(resolverItemDaMensagem(message)?.system?.criticoX);
-  return doItem > 0 ? doItem : 2;
+function anotarCriticoDoUso(item, minmax) {
+  const mult = Number(item?.system?.criticoX);
+  if (item?.type !== 'arma' || !(mult > 0)) return;
+  const lancinante = modoLancinante(item);
+  const critico = !!item.system.rolled?.Ataque?._critical;
+  const dados = item.getRollData();
+  for (const r of (item.system.rolls ?? []).filter((i) => i.type === 'dano')) {
+    const roll = item.system.rolled?.[r.name];
+    if (!roll?.options) continue;
+    const soCritico = partesDoTipo(r.parts, 'danoCritico', dados);
+    roll.options[OPCAO_CRITICO] = { mult, lancinante, soCritico, ...(minmax ? { minmax } : {}) };
+    if (!critico) continue;
+    // No crítico o sistema apaga estes tipos: marca os termos para a volta ao normal.
+    const semTipo = (roll.terms ?? []).slice(1).filter((termo) => !termo.options?.flavor);
+    const marcar = (formulas, marca) => {
+      for (const f of formulas) {
+        const [, n, faces] = f.match(/^(\d*)d(\d+)/) ?? [];
+        const termo = semTipo.find((x) => !x.options.t20gNoCritico && (faces
+          ? ehTermoDeDado(x) && x.faces === Number(faces) && x.number === (Number(n) || 1) * mult
+          : ehTermoNumerico(x) && x.number === Number(f) * mult));
+        if (termo) termo.options.t20gNoCritico = marca;
+      }
+    };
+    marcar(partesDoTipo(r.parts, 'danoMultiplicavel', dados).filter((f) => /^\d*d\d+/.test(f)), 'danoMultiplicavel');
+    if (lancinante === 'soCritico') marcar(soCritico.filter((f) => Number(f)), 'danoCritico');
+  }
+}
+
+Hooks.once('setup', () => {
+  const proto = 'CONFIG.Item.documentClass.prototype';
+  envolverMetodo(`${proto}.rollAttack`, async function (original, ...args) {
+    const saida = await original(...args);
+    const margem = Number(this.system?.criticoM);
+    if (margem > 0) {
+      for (const r of (this.system.rolls ?? []).filter((i) => i.type === 'ataque')) {
+        const roll = this.system.rolled?.[r.name];
+        if (roll?.options) roll.options[OPCAO_MARGEM] = margem;
+      }
+    }
+    return saida;
+  });
+  envolverMetodo(`${proto}.rollDamage`, async function (original, ...args) {
+    const saida = await original(...args);
+    try { anotarCriticoDoUso(this, args[0]?.options?.minmax); }
+    catch (err) { console.warn('T20 Hayd GMTools | Falha ao anotar o crítico do uso', err); }
+    return saida;
+  });
+});
+
+/**
+ * O que valeu no crítico deste ataque: o anotado na rolagem de dano. Cartões
+ * sem a anotação ficam com o multiplicador da arma, sem os efeitos de uso.
+ */
+function criticoDoUso(message, rolagemDeDano) {
+  const anotado = rolagemDeDano?.options?.[OPCAO_CRITICO];
+  if (anotado?.mult > 0) return anotado;
+  const mult = Number(message?.getFlag?.('tormenta20', 'itemData')?.criticoX)
+    || Number(resolverItemDaMensagem(message)?.system?.criticoX);
+  return { mult: mult > 0 ? mult : 2, lancinante: '', soCritico: [] };
 }
 
 /** Índices das rolagens de dano da mensagem (tudo que não é o d20 do ataque). */
@@ -661,7 +740,14 @@ function indicesDeDano(message) {
     const ehAtaque = r?.options?.type === 'attack' || r?.dice?.[0]?.faces === 20;
     if (!ehAtaque) indices.push(i);
   });
-  return indices;
+  // Com a anotação do uso, só o dano da arma: rolagens extras não multiplicam.
+  const daArma = indices.filter((i) => message.rolls[i]?.options?.[OPCAO_CRITICO]);
+  return daArma.length ? daArma : indices;
+}
+
+/** True para um número solto (+10). */
+function ehTermoNumerico(term) {
+  return term instanceof foundry.dice.terms.NumericTerm;
 }
 
 /** True para um termo de dados (1d12, 2d6...). */
@@ -674,11 +760,25 @@ function ehTextoDeOperador(texto) {
   return /^[+\-*/]$/.test(String(texto ?? '').trim());
 }
 
+/**
+ * Primeiro dado do dano neste estado, quando o T20 Hayd Itens anotou que ele
+ * muda no crítico (Pena de Kraken): `{ normal: '1d8', critico: '2d6' }`.
+ */
+function dadoAnotado(roll, estado) {
+  const [, number, faces] = String(roll?.options?.haydDadoBase?.[estado] ?? '').match(/^(\d+)d(\d+)$/) ?? [];
+  return faces ? { number: Number(number), faces: Number(faces) } : null;
+}
+
 /** Fórmula de um dado com outra quantidade, preservando modificadores e flavor. */
-function dadoComQuantidade(term, quantidade) {
+function dadoComQuantidade(term, quantidade, faces = term.faces) {
   const mods = (term.modifiers ?? []).join('');
-  const flavor = term.options?.flavor ? `[${term.options.flavor}]` : '';
-  return `${quantidade}d${term.faces}${mods}${flavor}`;
+  const tipo = term.options?.flavor || term.options?.t20gNoCritico;
+  return `${quantidade}d${faces}${mods}${tipo ? `[${tipo}]` : ''}`;
+}
+
+/** Fórmula de um número com outro valor, preservando o flavor. */
+function numeroComValor(term, valor) {
+  return `${valor}${term.options?.flavor ? `[${term.options.flavor}]` : ''}`;
 }
 
 /** Fórmulas dos termos de uma rolagem, na ordem, operadores inclusive. */
@@ -688,17 +788,25 @@ function termosDaRolagem(roll) {
 
 /**
  * Os mesmos termos, como ficariam NO CRÍTICO: o `damageRoll` do sistema
- * multiplica `terms[0]`, se for dado, e todo dado marcado `danoMultiplicavel`.
+ * multiplica `terms[0]`, se for dado, e todo dado marcado `danoMultiplicavel`,
+ * soma os termos `danoCritico` e, com Lancinante, multiplica os números.
  *
- * Ao contrário do sistema, o flavor `danoMultiplicavel` é MANTIDO, para a volta
- * ao dano normal saber o que desfazer.
+ * Ao contrário do sistema, os flavors são MANTIDOS, para a volta ao dano normal
+ * saber o que desfazer.
  */
-function termosNoCritico(roll, criticoX) {
-  return (roll?.terms ?? []).map((t, i) => {
+function termosNoCritico(roll, { mult, lancinante, soCritico }) {
+  const termos = (roll?.terms ?? []).map((t, i) => {
+    if (ehTermoNumerico(t) && lancinante === 'todos') return numeroComValor(t, t.number * mult);
     const multiplica = i === 0 || t.options?.flavor === 'danoMultiplicavel';
     if (!ehTermoDeDado(t) || !multiplica) return t.formula;
-    return dadoComQuantidade(t, (Number(t.number) || 1) * criticoX);
+    const dado = (i === 0 && dadoAnotado(roll, 'critico')) || t;
+    return dadoComQuantidade(t, (Number(dado.number) || 1) * mult, dado.faces);
   });
+  for (const formula of soCritico) {
+    const valor = lancinante && Number(formula) ? Number(formula) * mult : formula;
+    termos.push('+', `${valor}[danoCritico]`);
+  }
+  return termos;
 }
 
 /**
@@ -706,18 +814,22 @@ function termosNoCritico(roll, criticoX) {
  * descarta os termos `danoCritico` (que só valem no crítico) junto do operador
  * que os precede — o mesmo que o sistema faz ao montar um dano normal.
  */
-function termosSemCritico(roll, criticoX) {
+function termosSemCritico(roll, { mult, lancinante }) {
   const termos = roll?.terms ?? [];
   const out = [];
   termos.forEach((t, i) => {
-    if (t.options?.flavor === 'danoCritico') {
+    const marca = t.options?.t20gNoCritico;
+    if (t.options?.flavor === 'danoCritico' || marca === 'danoCritico') {
       if (ehTextoDeOperador(out[out.length - 1])) out.pop();
       return;
     }
-    const multiplicado = i === 0 || t.options?.flavor === 'danoMultiplicavel';
-    if (ehTermoDeDado(t) && multiplicado) {
-      out.push(dadoComQuantidade(t, Math.max(1, Math.round((Number(t.number) || 1) / criticoX))));
-    } else out.push(t.formula);
+    const multiplicado = i === 0 || t.options?.flavor === 'danoMultiplicavel' || marca === 'danoMultiplicavel';
+    const dado = i === 0 && dadoAnotado(roll, 'normal');
+    if (ehTermoDeDado(t) && dado) out.push(dadoComQuantidade(t, dado.number, dado.faces));
+    else if (ehTermoDeDado(t) && multiplicado) {
+      out.push(dadoComQuantidade(t, Math.max(1, Math.round((Number(t.number) || 1) / mult))));
+    } else if (ehTermoNumerico(t) && lancinante === 'todos') out.push(numeroComValor(t, t.number / mult));
+    else out.push(t.formula);
   });
   return out;
 }
@@ -726,7 +838,9 @@ function termosSemCritico(roll, criticoX) {
 async function rolarComTermos(original, termos) {
   const opcoes = foundry.utils.deepClone(original?.options ?? {});
   const nova = new foundry.dice.Roll(termos.join(' '), {}, opcoes);
-  await nova.evaluate();
+  // Dano maximizado ou minimizado no uso continua assim.
+  const minmax = opcoes[OPCAO_CRITICO]?.minmax;
+  await nova.evaluate({ maximize: minmax === 'max', minimize: minmax === 'min' });
   return nova;
 }
 
@@ -741,11 +855,10 @@ async function rolarComTermos(original, termos) {
  * `tormenta20.itemData` guarda justamente o item de origem, sem essas somas —
  * rolar pelo item descartava tudo isso e deixava só os dados da arma.
  *
- * Os termos de cada estado ficam guardados em `flags.<módulo>.danoPorCritico`,
- * porque a ida e a volta não são simétricas: o termo `danoCritico` (um +10 que
- * só vale no crítico, por exemplo) é DESCARTADO pelo sistema ao montar um dano
- * normal, então não há como deduzi-lo da rolagem normal — mas, se ele já
- * apareceu uma vez, voltar ao crítico o traz de volta.
+ * O que não dá para deduzir da rolagem (multiplicador com os efeitos de uso,
+ * termos `danoCritico` que o sistema descarta do dano normal, Lancinante) vem da
+ * anotação feita no uso (anotarCriticoDoUso). Os termos de cada estado já visto
+ * ficam em `flags.<módulo>.danoPorCritico`, para a ida e a volta baterem.
  */
 async function substituicoesDeDanoPorCritico(message, index, novaAtaque, ataqueOriginal) {
   const cls = classificarRolagens(message);
@@ -756,7 +869,6 @@ async function substituicoesDeDanoPorCritico(message, index, novaAtaque, ataqueO
   if (index !== cls.ataque || cls.dano === -1) return [];
   if (antesCrit === agoraCrit) return [];
 
-  const criticoX = multiplicadorCritico(message);
   const lembrados = foundry.utils.deepClone(message.getFlag(MODULE_ID, FLAG_DANO_CRITICO) ?? {});
   const estadoAtual = antesCrit ? 'critico' : 'normal';
   const estadoNovo = agoraCrit ? 'critico' : 'normal';
@@ -768,9 +880,10 @@ async function substituicoesDeDanoPorCritico(message, index, novaAtaque, ataqueO
   for (const idx of indicesDeDano(message)) {
     const atual = message.rolls[idx];
     if (!atual?.terms?.length) continue;
+    const uso = criticoDoUso(message, atual);
     const termosAtuais = termosDaRolagem(atual);
     const termosNovos = lembrados[idx]?.[estadoNovo]
-      ?? (agoraCrit ? termosNoCritico(atual, criticoX) : termosSemCritico(atual, criticoX));
+      ?? (agoraCrit ? termosNoCritico(atual, uso) : termosSemCritico(atual, uso));
     let nova;
     try {
       nova = await rolarComTermos(atual, termosNovos);

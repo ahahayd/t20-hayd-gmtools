@@ -11,15 +11,20 @@ export function rolagemDeAtaque(message) {
   return (message.rolls ?? []).find((r) => r?.options?.type === 'attack' && r?.dice?.[0]?.faces === 20) ?? null;
 }
 
+/** Opção da rolagem de ataque com a margem que valeu no uso, já com os efeitos marcados. */
+export const OPCAO_MARGEM = 't20gMargemCritico';
+
 /**
  * Margem de crítico do ataque, pela MESMA regra que o sistema usa para
- * multiplicar o dano: a margem da arma gravada no cartão
- * (`tormenta20.itemData.criticoM`, já com os efeitos de uso aplicados). Só sem
- * ela vale a do dado; sem nada, 20. Assim o efeito crítico aparece sempre que
+ * multiplicar o dano: a anotada na rolagem durante o uso, que sobrevive à
+ * rerrolagem. Cartões sem a anotação usam a da arma gravada no cartão
+ * (`tormenta20.itemData.criticoM`, que depois de salva perde os efeitos de
+ * uso), depois a do dado; sem nada, 20. Assim o efeito crítico aparece sempre que
  * o dano sai como crítico.
  */
 export function margemDeCritico(message, rolagem) {
-  return Number(message?.flags?.tormenta20?.itemData?.criticoM)
+  return Number(rolagem?.options?.[OPCAO_MARGEM])
+    || Number(message?.flags?.tormenta20?.itemData?.criticoM)
     || Number(rolagem?.dice?.[0]?.options?.critical)
     || 20;
 }
