@@ -37,12 +37,7 @@ const meus = () => participantes().filter((a) => a.isOwner).sort((a, b) => (b ==
 const donoOnline = (ator) => game.users.some((u) => u.active && !u.isGM && ator.testUserPermission(u, 'OWNER'));
 
 /** O céu do topo: a lua atravessa o mês conforme as ações terminam. */
-const CEU = `<svg class="t20g-ea-paisagem" viewBox="0 0 1000 130" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <g class="estrelas">${[[60, 22, 1.2], [118, 48, 0.9], [205, 18, 1], [268, 40, 1.3], [352, 14, 0.8], [430, 34, 1.1], [515, 20, 0.9], [590, 46, 1.2], [668, 16, 1], [742, 38, 0.8], [815, 24, 1.3], [893, 44, 1], [955, 18, 0.9]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
-  <path class="serra longe" d="M0 96 L70 74 L130 88 L214 58 L286 84 L360 66 L452 92 L548 62 L622 82 L706 54 L792 86 L872 64 L940 82 L1000 70 V130 H0Z"/>
-  <path class="serra meio" d="M0 110 C80 96 150 100 230 108 S390 94 480 104 S650 96 740 108 S900 94 1000 104 V130 H0Z"/>
-  <path class="serra perto" d="M0 122 C140 112 260 116 380 121 S640 113 780 120 S940 114 1000 118 V130 H0Z"/>
-</svg>`;
+const CEU = '<span class="t20g-ea-paisagem" aria-hidden="true"></span>';
 
 class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -57,7 +52,8 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
     this.aba = game.user.isGM ? 'mesa' : 'minha';
     this.aberto = null; // { uuid, slot }: a ação aberta
     this.expandidas = new Set();
-    this.escolhas = new Set(); // recompensas ou castigos marcados
+    this.escolhas = new Set(); // opções marcadas numa decisão
+    this.ganhos = { de: '', lista: {} }; // o que o Mestre está escolhendo para cada recompensa ou castigo
     this.novo = { nome: '', duracao: 'mes', acoes: 1, fora: new Set(), grupo: null, mostrar: true, mercado: null };
     this.criando = null; // a ação que o Mestre está criando ou mudando
     this.gravando = null; // o último campo, a caminho da ficha
@@ -156,6 +152,7 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
     const decisao = ctx.estado === 'decidir' ? ctx.def.decisao?.(ctx) : null;
     if (decisao && !decisao.mestre) return ['t20g-chip--accent', 'fa-hand-pointer', 'Falta decidir'];
     if (jogo.pendenciaDe(ctx) || decisao || (ctx.def.esperaMestre && !jogo.faltamTestes(ctx))) return ['t20g-chip--aviso', 'fa-hand', 'Espera o Mestre'];
+    if (ctx.def.aberta?.(ctx)) return ['t20g-chip--accent', 'fa-hammer', 'Em andamento'];
     return ['t20g-chip--accent', 'fa-dice-d20', ctx.def.externo?.(ctx) ? 'Pronta' : ctx.res.length ? 'Rolando' : 'Pronta para rolar'];
   }
 
@@ -257,12 +254,12 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
     return `${extra ? botao('slot', 'Voltar para a ação', { i: 'fa-arrow-left', cls: 't20g-btn--fantasma t20g-btn--pequeno t20g-ea-volta', dados: { valor: slotsDe()[0] } }) : ''}<header class="t20g-ea-titulo">${icone(def.icone)}<div><h3>${esc(def.nome)}${selo(def)}</h3><p>${esc(def.resumo)}${extra ? ' Não gasta a ação.' : ''}</p></div>
         ${estado === 'rascunho' ? botao('limpar', extra ? 'Desistir' : 'Trocar', { i: extra ? 'fa-xmark' : 'fa-rotate-left', cls: 't20g-btn--fantasma t20g-btn--pequeno' }) : ''}</header>
       <details class="t20g-ea-mais t20g-ea-regra" data-lembra="regra" ${this.expandidas.has('regra') ? 'open' : ''}><summary>Como funciona</summary><p>${esc(def.regra ?? '')}</p>${def.fonte ? `<small>${esc(def.fonte)}</small>` : ''}${def.ler ? botao('ler', 'Ler a regra completa', { i: 'fa-book-open', cls: 't20g-btn--pequeno' }) : ''}</details>
-      ${fim ? `<section class="t20g-ea-resultado ${fim.tom}"><strong>${esc(fim.titulo)}</strong>${fim.linhas.map((l) => `<p>${esc(l)}</p>`).join('')}</section>` : ''}
+      ${fim ? `<section class="t20g-ea-resultado ${fim.tom}"><strong>${esc(fim.titulo)}</strong>${fim.linhas.map((l, i) => this.htmlDoGanho(ctx, l, i)).join('')}</section>` : ''}
       ${testes.length ? this.htmlDaTrilha(ctx, testes) : ''}
       ${estado === 'decidir' ? this.htmlDaDecisao(ctx) : ''}
-      ${fim ? `<details class="t20g-ea-mais" data-lembra="escolhas" ${this.expandidas.has('escolhas') ? 'open' : ''}><summary>O que foi escolhido</summary>${formulario}</details>` : formulario}
+      ${fim && formulario ? `<details class="t20g-ea-mais" data-lembra="escolhas" ${this.expandidas.has('escolhas') ? 'open' : ''}><summary>O que foi escolhido</summary>${formulario}</details>` : formulario}
       ${pend ? `<p class="t20g-ea-aviso">${icone('fa-solid fa-hourglass-half')} ${esc(pend)}</p>` : ''}
-      <footer class="t20g-ea-pe">${conta.length ? `<dl class="t20g-ea-conta">${conta.map((c) => `<div><dt>${esc(c.rotulo)}</dt><dd>${esc(c.valor)}</dd></div>`).join('')}</dl>` : ''}${(def.atalhos?.(ctx) ?? []).filter(() => estado !== 'concluida').map((a) => botao('atalho', a.rotulo, { i: a.icone.replace('fa-solid ', ''), dados: { id: a.id } })).join('')}${this.botoes(ctx)}</footer>`;
+      <footer class="t20g-ea-pe">${conta.length ? `<dl class="t20g-ea-conta">${conta.map((c) => `<div><dt>${esc(c.rotulo)}</dt><dd>${esc(c.valor)}</dd></div>`).join('')}</dl>` : ''}${(def.atalhos?.(ctx) ?? []).filter(() => estado !== 'concluida').map((a) => botao('atalho', a.rotulo, { i: a.icone.replace('fa-solid ', ''), cls: a.confirma ? 't20g-btn--primario' : '', dados: { id: a.id } })).join('')}${this.botoes(ctx)}</footer>`;
   }
 
   htmlDaTrilha(ctx, testes) {
@@ -277,13 +274,34 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
       const alvo = t.oposto ? t.oposto.rotulo : t.cd !== null && t.cd !== undefined ? `CD ${t.cd}` : '';
       return `<li class="${r ? (r.ok ? 'ok' : 'falha') : ''} ${i === proximo ? 'agora' : ''}" data-tooltip="${esc(partes.filter(Boolean).join(', '))}">
         <small>Dia ${t.dia}</small><span class="t20g-ea-no">${r ? (corrige ? `<button type="button" data-acao="corrigir" data-valor="${i}" aria-label="Corrigir o resultado">${r.total}</button>` : r.total) : t.chave ? sinal(somaDe(t)) : '?'}</span>
-        <b>${esc(t.rotulo)}</b><em>${esc(r?.nota ?? (t.dica || alvo))}</em></li>`;
+        <b>${esc(t.rotulo)}</b><em>${esc(r?.nota ?? (t.dica || alvo))}</em>${r && ctx.def.mestreDecide && game.user.isGM ? botao('virar', r.ok ? 'Virar falha' : 'Virar sucesso', { i: 'fa-right-left', cls: 't20g-btn--fantasma t20g-btn--pequeno t20g-ea-virar', dados: { valor: i } }) : ''}</li>`;
     }).join('')}</ol>`;
+  }
+
+  /** O que o Mestre está escolhendo nesta ação. Muda de ficha ou de ação, começa do zero. */
+  editor(ctx) {
+    const de = `${ctx.ator.uuid}|${ctx.slot}|${ctx.estado}`;
+    if (this.ganhos.de !== de) this.ganhos = { de, lista: {} };
+    return this.ganhos.lista;
+  }
+
+  htmlDoEditor(ctx, lado, i, atual = null) {
+    const e = this.editor(ctx)[i] ?? { qual: 'rolar' };
+    return `<div class="t20g-ea-campos t20g-ea-editor" data-form="ganho" data-id="${i}" data-lado="${lado}" data-solta="ganho">${ctx.def.camposDoGanho(ctx, lado, e, atual).map((c) => htmlDoCampo(c, e[c.id] ?? '')).join('')}</div>`;
+  }
+
+  /** Uma linha do resultado. Nas que vieram da tabela, o Mestre pode trocar o que o personagem obteve. */
+  htmlDoGanho(ctx, linha, i) {
+    const g = game.user.isGM && ctx.def.mestreDecide ? ctx.dados.ganhos?.[i] : null;
+    if (!g) return `<p>${esc(linha)}</p>`;
+    if (!this.editor(ctx)[i]) return `<div class="t20g-ea-ganho"><p>${esc(linha)}</p>${botao('trocar-ganho', 'Trocar', { i: 'fa-pen', cls: 't20g-btn--fantasma t20g-btn--pequeno', dados: { valor: i }, dica: 'Escolher o que o personagem obteve' })}</div>`;
+    return `<div class="t20g-ea-ganho aberto"><p>${esc(linha)}</p>${this.htmlDoEditor(ctx, g.lado, i, g)}<footer>${botao('largar-ganho', 'Cancelar', { cls: 't20g-btn--fantasma t20g-btn--pequeno', dados: { valor: i } })}${botao('dar-ganho', 'Aplicar', { i: 'fa-check', cls: 't20g-btn--primario t20g-btn--pequeno', dados: { valor: i }, dica: 'Tira da ficha o que veio antes e põe isto no lugar' })}</footer></div>`;
   }
 
   htmlDaDecisao(ctx) {
     const d = ctx.def.decisao(ctx);
     if (d.mestre && !game.user.isGM) return '<p class="t20g-ea-aviso"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> O Mestre está escolhendo o que acontece.</p>';
+    if (d.ganhos) return `<section class="t20g-ea-decisao"><strong>${esc(d.titulo)}</strong>${Array.from({ length: d.quantas }, (_, i) => this.htmlDoEditor(ctx, d.lado, i)).join('')}${botao('dar-ganhos', 'Aplicar', { i: 'fa-check', cls: 't20g-btn--primario' })}</section>`;
     return `<section class="t20g-ea-decisao"><strong>${esc(d.titulo)}${d.quantas > 1 ? `: ${d.quantas}` : ''}</strong>${d.texto ? `<p>${esc(d.texto)}</p>` : ''}<div>${d.opcoes.map((o) => `<button type="button" class="t20g-parc-tipo ${this.escolhas.has(o.valor) ? 'ativo' : ''}" aria-pressed="${this.escolhas.has(o.valor)}" data-acao="marcar" data-valor="${esc(o.valor)}">${esc(o.rotulo)}</button>`).join('')}</div>
       ${botao('decidir', 'Aplicar', { i: 'fa-check', cls: 't20g-btn--primario', travado: this.escolhas.size !== d.quantas })}</section>`;
   }
@@ -296,7 +314,8 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
     const { def, estado } = ctx;
     if (estado === 'concluida') return gm && !def.oculta ? botao('refazer', 'Refazer', { i: 'fa-rotate-left', cls: `t20g-btn--fantasma${p}`, dica: 'Tira da ficha tudo que esta ação deu e reabre a escolha' }) : '';
     if (estado === 'rascunho') {
-      if (curto) return '';
+      // O atalho que confirma já faz o papel do botão.
+      if (curto || def.atalhos?.(ctx).some((a) => a.confirma)) return '';
       const falta = def.validar?.(ctx);
       return `${falta ? `<span class="t20g-apoio">${esc(falta)}</span>` : ''}${botao('confirmar', 'Confirmar escolha', { i: 'fa-check', cls: 't20g-btn--primario', travado: !!falta })}`;
     }
@@ -485,6 +504,8 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
       marcar: () => { if (this.escolhas.has(valor)) this.escolhas.delete(valor); else this.escolhas.add(valor); return this.render(); }
     }[acao];
     if (daMesa) return daMesa();
+    const form = el.closest('[data-form="ganho"]');
+    if (acao === 'tirar-item' && form) return this.gravarCampo(el, id, '');
     if (acao === 'tirar-item' && this.criando) { Object.assign(this.criando, { item: '', itemDados: null }); return this.render(); }
     if (!l || jogo.ocupado(l.ator, l.slot)) return undefined;
     const { ator, slot } = l;
@@ -497,10 +518,31 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
       decidir: () => jogo.decidir(ator, slot, [...this.escolhas]).then(() => this.escolhas.clear()),
       corrigir: () => this.corrigir(ctx, Number(valor)), 'tirar-item': () => jogo.mudarOpcao(ator, slot, { [id]: '' }),
       ler: () => ctx.def.ler?.(),
-      atalho: () => ctx.def.atalhos(ctx).find((a) => a.id === id)?.fazer()
+      virar: () => jogo.virarTeste(ator, slot, Number(valor)),
+      'trocar-ganho': () => { this.editor(ctx)[valor] = this.doGanho(ctx.dados.ganhos[valor]); },
+      'largar-ganho': () => { delete this.editor(ctx)[valor]; },
+      'dar-ganho': () => { const e = this.editor(ctx)[valor]; delete this.editor(ctx)[valor]; return jogo.trocarGanho(ator, slot, Number(valor), e); },
+      'dar-ganhos': () => { const lista = this.editor(ctx); return jogo.decidir(ator, slot, Array.from({ length: ctx.def.decisao(ctx).quantas }, (_, i) => lista[i] ?? { qual: 'rolar' })); },
+      atalho: () => this.abrirAtalho(ctx, id)
     }[acao];
     await doJogo?.();
     return this.render();
+  }
+
+  /** O editor abre no que o personagem já tem: é só mudar o que interessa. */
+  doGanho(g) { return { qual: g.qual }; }
+
+  /** Atalho que confirma: quem ainda está escolhendo confirma a ação no mesmo clique. */
+  async abrirAtalho(ctx, id) {
+    const achar = (c) => c.def.atalhos(c).find((a) => a.id === id);
+    if (achar(ctx)?.confirma && ctx.estado === 'rascunho') {
+      await jogo.confirmar(ctx.ator, ctx.slot);
+      ctx = contexto(ctx.ator, ctx.slot);
+      const falta = jogo.pendenciaDe(ctx);
+      if (falta) { ui.notifications.info(falta); return; }
+      if (ctx.estado !== 'confirmada') return;
+    }
+    await achar(ctx)?.fazer();
   }
 
   async mudou(el) {
@@ -516,6 +558,12 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
     const tipo = form?.dataset.form ?? 'acao';
     if (tipo === 'novo') { this.novo[campo] = valor; return this.redesenhar(); }
     if (tipo === 'criada') { this.criando[campo] = valor; return this.redesenhar(); }
+    if (tipo === 'ganho') {
+      const onde = this.lugarDe(el);
+      const lista = this.editor(contexto(onde.ator, onde.slot));
+      lista[form.dataset.id] = { ...(lista[form.dataset.id] ?? { qual: 'rolar' }), [campo]: valor, ...(campo === 'qual' ? { item: '' } : {}) };
+      return this.render();
+    }
     if (tipo === 'geral') return salvarRegra(`geral.${campo}`, valor);
     if (tipo === 'versao') return salvarRegra(`acoes.${form.dataset.id}.original`, valor === 'original');
     if (tipo === 'ajustes') return salvarRegra(`acoes.${form.dataset.id}.ajustes.${campo}`, valor);
@@ -541,9 +589,21 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
     const item = dados?.type === 'Item' && dados.uuid ? await fromUuid(dados.uuid) : null;
     if (daCriacao && item) { Object.assign(this.criando, { item: item.uuid, itemDados: item.toObject() }); this.render(); return; }
     if (!ator || !item) return;
+    const editor = ev.target.closest('[data-form="ganho"]');
+    if (editor) { this.soltouNoGanho(contexto(ator, slot), editor.dataset, item); return; }
     const def = contexto(ator, slot)?.def;
     const c = def?.campos(contexto(ator, slot)).find((x) => x.id === campo);
     await jogo.mudarOpcao(ator, slot, { [campo]: item.uuid, ...(c?.preenche?.(item) ?? {}) });
+  }
+
+  /** Um poder solto vira a recompensa Poder; o resto, Item, ou o item do Tesouro completo. */
+  soltouNoGanho(ctx, { id, lado }, item) {
+    if (lado === 'castigo' || item.type === 'classe') return;
+    const lista = this.editor(ctx);
+    const antes = lista[id]?.qual;
+    const qual = ['poder', 'magia'].includes(item.type) ? 'poder' : antes === 'tesouro' ? 'tesouro' : 'item';
+    lista[id] = { qual, item: item.uuid };
+    this.render();
   }
 
   /* ─── Mestre ───────────────────────────────────────────────────────────── */
@@ -605,7 +665,7 @@ class EntreAventurasApp extends foundry.applications.api.ApplicationV2 {
   }
 
   async refazer(ctx) {
-    if (ctx.estado === 'concluida' && !await this.perguntar('Refazer a ação', `Tudo que <strong>${esc(ctx.def.nome)}</strong> deu ou tirou de ${esc(ctx.ator.name)} volta como era: dinheiro, efeitos e itens.`, 'Refazer')) return;
+    if (ctx.estado === 'concluida' && !await this.perguntar('Refazer a ação', `Tudo que <strong>${esc(ctx.def.nome)}</strong> deu ou tirou de ${esc(ctx.ator.name)} volta como era: dinheiro, efeitos e itens.${ctx.def.porFora ? ' O que foi feito na janela do outro módulo continua valendo.' : ''}`, 'Refazer')) return;
     await jogo.refazer(ctx.ator, ctx.slot);
   }
 

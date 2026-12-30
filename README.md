@@ -196,10 +196,10 @@ O botão da barraca, ao lado do Cozinhar nos controles de token, abre o tempo en
 
 **O jogador** vê a barraca brilhar enquanto tiver algo a fazer. Na janela, vê a ação do próprio personagem, com os números da ficha já calculados. Escolhe, confirma e rola dali mesmo ou pelo cartão do chat. O resultado entra na ficha: dinheiro, itens, benefícios e penalidades, cada um com a duração certa. Não precisa do Mestre conectado, a não ser no que depende dele.
 
-- **Trabalho**: sustento (por semana, em T$ ou, com ábaco, em TO), apresentações e fabricação de itens.
+- **Trabalho**: sustento (por semana, em T$ ou, com ábaco, em TO), apresentações e fabricação de itens. A fabricação abre o planejador de construção do T20 Hayd Loja, com os dias do período já marcados; sem a loja, os testes são feitos por fora.
 - **Treinamento**: um benefício do próximo nível, que sai sozinho quando o personagem sobe.
-- **Busca**: os três desafios, a busca ousada, recompensas e castigos já aplicados. Um lembrete avisa que, pelo livro, habilidades que modificam perícias não valem em buscas.
-- **Bases, domínios e negócios**: obras e administração pelo T20 Hayd Bases e Domínios, se ele estiver ativo. As duas ações de domínio gastam a ação do regente, e um lembrete avisa que o turno de domínio acontece de qualquer jeito. Sem ele, o resto funciona igual.
+- **Busca**: os três desafios, a busca ousada, recompensas e castigos já aplicados. O Mestre pode virar cada teste de falha para sucesso, ou o contrário, e trocar o que o personagem obteve: um tesouro rolado, um item ou um poder arrastado, um favor, uma informação. Um lembrete avisa que, pelo livro, habilidades que modificam perícias não valem em buscas.
+- **Bases, domínios e negócios**: as obras e as ações de domínio são feitas nas fichas do T20 Hayd Bases e Domínios. As duas ações de domínio gastam a ação do regente, e um lembrete avisa que o turno de domínio acontece de qualquer jeito. Sem ele, os testes são feitos por fora.
 - **Outras**: ajudar um aliado, engenhocas, tomos e mais ações de poderes, itens e livros. As que a ficha não pode usar aparecem à parte, com o motivo.
 - **Dinheiro**: o que os personagens ganham sai do caixa da cidade, um Mercado do T20 Hayd Loja escolhido na abertura. Quando o caixa acaba, acaba o ganho. Sem a loja, a janela só lembra de descontar.
 - **Além da ação**: o que acontece uma vez por período sem gastar a ação, como o Banquete de Aventureiros e a renda do empreendimento.

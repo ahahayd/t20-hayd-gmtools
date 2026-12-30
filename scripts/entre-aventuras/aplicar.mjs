@@ -3,6 +3,7 @@
  * anotada em `feito`, para o Mestre poder refazer a ação sem sobra.
  */
 import { condicaoCompleta } from '../condicoes.mjs';
+import { UI_ID, uiAtivo } from '../niveis/aplicar-nivel.mjs';
 import { paraOSistema } from '../versao.mjs';
 import { gerarTesouro, linhaND, resolverColuna } from '../tesouros/motor.mjs';
 import { sessaoAutomatica } from '../tesouros/sessao.mjs';
@@ -100,13 +101,15 @@ export class Aplicador {
     return criado;
   }
 
-  async item(origem, marca = null) {
+  /** `anota`: { categoria, nivel } de onde o poder veio, no campo de origem da Ficha Hayd. */
+  async item(origem, marca = null, anota = null) {
     const doc = typeof origem === 'string' ? await fromUuid(origem) : origem;
     if (!doc) return null;
     const dados = doc.toObject?.() ?? foundry.utils.deepClone(doc);
     delete dados._id;
     if (typeof origem === 'string') foundry.utils.setProperty(dados, '_stats.compendiumSource', origem);
     if (marca) foundry.utils.setProperty(dados, `flags.${MODULE_ID}.${MARCA}`, marca);
+    if (anota && uiAtivo()) foundry.utils.setProperty(dados, `flags.${UI_ID}.origemPoder`, anota);
     const [criado] = await this.ator.createEmbeddedDocuments('Item', [dados]);
     if (criado) this.feito.itens.push(criado.id);
     return criado;

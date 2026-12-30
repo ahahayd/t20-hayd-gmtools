@@ -5,7 +5,7 @@ import { registrarAcao } from './registro-acoes.mjs';
 import { beneficiosLivres, cdDeTreino, custoDoTreino, dinheiro } from './regras.mjs';
 import { ATRIBUTOS, melhorAtributo, plural, rotuloAtributo } from './texto.mjs';
 
-const NOMES = { pv: 'PV do próximo nível', pm: 'PM do próximo nível', habilidade: 'Habilidade de classe do próximo nível', pericias: '+1 em todas as perícias' };
+export const NOMES = { pv: 'PV do próximo nível', pm: 'PM do próximo nível', habilidade: 'Habilidade de classe do próximo nível', pericias: '+1 em todas as perícias' };
 const ICONE = { pv: 'icons/svg/regen.svg', pm: 'icons/svg/daze.svg', habilidade: 'icons/svg/book.svg', pericias: 'icons/svg/upgrade.svg' };
 /** Estes trocam algo na ficha no lugar de dar um benefício, e não contam no "um de cada". */
 const TROCAS = {
@@ -19,7 +19,9 @@ export function beneficiosAtuais(ator) {
   return [...efeitosMarcados(ator, 'treino'), ...ator.items.filter((i) => marcaDe(i)?.tipo === 'treino')]
     .map((doc) => ({ doc, ...marcaDe(doc) }));
 }
-const recebidos = (ator) => beneficiosAtuais(ator).map((b) => b.beneficio);
+/** `menos`: ids na ficha que não contam (o benefício que o Mestre está trocando). */
+const recebidos = (ator, menos = []) => beneficiosAtuais(ator).filter((b) => !menos.includes(b.doc.id)).map((b) => b.beneficio);
+export const beneficiosQueFaltam = (ctx, menos) => beneficiosLivres(ctx.nivel, recebidos(ctx.ator, menos));
 const classesDe = (ator) => ator.items.filter((i) => i.type === 'classe').sort((a, b) => (b.system.niveis ?? 0) - (a.system.niveis ?? 0));
 const poderesDe = (ator) => ator.items.filter((i) => ['poder', 'magia'].includes(i.type)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
@@ -61,7 +63,7 @@ export async function darBeneficio(ctx, ap, qual, { classe = null, item = null }
 
 /** Recompensa "Poder" de uma busca: um benefício sorteado entre os que faltam. */
 export async function beneficioSorteado(ctx, ap) {
-  const livres = beneficiosLivres(ctx.nivel, recebidos(ctx.ator));
+  const livres = beneficiosQueFaltam(ctx);
   if (!livres.length) return 'Já tem todos os benefícios do próximo nível.';
   return darBeneficio(ctx, ap, livres[(await ctx.rolar(`1d${livres.length}`, 'Benefício')).total - 1]);
 }

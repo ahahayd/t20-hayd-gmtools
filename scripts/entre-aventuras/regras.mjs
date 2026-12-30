@@ -37,31 +37,8 @@ export function testesDeSustento(duracao, por = 'semana') {
   return { testes: SEMANAS_POR_MES, semanas: 1 };
 }
 
-export const TIPOS_FABRICAR = {
-  consumivel: { nome: 'Consumível', dias: 1 },
-  comum: { nome: 'Não consumível comum', dias: 7 },
-  especial: { nome: 'Superior ou mágico', dias: 30 }
-};
-
-/**
- * Um lote de fabricação: `testes` itens (ou pares, no caso do consumível feito
- * em dobro). `cabem` é quantos testes o período comporta.
- */
-export function planoDeFabricar({ tipo = 'comum', preco = 0, quantidade = 1, dobro = false, genio = false, celeridade = false, dias = 30, ajudas = 0 }) {
-  const base = TIPOS_FABRICAR[tipo] ?? TIPOS_FABRICAR.comum;
-  const porItem = tipo === 'especial' && genio ? 7 : base.dias;
-  const emDobro = dobro && tipo === 'consumivel';
-  // Quem ajuda soma o próprio tempo ao do artesão.
-  const vagas = Math.max(0, Math.floor((dias * (1 + ajudas)) / porItem) * (celeridade ? 2 : 1));
-  const testes = Math.max(1, Math.trunc(Number(quantidade) || 1));
-  const unidades = testes * (emDobro ? 2 : 1);
-  const lotes = celeridade ? Math.ceil(testes / 2) : testes;
-  return {
-    testes, unidades, cabem: vagas, passou: testes > vagas,
-    dias: Math.ceil((lotes * porItem) / (1 + ajudas)), penalidade: emDobro ? -5 : 0,
-    custo: Math.round(((Number(preco) || 0) / 3) * unidades * 10) / 10
-  };
-}
+/** Dias de trabalho na fabricação: quem ajuda (Mão Amiga) soma o próprio tempo ao do artesão. */
+export const diasDeFabricar = (dias, ajudas = 0, usados = 0) => Math.max(0, Math.round((dias * (1 + ajudas) - usados) * 100) / 100);
 
 /* ─── Treinamento ────────────────────────────────────────────────────────── */
 
@@ -103,6 +80,24 @@ export function consequenciaDaBusca(sucessos, ousada = false) {
 
 export const RECOMPENSAS = [null, 'riqueza', 'favor', 'item', 'informacao', 'tesouro', 'poder'];
 export const CASTIGOS = [null, 'ruina-menor', 'abalo', 'complicacao', 'ferimento', 'maldicao', 'ruina-maior'];
+/**
+ * Os resultados que continuam valendo quando o Mestre muda um teste: os do mesmo
+ * lado (recompensa ou castigo), até a nova quantidade. O resto sai da ficha.
+ */
+export function acertarGanhos(antes, lado, quantos) {
+  const ficam = (antes ?? []).filter((g) => g.lado === lado).slice(0, quantos);
+  return { ficam, saem: (antes ?? []).filter((g) => !ficam.includes(g)) };
+}
+
+/** Soma o que vários resultados puseram na ficha. As quatro moedas sempre aparecem: gravar por cima não deixa sobra. */
+export function juntarFeitos(lista) {
+  const feito = { moedas: { tl: 0, to: 0, tp: 0, tc: 0 }, efeitos: [], itens: [], removidos: [], memoria: {}, perde: false, mercado: null };
+  for (const f of lista) {
+    for (const [m, n] of Object.entries(f?.moedas ?? {})) feito.moedas[m] = (feito.moedas[m] ?? 0) + n;
+    for (const k of ['efeitos', 'itens', 'removidos']) feito[k].push(...(f?.[k] ?? []));
+  }
+  return feito;
+}
 export const MALDICOES = ['debilidade', 'doenca', 'fraqueza', 'isolamento'];
 
 /** Tabela 3-1: dinheiro inicial por nível (no 1º, 4d6: vale a média). */

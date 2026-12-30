@@ -1,8 +1,8 @@
 /** Busca: três desafios e as consequências da Tabela 6-7. Livro Básico p. 278 e 279. */
 import { registrarAcao } from './registro-acoes.mjs';
-import { beneficioSorteado } from './acoes-treino.mjs';
-import { CASTIGOS, DESAFIOS, RECOMPENSAS, cdDaBusca, consequenciaDaBusca, dinheiro, valorDaRuina } from './regras.mjs';
-import { sortearMaldicao } from './aplicar.mjs';
+import { NOMES as BENEFICIOS, beneficioSorteado, beneficiosQueFaltam, darBeneficio } from './acoes-treino.mjs';
+import { CASTIGOS, DESAFIOS, MALDICOES, RECOMPENSAS, acertarGanhos, cdDaBusca, consequenciaDaBusca, dinheiro, juntarFeitos, valorDaRuina } from './regras.mjs';
+import { Aplicador, sortearMaldicao } from './aplicar.mjs';
 import { listaDePericias, plural } from './texto.mjs';
 
 const NOMES = {
@@ -24,22 +24,34 @@ const abalo = async (ctx, ap) => {
   return `−${ctx.nivel} PM máximos na próxima aventura.`;
 };
 
-/** Cada consequência aplica o que dá na ficha e devolve a frase. */
+const MALDICAO = { debilidade: 'Debilidade', doenca: 'Doença', fraqueza: 'Fraqueza', isolamento: 'Isolamento' };
+const SEM_ITEM = 'o item não foi encontrado: coloque-o na ficha.';
+const doItem = async (ap, uuid) => (await ap.item(uuid))?.name ?? SEM_ITEM;
+
+/** Poder: o que o Mestre arrastou, o benefício que ele marcou ou um sorteado. */
+async function poder(ctx, ap, e) {
+  if (!e.item) return e.beneficio && e.beneficio !== 'sortear' ? darBeneficio(ctx, ap, e.beneficio) : beneficioSorteado(ctx, ap);
+  const marca = e.fica ? null : { tipo: 'treino', nivel: ctx.nivel, beneficio: 'habilidade' };
+  const criado = await ap.item(e.item, marca, { categoria: 'Busca', nivel: ctx.nivel });
+  return criado ? `${criado.name}.${e.fica ? '' : ' Vale até subir de nível.'}` : SEM_ITEM;
+}
+
+/** Cada consequência aplica o que dá na ficha e devolve a frase. `e` é o que o Mestre escolheu, se escolheu. */
 const APLICAR = {
   riqueza: (ctx, ap) => ap.tesouro('riqueza', ctx.nivel),
-  item: (ctx, ap) => ap.tesouro('item', ctx.nivel),
-  tesouro: (ctx, ap) => ap.tesouro('tesouro', ctx.nivel),
-  favor: () => 'um NPC ou organização deve uma ajuda, que vale por uma cena. O jogador escolhe, o Mestre aprova.',
-  informacao: () => 'uma resposta que valha a pena. O jogador escolhe, o Mestre aprova.',
-  poder: (ctx, ap) => beneficioSorteado(ctx, ap),
+  item: (ctx, ap, e) => (e.item ? doItem(ap, e.item) : ap.tesouro('item', ctx.nivel)),
+  tesouro: async (ctx, ap, e) => (e.item ? `${await ap.tesouro('riqueza', ctx.nivel)}, ${await doItem(ap, e.item)}` : ap.tesouro('tesouro', ctx.nivel)),
+  favor: (ctx, ap, e) => e.texto || 'um NPC ou organização deve uma ajuda, que vale por uma cena. O jogador escolhe, o Mestre aprova.',
+  informacao: (ctx, ap, e) => e.texto || 'uma resposta que valha a pena. O jogador escolhe, o Mestre aprova.',
+  poder,
   abalo,
-  complicacao: () => 'algo volta para cobrar no futuro. O Mestre define.',
+  complicacao: (ctx, ap, e) => e.texto || 'algo volta para cobrar no futuro. O Mestre define.',
   async ferimento(ctx, ap) {
     await porNivel(ap, 'Ferimento da busca', 'pv', 'Os PV máximos diminuem em 1 por nível durante a próxima aventura. Cura não remove.');
     return `−${ctx.nivel} PV máximos na próxima aventura. Cura não remove.`;
   },
-  async maldicao(ctx, ap) {
-    const qual = await sortearMaldicao();
+  async maldicao(ctx, ap, e) {
+    const qual = MALDICOES.includes(e.maldicao) ? e.maldicao : await sortearMaldicao();
     return ap.maldicao(qual, qual === 'isolamento' ? (await ctx.rolar('1d4', 'Sentido')).total : null);
   },
   'ruina-menor': (ctx, ap) => ruina(ctx, ap, false),
@@ -52,9 +64,30 @@ async function ruina(ctx, ap, maior) {
 }
 
 const quantas = (ctx) => consequenciaDaBusca(ctx.res.filter((r) => r.ok).length, ctx.op.ousada);
+/** De que lado da Tabela 6-7 a busca caiu e quantos resultados ela dá. As dádivas não vêm da tabela. */
+function sorte(ctx) {
+  const { castigos, recompensas } = quantas(ctx);
+  if (castigos) return { lado: 'castigo', n: castigos };
+  return { lado: 'recompensa', n: ctx.op.proposito === 'dadiva' ? 0 : recompensas };
+}
+
+const tabelaDe = (lado) => (lado === 'castigo' ? CASTIGOS : RECOMPENSAS);
+/** Um resultado da tabela, rolado ou escolhido, com a anotação do que ele pôs na ficha. */
+async function darGanho(ctx, lado, escolha) {
+  const e = typeof escolha === 'string' ? { qual: escolha } : escolha ?? {};
+  const escolhido = tabelaDe(lado).includes(e.qual) && e.qual;
+  const d6 = escolhido ? null : (await ctx.rolar('1d6', lado === 'castigo' ? 'Castigo' : 'Recompensa')).total;
+  const qual = escolhido || tabelaDe(lado)[d6];
+  const ap = new Aplicador(ctx.ator);
+  try {
+    return { lado, qual, d6, texto: await APLICAR[qual](ctx, ap, escolhido ? e : {}), feito: ap.feito };
+  } catch (erro) { await ap.desfazer(); throw erro; }
+}
+const fraseDe = (g) => `${g.d6 ? `D6: ${g.d6}. ` : ''}${NOMES[g.qual]}: ${g.texto}`;
 
 registrarAcao({
   semTroca: true,
+  mestreDecide: true,
   id: 'busca', categoria: 'busca', ordem: 30, nome: 'Busca', icone: 'fa-solid fa-compass',
   resumo: 'Vai atrás de algo que importa para o personagem.',
   regra: 'Conte o que o personagem quer e como vai atrás. São três desafios contra CD 20 + metade do nível: você escolhe a primeira perícia, o Mestre a segunda, e 2d12 sorteiam a terceira. Com dois sucessos, consegue e ganha uma recompensa; com três, duas. Sem nenhum, sofre um castigo. Habilidades que dão bônus ou trocam a perícia não valem em buscas; usos criativos delas e boas ideias, sim: podem render de +2 a +5 num teste.',
@@ -101,24 +134,46 @@ registrarAcao({
   },
   decisao(ctx) {
     if (ctx.ajustes.consequencia !== 'escolher') return null;
-    const { castigos, recompensas } = quantas(ctx);
-    if ((!castigos && !recompensas) || (recompensas && ctx.op.proposito === 'dadiva')) return null;
-    const lista = castigos ? CASTIGOS : RECOMPENSAS;
-    return { mestre: true, titulo: castigos ? 'Escolha o castigo' : 'Escolha as recompensas', quantas: castigos || recompensas, opcoes: lista.filter(Boolean).map((valor) => ({ valor, rotulo: NOMES[valor] })) };
+    const { lado, n } = sorte(ctx);
+    const faltam = n - acertarGanhos(ctx.dados.ganhos, lado, n).ficam.length;
+    return faltam ? { mestre: true, ganhos: true, lado, titulo: lado === 'castigo' ? 'Escolha o castigo' : faltam > 1 ? 'Escolha as recompensas' : 'Escolha a recompensa', quantas: faltam } : null;
+  },
+  /** O que o Mestre preenche para escolher um resultado. `atual` é o que ele está trocando. */
+  camposDoGanho(ctx, lado, e, atual = null) {
+    const campos = [{ id: 'qual', tipo: 'select', rotulo: lado === 'castigo' ? 'Castigo' : 'Recompensa', opcoes: [{ valor: 'rolar', rotulo: 'Rolar 1d6 na Tabela 6-7' }, ...tabelaDe(lado).filter(Boolean).map((valor) => ({ valor, rotulo: NOMES[valor] }))] }];
+    if (['item', 'tesouro'].includes(e.qual)) campos.push({ id: 'item', tipo: 'item', rotulo: 'Item', dica: 'Arraste um item para cá, ou deixe vazio para rolar na tabela de tesouros.' });
+    if (e.qual === 'poder') {
+      if (!e.item) campos.push({ id: 'beneficio', tipo: 'select', rotulo: 'Benefício', opcoes: [{ valor: 'sortear', rotulo: 'Sortear' }, ...beneficiosQueFaltam(ctx, [...(atual?.feito.efeitos ?? []), ...(atual?.feito.itens ?? [])]).map((valor) => ({ valor, rotulo: BENEFICIOS[valor] }))] });
+      campos.push({ id: 'item', tipo: 'item', rotulo: e.item ? 'Poder' : 'Ou um poder específico', dica: 'Arraste um poder para cá: ele vai direto para a ficha.' });
+      if (e.item) campos.push({ id: 'fica', tipo: 'caixa', rotulo: 'Continua na ficha depois de subir de nível', dica: 'Pelo livro, a recompensa é um benefício de treinamento, que acaba ao subir de nível.' });
+    }
+    if (e.qual === 'maldicao') campos.push({ id: 'maldicao', tipo: 'select', rotulo: 'Qual', opcoes: [{ valor: 'sortear', rotulo: 'Sortear' }, ...MALDICOES.map((valor) => ({ valor, rotulo: MALDICAO[valor] }))] });
+    if (['favor', 'informacao', 'complicacao'].includes(e.qual)) campos.push({ id: 'texto', tipo: 'area', rotulo: 'Qual', exemplo: { favor: 'O capitão do porto leva o grupo até Collen.', informacao: 'O covil fica sob o moinho velho.', complicacao: 'O dono da relíquia descobriu quem a levou.' }[e.qual] });
+    return campos;
+  },
+  async trocarGanho(ctx, indice, escolha) {
+    const ganhos = foundry.utils.deepClone(ctx.dados.ganhos);
+    const velho = ganhos[indice];
+    await new Aplicador(ctx.ator, velho.feito).desfazer();
+    ganhos[indice] = await darGanho(ctx, velho.lado, escolha);
+    return ganhos;
   },
   async concluir(ctx, ap) {
-    const { consegue, castigos, recompensas } = quantas(ctx);
+    const { consegue, recompensas } = quantas(ctx);
+    const { lado, n } = sorte(ctx);
     const titulo = consegue ? 'Conseguiu o que queria' : 'Não conseguiu o que queria';
-    if (!castigos && !recompensas) return { tom: 'neutro', titulo, linhas: ['Um sucesso: sem castigo.'] };
-    if (recompensas && ctx.op.proposito === 'dadiva') return { tom: 'bom', titulo, linhas: [`Recebe ${plural(recompensas, 'dádiva', 'dádivas')} à escolha, se cumprir os pré-requisitos.`] };
-    const tabela = castigos ? CASTIGOS : RECOMPENSAS;
-    const linhas = [];
-    for (let i = 0; i < (castigos || recompensas); i++) {
-      const qual = ctx.dados.decisao?.[i] ?? tabela[(await ctx.rolar('1d6', castigos ? 'Castigo' : 'Recompensa')).total];
-      linhas.push(`${NOMES[qual]}: ${await APLICAR[qual](ctx, ap)}`);
+    const { ficam: ganhos, saem } = acertarGanhos(ctx.dados.ganhos, lado, n);
+    for (const g of saem) await new Aplicador(ctx.ator, g.feito).desfazer();
+    const anotar = () => { ap.feito = juntarFeitos(ganhos.map((g) => g.feito)); };
+    anotar();
+    for (const escolha of Array.from({ length: n - ganhos.length }, (_, i) => ctx.dados.decisao?.[i])) {
+      ganhos.push(await darGanho(ctx, lado, escolha));
+      anotar();
     }
-    if (consegue && ctx.op.proposito === 'vestigio') linhas.push('Falta o ritual de T$ 100 para despertar o vestígio.');
-    return { tom: castigos ? 'ruim' : 'bom', titulo, linhas };
+    Object.assign(ctx.dados, { ganhos, decisao: null });
+    if (consegue && ctx.op.proposito === 'dadiva') return { tom: 'bom', titulo, linhas: [`Recebe ${plural(recompensas, 'dádiva', 'dádivas')} à escolha, se cumprir os pré-requisitos.`] };
+    if (!n) return { tom: 'neutro', titulo, linhas: ['Um sucesso: sem castigo.'] };
+    return { tom: lado === 'castigo' ? 'ruim' : 'bom', titulo, linhas: [...ganhos.map(fraseDe), ...(consegue && ctx.op.proposito === 'vestigio' ? ['Falta o ritual de T$ 100 para despertar o vestígio.'] : [])] };
   },
   escolha: (ctx) => String(ctx.op.objetivo || 'ainda escrevendo').slice(0, 140)
 });

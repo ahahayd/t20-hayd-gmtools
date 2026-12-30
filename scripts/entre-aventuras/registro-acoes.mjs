@@ -32,6 +32,9 @@
  *   externo(ctx)      { rotulo, icone, fazer } em vez de testes (janela de outro módulo)
  *   esperaMestre      sem testes, quem conclui é o Mestre
  *   decisao(ctx)      { titulo, texto, quantas, opcoes, mestre } a escolher antes de concluir
+ *   aberta(ctx)       true: sem testes, fica em andamento até alguém concluir
+ *   porFora           o que foi feito em outro módulo continua na ficha ao refazer
+ *   mestreDecide      o Mestre vira cada teste e troca cada resultado (`camposDoGanho`, `trocarGanho`)
  *   concluir(ctx, ap) devolve { tom: 'bom'|'ruim'|'neutro', titulo, linhas }
  *   escolha(ctx)      uma linha para o quadro do Mestre
  */

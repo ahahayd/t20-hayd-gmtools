@@ -11,13 +11,13 @@
 import { MODULE_ID } from './scripts/entre-aventuras/regras.mjs';
 import { PERIODO, REGRAS, CAMINHO, acaoLigada, ajustesDe, participantes, periodo, slotDe } from './scripts/entre-aventuras/estado.mjs';
 import { acaoPorId, registrarAcao, todasAsAcoes } from './scripts/entre-aventuras/registro-acoes.mjs';
-import './scripts/entre-aventuras/acoes-trabalho.mjs';
+import { anotarConstrucao } from './scripts/entre-aventuras/acoes-trabalho.mjs';
 import './scripts/entre-aventuras/acoes-treino.mjs';
 import './scripts/entre-aventuras/acoes-busca.mjs';
 import './scripts/entre-aventuras/acoes-obra.mjs';
 import './scripts/entre-aventuras/acoes-outras.mjs';
 import { marcaDe, tirarEfeitos, vencidosPorNivel } from './scripts/entre-aventuras/aplicar.mjs';
-import { nivelDe } from './scripts/entre-aventuras/contexto.mjs';
+import { contexto, nivelDe } from './scripts/entre-aventuras/contexto.mjs';
 import { ligarCartao, registrarSocketDoCartao } from './scripts/entre-aventuras/cartao.mjs';
 import { atualizarBrilho, mostrarAosJogadores, registrarSocketDaChamada } from './scripts/entre-aventuras/chamar.mjs';
 import { sincronizarCriadas } from './scripts/entre-aventuras/criadas.mjs';
@@ -64,10 +64,13 @@ Hooks.once('socketlib.ready', () => {
 
 const doCartao = (acao, ator, slot, ev) => {
   if (acao === 'abrir') return abrirEntreAventuras();
-  const fazer = { rolar: () => jogo.rolar(ator, slot, { comJanela: ev.shiftKey }), todos: () => jogo.rolar(ator, slot, { todos: true, comJanela: ev.shiftKey }), externo: () => jogo.fazerFora(ator, slot) }[acao];
+  const fazer = { rolar: () => jogo.rolar(ator, slot, { comJanela: ev.shiftKey }), todos: () => jogo.rolar(ator, slot, { todos: true, comJanela: ev.shiftKey }), externo: () => jogo.fazerFora(ator, slot), atalho: async () => { const ctx = contexto(ator, slot); return ctx?.def.atalhos?.(ctx)?.[0]?.fazer(); } }[acao];
   return fazer?.().catch(registrarErro('rolar pelo cartão'));
 };
 Hooks.on('renderChatMessageHTML', (msg, html) => ligarCartao(msg, html, doCartao));
+
+// O planejador da Loja terminou uma construção aberta por aqui.
+Hooks.on('t20-hayd-loja.construcaoConcluida', (dados) => { anotarConstrucao(dados).catch(registrarErro('anotar a construção')); });
 
 /* ─── Diário: o Mestre escreve quando alguém termina ─────────────────────── */
 

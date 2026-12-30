@@ -8,15 +8,12 @@
 
 /* ─── O céu do topo ─── */
 .t20g-entreav.t20g-ui .t20g-ea-ceu {
-  --ceu-alto: #17142c; --ceu-meio: #33264a; --ceu-baixo: #8a4b46;
+  --ceu-alto: #2a2350; --ceu-meio: #4a3768; --ceu-baixo: #8a5470;
   position: relative; flex: none; height: 118px; overflow: hidden; display: flex; align-items: flex-start; padding: var(--t20g-e5) var(--t20g-e6);
   background: linear-gradient(180deg, var(--ceu-alto), var(--ceu-meio) 58%, var(--ceu-baixo) 96%);
 }
-.t20g-entreav.t20g-ui .t20g-ea-paisagem { position: absolute; inset: 0; width: 100%; height: 100%; }
-.t20g-ea-paisagem .estrelas { fill: #fff; opacity: 0.65; }
-.t20g-ea-paisagem .longe { fill: #4b3350; }
-.t20g-ea-paisagem .meio { fill: #2e2238; }
-.t20g-ea-paisagem .perto { fill: #1a1522; }
+/* Estrelas, serra e colinas a lápis, no mesmo traço do acampamento. */
+.t20g-entreav.t20g-ui .t20g-ea-paisagem { position: absolute; inset: 0; background: url("../assets/entre-aventuras/paisagem.webp") 50% 100% / cover no-repeat; }
 /* O acampamento: três quadros a lápis numa folha só, seis por segundo. */
 .t20g-entreav.t20g-ui .t20g-ea-acampamento { position: absolute; right: 4%; bottom: 0; height: 88px; aspect-ratio: 980 / 324; pointer-events: none; }
 .t20g-ea-acampamento::before { content: ""; position: absolute; left: 72%; bottom: -26px; width: 190px; height: 118px; transform: translateX(-50%); background: radial-gradient(closest-side, rgb(255 168 84 / 40%), rgb(255 150 70 / 14%) 55%, transparent); animation: t20g-ea-clarao 1.7s ease-in-out infinite alternate; }
@@ -24,7 +21,8 @@
 @keyframes t20g-ea-quadros { to { background-position-x: 150%; } }
 @keyframes t20g-ea-clarao { 0% { opacity: 0.72; } 35% { opacity: 0.95; } 60% { opacity: 0.8; } 100% { opacity: 1; } }
 .t20g-entreav.t20g-ui .t20g-ea-lua { --lua: 0; position: absolute; inset: 0; pointer-events: none; transform: translateX(calc(38% + var(--lua) * 52%)); transition: transform 0.9s cubic-bezier(0.32, 0.72, 0, 1); }
-.t20g-entreav.t20g-ui .t20g-ea-lua::before { content: ""; position: absolute; left: 0; top: 18px; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 36% 34%, #fffaf0, #efdcb9 70%); box-shadow: 0 0 26px 5px rgb(255 226 176 / 32%); }
+.t20g-entreav.t20g-ui .t20g-ea-lua::before { content: ""; position: absolute; left: -29px; top: -11px; width: 88px; height: 88px; background: radial-gradient(closest-side, rgb(255 226 176 / 34%), transparent); }
+.t20g-entreav.t20g-ui .t20g-ea-lua::after { content: ""; position: absolute; left: -5px; top: 13px; width: 40px; height: 40px; background: url("../assets/entre-aventuras/lua.webp") 0 0 / 300% 100% no-repeat; animation: t20g-ea-quadros 0.5s steps(3) infinite; }
 .t20g-entreav.t20g-ui .t20g-ea-ceu > div { position: relative; max-width: 60%; }
 .t20g-entreav.t20g-ui .t20g-ea-ceu h2 { color: #fff7ea; font-size: 1.375rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-shadow: 0 1px 8px rgb(20 12 30 / 70%); }
 .t20g-entreav.t20g-ui .t20g-ea-ceu p { margin-top: 3px; color: #e6d6da; font-size: 0.8125rem; text-shadow: 0 1px 6px rgb(20 12 30 / 80%); }
@@ -189,6 +187,14 @@
 .t20g-entreav.t20g-ui .t20g-ea-resultado.ruim { background: color-mix(in oklab, var(--t20g-perigo) 13%, var(--t20g-s1)); }
 .t20g-entreav.t20g-ui .t20g-ea-resultado strong { font-size: 1.0625rem; font-weight: 600; line-height: 1.3; }
 .t20g-entreav.t20g-ui .t20g-ea-resultado p { margin-top: 4px; font-size: 0.8125rem; line-height: 1.5; }
+.t20g-entreav.t20g-ui .t20g-ea-virar { margin-top: var(--t20g-e2); }
+/* O que o Mestre troca numa busca. */
+.t20g-entreav.t20g-ui .t20g-ea-ganho { display: flex; align-items: center; justify-content: space-between; gap: var(--t20g-e4); }
+.t20g-entreav.t20g-ui .t20g-ea-ganho > button { flex: none; }
+.t20g-entreav.t20g-ui .t20g-ea-ganho.aberto { flex-direction: column; align-items: stretch; margin: var(--t20g-e3) 0; }
+.t20g-entreav.t20g-ui .t20g-ea-ganho > footer { display: flex; justify-content: flex-end; gap: var(--t20g-e2); }
+.t20g-entreav.t20g-ui .t20g-ea-editor { align-self: stretch; padding: var(--t20g-e4); border-radius: var(--t20g-r2); background: var(--t20g-s1); }
+.t20g-entreav.t20g-ui .t20g-ea-editor.sobre { outline: 2px solid var(--t20g-accent); }
 .t20g-entreav.t20g-ui .t20g-ea-decisao { display: flex; flex-direction: column; align-items: flex-start; gap: var(--t20g-e4); padding: var(--t20g-e4) var(--t20g-e5); border-radius: var(--t20g-r3); background: var(--t20g-accent-fundo); }
 .t20g-entreav.t20g-ui .t20g-ea-decisao > p { max-width: 68ch; font-size: 0.8125rem; line-height: 1.5; color: var(--t20g-ink-2); }
 .t20g-entreav.t20g-ui .t20g-ea-decisao > div { display: flex; flex-wrap: wrap; gap: var(--t20g-e2); }
@@ -250,7 +256,7 @@
 #scene-controls .t20g-ea-chama::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1px rgb(255 184 104 / 90%), 0 0 18px 5px rgb(255 160 70 / 75%), inset 0 0 10px rgb(255 170 84 / 45%); animation: t20g-ea-chama 1.5s ease-in-out infinite alternate; }
 @keyframes t20g-ea-chama { from { opacity: 0.5; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .t20g-ea-acampamento::before, .t20g-ea-acampamento::after, #scene-controls .t20g-ea-chama::after { animation: none; }
+  .t20g-ea-acampamento::before, .t20g-ea-acampamento::after, .t20g-entreav.t20g-ui .t20g-ea-lua::after, #scene-controls .t20g-ea-chama::after { animation: none; }
 }
 
 /* ─── Histórico ─── */

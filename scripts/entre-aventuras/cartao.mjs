@@ -26,6 +26,8 @@ function botaoDe(ctx) {
   if (ctx.estado !== 'confirmada' || pendenciaDe(ctx)) return null;
   const externo = ctx.def.externo?.(ctx);
   if (externo) return ['externo', externo.icone, externo.rotulo];
+  const fora = ctx.def.aberta?.(ctx) ? ctx.def.atalhos?.(ctx)?.[0] : null;
+  if (fora) return ['atalho', fora.icone, fora.rotulo];
   const faltam = faltamTestes(ctx);
   if (!faltam) return null;
   if (ctx.def.deUmaVez === true && faltam > 1) return ['todos', 'fa-solid fa-dice-d20', `Rolar ${faltam} testes`];

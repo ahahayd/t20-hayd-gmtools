@@ -5,6 +5,7 @@
 const MODULO = 't20-hayd-bases-e-dominios';
 const modulo = () => { const m = game.modules.get(MODULO); return m?.active ? m : null; };
 
+export const temBasesEDominios = () => !!modulo();
 export const apiDe = (qual) => modulo()?.api?.[qual] ?? null;
 const atores = (tipo) => (modulo() ? game.actors.filter((a) => a.type === tipo || a.type === `${MODULO}.${tipo}`) : []);
 const inclui = (lista, ator) => [...(lista ?? [])].some((r) => r.uuid === ator.uuid);

@@ -10,6 +10,7 @@ import { camposDe, contexto } from './contexto.mjs';
 import { atualizarCartao, publicarCartao } from './cartao.mjs';
 import { gravarSlot, periodo, regrasGerais, slotDe, slotNovo, trocarSlot } from './estado.mjs';
 import { paga } from './mercados.mjs';
+import { juntarFeitos } from './regras.mjs';
 import { listaDePericias } from './texto.mjs';
 
 /** Uma operação por espaço de cada vez: dois cliques rápidos não rolam o mesmo teste. */
@@ -90,7 +91,7 @@ export function confirmar(ator, slot) {
     // As escolhas entram com os padrões: se a ficha mudar depois, o combinado continua valendo.
     await gravarSlot(ator, slot, { op: ctx.op, dados: dados ?? {}, estado: 'confirmada', aprovada: game.user.isGM, aplicado: ap.feito });
     const novo = contexto(ator, slot);
-    if (!testesDe(novo).length && !novo.def.externo?.(novo) && !novo.def.esperaMestre && !pendenciaDe(novo)) await finalizar(ator, slot);
+    if (!testesDe(novo).length && !novo.def.aberta?.(novo) && !novo.def.externo?.(novo) && !novo.def.esperaMestre && !pendenciaDe(novo)) await finalizar(ator, slot);
     await publicarCartao(ator, slot);
   });
 }
@@ -186,11 +187,50 @@ export function corrigirTeste(ator, slot, indice, total) {
     const res = foundry.utils.deepClone(ctx.res);
     const r = res[indice];
     r.total = total;
+    if (r.virado) { delete r.virado; delete r.nota; }
     r.ok = r.contra ? r.total > r.cd : r.cd === null || r.total >= r.cd;
     ctx.res = res.slice(0, indice);
     ctx.teste = testes[indice];
     await ctx.def.aoTestar?.(ctx, r);
     await gravarSlot(ator, slot, { res, dados: ctx.dados });
+    await atualizarCartao(ator, slot);
+  });
+}
+
+/* ─── O Mestre muda o desfecho ───────────────────────────────────────────── */
+
+/** Grava a mudança e refaz o desfecho. O que não mudou continua na ficha como estava. */
+async function recontar(ator, slot, { res, dados = {} }) {
+  const s = slotDe(ator, slot);
+  // Ação concluída antes de os resultados serem anotados um a um: sai tudo e entra de novo.
+  if (!s.dados?.ganhos) await new Aplicador(ator, s.aplicado).desfazer();
+  const ganhos = dados.ganhos ?? s.dados?.ganhos ?? [];
+  await gravarSlot(ator, slot, { ...(res ? { res } : {}), 'dados.ganhos': ganhos, 'dados.decisao': null, estado: 'confirmada', fim: null, aplicado: juntarFeitos(ganhos.map((g) => g.feito)) });
+  await avancar(ator, slot);
+}
+
+/** Um teste que falhou passa a valer como sucesso, ou o contrário, mesmo com a ação concluída. */
+export function virarTeste(ator, slot, indice) {
+  return comTrava(ator, slot, async () => {
+    const ctx = contexto(ator, slot);
+    if (!game.user.isGM || !ctx?.def.mestreDecide || !['confirmada', 'decidir', 'concluida'].includes(ctx.estado) || !ctx.res[indice]) return;
+    const res = foundry.utils.deepClone(ctx.res);
+    const r = res[indice];
+    r.ok = !r.ok;
+    r.virado = !r.virado;
+    if (r.virado) r.nota = 'decisão do Mestre'; else delete r.nota;
+    if (ctx.estado === 'confirmada') await gravarSlot(ator, slot, { res });
+    else await recontar(ator, slot, { res });
+    await atualizarCartao(ator, slot);
+  });
+}
+
+/** Troca um resultado já dado (a 1ª recompensa, por exemplo) pelo que o Mestre escolheu. */
+export function trocarGanho(ator, slot, indice, escolha) {
+  return comTrava(ator, slot, async () => {
+    const ctx = contexto(ator, slot);
+    if (!game.user.isGM || ctx?.estado !== 'concluida' || !ctx.dados.ganhos?.[indice]) return;
+    await recontar(ator, slot, { dados: { ganhos: await ctx.def.trocarGanho(ctx, indice, escolha) } });
     await atualizarCartao(ator, slot);
   });
 }

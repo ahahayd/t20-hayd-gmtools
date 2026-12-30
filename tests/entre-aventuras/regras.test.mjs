@@ -20,17 +20,26 @@ test('apresentação: 1d6 e mais 1d6 a cada 5 pontos', () => {
   assert.equal(R.dadosDaApresentacao(31), 3);
 });
 
-test('fabricar: matéria-prima de um terço, tempo do período e penalidade do dobro', () => {
-  assert.deepEqual(R.planoDeFabricar({ tipo: 'comum', preco: 30, quantidade: 4 }),
-    { testes: 4, unidades: 4, cabem: 4, passou: false, dias: 28, penalidade: 0, custo: 40 });
-  const pocoes = R.planoDeFabricar({ tipo: 'consumivel', preco: 30, quantidade: 3, dobro: true });
-  assert.equal(pocoes.unidades, 6);
-  assert.equal(pocoes.penalidade, -5);
-  assert.equal(pocoes.custo, 60);
-  assert.equal(R.planoDeFabricar({ tipo: 'especial', quantidade: 2 }).passou, true);
-  assert.equal(R.planoDeFabricar({ tipo: 'especial', quantidade: 2, genio: true }).passou, false);
-  assert.equal(R.planoDeFabricar({ tipo: 'especial', quantidade: 2, celeridade: true }).passou, false);
-  assert.equal(R.planoDeFabricar({ tipo: 'especial', quantidade: 2, ajudas: 1 }).passou, false);
+test('fabricar: os dias do período, com a ajuda somada e o que já foi usado descontado', () => {
+  assert.equal(R.diasDeFabricar(30), 30);
+  assert.equal(R.diasDeFabricar(30, 1), 60);
+  assert.equal(R.diasDeFabricar(30, 0, 12.5), 17.5);
+  assert.equal(R.diasDeFabricar(30, 0, 45), 0);
+});
+
+test('busca: ao virar um teste, só sai da ficha o que deixou de valer', () => {
+  const [a, b] = [{ lado: 'recompensa', id: 1 }, { lado: 'recompensa', id: 2 }];
+  assert.deepEqual(R.acertarGanhos([a, b], 'recompensa', 1), { ficam: [a], saem: [b] });
+  assert.deepEqual(R.acertarGanhos([a], 'recompensa', 2), { ficam: [a], saem: [] });
+  assert.deepEqual(R.acertarGanhos([a, b], 'castigo', 1), { ficam: [], saem: [a, b] });
+  assert.deepEqual(R.acertarGanhos(undefined, 'recompensa', 2), { ficam: [], saem: [] });
+});
+
+test('busca: o que entrou na ficha soma por resultado e não deixa moeda sobrando', () => {
+  const feito = R.juntarFeitos([{ moedas: { tp: 50 }, itens: ['x'] }, { moedas: { tp: -20, to: 1 }, efeitos: ['y'] }]);
+  assert.deepEqual(feito.moedas, { tl: 0, to: 1, tp: 30, tc: 0 });
+  assert.deepEqual([feito.itens, feito.efeitos], [['x'], ['y']]);
+  assert.deepEqual(R.juntarFeitos([]).moedas, { tl: 0, to: 0, tp: 0, tc: 0 });
 });
 
 test('treinamento: benefício não repete e perícias só com o próximo nível par', () => {

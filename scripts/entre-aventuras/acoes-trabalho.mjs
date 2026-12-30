@@ -1,9 +1,12 @@
 /** Trabalho: sustento, apresentações e fabricação. Livro Básico p. 121, 276 e 277. */
+import { atualizarCartao } from './cartao.mjs';
+import { contexto } from './contexto.mjs';
+import { gravarSlot, periodo } from './estado.mjs';
 import { registrarAcao } from './registro-acoes.mjs';
 import {
-  CD_APRESENTACAO, CD_SUSTENTO, TIPOS_FABRICAR, dadosDaApresentacao, dinheiro, ganhoDeSustento, planoDeFabricar, testesDeSustento
+  CD_APRESENTACAO, CD_SUSTENTO, dadosDaApresentacao, diasDeFabricar, dinheiro, ganhoDeSustento, testesDeSustento
 } from './regras.mjs';
-import { ATRIBUTOS, melhorAtributo, esc, plural, rotuloAtributo } from './texto.mjs';
+import { ATRIBUTOS, melhorAtributo, plural, rotuloAtributo } from './texto.mjs';
 
 const SEM_INSTRUMENTOS = { rotulo: 'Sem instrumentos', valor: -5 };
 const instrumentos = { id: 'instrumentos', tipo: 'caixa', padrao: true, rotulo: 'Tenho os instrumentos do ofício', dica: 'Sem eles, −5 no teste.' };
@@ -124,87 +127,53 @@ registrarAcao({
 
 /* ─── Fabricar ───────────────────────────────────────────────────────────── */
 
-const planoDe = (ctx) => planoDeFabricar({
-  ...ctx.op, dias: ctx.dias, ajudas: ctx.ajudas().filter((a) => a.em === 'fabricar').length
-});
-
-/** Sem Ofício treinado, sobra o genérico: um poder pode trocar a perícia. */
-const oficiosOuBase = (ctx) => { const l = ctx.oficios(); return l.length ? l : ['ofic']; };
-const VOLTA = { perde: 0, metade: 0.5, volta: 1 };
+/** O planejador de construção do T20 Hayd Loja, se ela estiver ligada. */
+const lojaAtiva = () => { const m = game.modules.get('t20-hayd-loja'); return m?.active && m.api?.abrirConstrucao ? m.api : null; };
+const obrasDe = (ctx) => ctx.dados.construcoes ?? [];
+const diasUsados = (ctx) => Math.round(obrasDe(ctx).reduce((s, c) => s + (Number(c.dias) || 0), 0) * 10) / 10;
+const ajudantes = (ctx) => ctx.ajudas().filter((a) => a.em === 'fabricar').length;
+const diasNoTotal = (ctx) => diasDeFabricar(ctx.dias, ajudantes(ctx));
+const emDias = (n) => plural(Number(n).toLocaleString('pt-BR'), 'dia', 'dias');
+/** "3 Bálsamo restaurador, 1 Adaga", somando o que saiu de cada construção. */
+function feitosDe(ctx) {
+  const soma = new Map();
+  for (const i of obrasDe(ctx).flatMap((c) => c.itens ?? [])) if (i.prontas > 0) soma.set(i.nome, (soma.get(i.nome) ?? 0) + i.prontas);
+  return [...soma].map(([nome, n]) => `${n} ${nome}`).join(', ');
+}
 
 registrarAcao({
   id: 'fabricar', categoria: 'trabalho', ordem: 12, nome: 'Fabricar', icone: 'fa-solid fa-screwdriver-wrench',
-  deUmaVez: true,
+  porFora: true, aberta: () => !!lojaAtiva(),
   resumo: 'Faz itens pagando um terço do preço.',
   regra: 'A matéria-prima custa um terço do preço. Um consumível leva um dia, um item comum uma semana e um superior ou mágico um mês. CD 15 para itens simples, 20 para complexos; com −5, dá para fazer dois consumíveis de cada vez.',
   fonte: 'Livro Básico, p. 121 e 276',
-  ajustes: [{ id: 'falha', tipo: 'select', padrao: 'perde', rotulo: 'Se falhar, o material', opcoes: [{ valor: 'perde', rotulo: 'Se perde' }, { valor: 'metade', rotulo: 'Metade volta' }, { valor: 'volta', rotulo: 'Volta inteiro' }], dica: 'O livro só diz o que acontece ao consertar: o dinheiro se perde.' }],
   trocavel: true,
   exige: (ctx) => (ctx.oficios().length ? null : 'Treinamento em um Ofício'),
-  campos(ctx) {
-    const { op } = ctx;
-    const campos = [
-      { id: 'item', tipo: 'item', rotulo: 'Item', dica: 'Arraste do compêndio ou da loja; o preço vem junto.', preenche: (item) => ({ nome: item.name, preco: Number(item.system?.preco) || 0, tipo: item.type === 'consumivel' ? 'consumivel' : 'comum' }) },
-      { id: 'nome', tipo: 'texto', rotulo: 'Nome', padrao: '' },
-      { id: 'forma', tipo: 'select', rotulo: 'Ofício', padrao: oficiosOuBase(ctx)[0], opcoes: oficiosOuBase(ctx).map((k) => ({ valor: k, rotulo: ctx.pericia(k) })) },
-      { id: 'tipo', tipo: 'select', rotulo: 'Tipo', padrao: 'comum', opcoes: Object.entries(TIPOS_FABRICAR).map(([valor, t]) => ({ valor, rotulo: t.nome })) },
-      { id: 'preco', tipo: 'numero', rotulo: 'Preço (T$)', padrao: 0, min: 0 },
-      { id: 'quantidade', tipo: 'numero', rotulo: op.dobro && op.tipo === 'consumivel' ? 'Pares' : 'Quantidade', padrao: 1, min: 1, max: 60 },
-      { id: 'complexo', tipo: 'caixa', padrao: false, rotulo: 'Item complexo (CD 20)', dica: 'Armas marciais e exóticas, armaduras pesadas, ferramentas, vestuários, esotéricos e venenos.' },
-      instrumentos
-    ];
-    if (op.tipo === 'consumivel') campos.push({ id: 'dobro', tipo: 'caixa', padrao: false, rotulo: 'Dois de cada vez, com −5' });
-    if (op.tipo === 'especial' && ctx.poder(/golpe de genio/)) campos.push({ id: 'genio', tipo: 'caixa', padrao: true, rotulo: 'Golpe de Gênio: uma semana no lugar de um mês' });
-    if (ctx.item(/instrumentos? d[ae] celeridade/)) campos.push({ id: 'celeridade', tipo: 'caixa', padrao: true, rotulo: 'Instrumentos da celeridade: um item adicional por vez' });
-    return campos;
-  },
+  campos: (ctx) => [{ id: 'onde', tipo: 'aviso', texto: lojaAtiva()
+    ? 'A fabricação é feita no planejador de construção do T20 Hayd Loja: monte a lista com quantos itens quiser, ajuste a perícia e a CD de cada um e role os testes por lá. Quando terminar, volte aqui e conclua.'
+    : `O planejador de fabricação fica no T20 Hayd Loja, que não está ativo. Façam os testes por fora, dentro de ${emDias(diasNoTotal(ctx))} de trabalho, e acertem os itens e o dinheiro na ficha.` }],
   conta(ctx) {
-    const p = planoDe(ctx);
-    return [{ rotulo: 'Matéria-prima', valor: dinheiro(p.custo) }, { rotulo: 'Tempo', valor: plural(p.dias, 'dia', 'dias') }, { rotulo: 'Unidades', valor: String(p.unidades) }];
+    const usados = diasUsados(ctx);
+    return [{ rotulo: 'Tempo', valor: emDias(diasNoTotal(ctx)) }, ...(usados ? [{ rotulo: 'Usado', valor: emDias(usados) }] : [])];
   },
-  validar(ctx) {
-    const p = planoDe(ctx);
-    if (!ctx.op.nome && !ctx.op.item) return 'Diga o que vai fabricar.';
-    if (p.passou) return p.cabem ? `No período cabem ${p.cabem}.` : 'Não cabe no período.';
-    return null;
+  atalhos: (ctx) => (lojaAtiva() && ctx.ator.isOwner ? [{
+    id: 'loja', icone: 'fa-solid fa-hammer', rotulo: 'Planejar construção', confirma: true,
+    fazer: () => lojaAtiva().abrirConstrucao(ctx.ator, { dias: diasDeFabricar(ctx.dias, ajudantes(ctx), diasUsados(ctx)), nome: ctx.periodo?.nome ?? '', periodo: ctx.periodo?.id, slot: ctx.slot })
+  }] : []),
+  async concluir(ctx) {
+    const feitos = feitosDe(ctx);
+    const usados = diasUsados(ctx);
+    if (obrasDe(ctx).length) return { tom: feitos ? 'bom' : 'ruim', titulo: feitos ? `Fabricou ${feitos}` : 'Nada ficou pronto', linhas: [`Trabalhou ${usados.toLocaleString('pt-BR')} de ${emDias(diasNoTotal(ctx))}.`] };
+    return { tom: 'neutro', titulo: 'Dedicou o tempo à fabricação', linhas: [] };
   },
-  async iniciar(ctx, ap) {
-    const { custo } = planoDe(ctx);
-    if (await ap.pagar(custo)) return { custo };
-    ui.notifications.warn(`A matéria-prima custa ${dinheiro(custo)}.`);
-    return false;
-  },
-  testes(ctx) {
-    const p = planoDe(ctx);
-    const bonus = [];
-    if (!ctx.op.instrumentos) bonus.push(SEM_INSTRUMENTOS);
-    if (p.penalidade) bonus.push({ rotulo: 'Dois de cada vez', valor: p.penalidade });
-    return Array.from({ length: p.testes }, (_, i) => ({
-      id: `f${i}`, rotulo: p.testes > 1 ? `${i + 1}º ${ctx.op.dobro && ctx.op.tipo === 'consumivel' ? 'par' : 'item'}` : (ctx.op.nome || 'Fabricação'),
-      dia: Math.ceil((p.dias * (i + 1)) / p.testes), tipo: 'pericia', chave: ctx.op.forma, cd: ctx.op.complexo ? 20 : 15, bonus
-    }));
-  },
-  aoTestar(ctx, r) { r.nota = r.ok ? 'pronto' : { perde: 'material perdido', metade: 'metade do material volta', volta: 'não ficou bom' }[ctx.ajustes.falha]; },
-  async concluir(ctx, ap) {
-    const p = planoDe(ctx);
-    const feitos = ctx.res.filter((r) => r.ok).length * (p.unidades / p.testes);
-    const nome = ctx.op.nome || 'item';
-    const custo = ctx.dados.custo ?? p.custo;
-    const falhas = ctx.res.filter((r) => !r.ok).length;
-    const volta = Math.floor((custo * falhas * (VOLTA[ctx.ajustes.falha] ?? 0) * 10) / p.testes) / 10;
-    if (volta) await ap.ganhar(volta);
-    const gasto = `Material: ${dinheiro(Math.round((custo - volta) * 10) / 10)}.`;
-    if (!feitos) return { tom: 'ruim', titulo: `Não conseguiu fazer ${nome}`, linhas: [gasto] };
-    const doc = ctx.op.item ? await fromUuid(ctx.op.item) : null;
-    if (doc) {
-      const dados = doc.toObject();
-      const qtd = 'qtd' in (dados.system ?? {});
-      if (qtd) dados.system.qtd = feitos;
-      for (let i = 0; i < (qtd ? 1 : feitos); i++) await ap.item(dados);
-    }
-    return { tom: 'bom', titulo: feitos > 1 ? `Fabricou ${feitos} de ${nome}` : `Fabricou ${nome}`, linhas: [gasto, ...(doc ? [] : ['Anote o item na ficha: ele não veio de um compêndio.'])] };
-  },
-  atalhos: (ctx) => (game.modules.get('t20-hayd-loja')?.active && ctx.ator.isOwner
-    ? [{ id: 'loja', icone: 'fa-solid fa-store', rotulo: 'Planejador da loja', fazer: () => game.modules.get('t20-hayd-loja').api?.abrirConstrucao?.(ctx.ator) }] : []),
-  escolha: (ctx) => { const p = planoDe(ctx); return ctx.op.nome ? esc(ctx.op.nome) + (p.unidades > 1 ? `, ${p.unidades} unidades` : '') : 'ainda escolhendo o item'; }
+  escolha: (ctx) => feitosDe(ctx) || `${emDias(diasNoTotal(ctx))} de trabalho`
 });
+
+/** A Loja avisa cada construção terminada: o que ficou pronto e os dias entram na ação do personagem. */
+export async function anotarConstrucao({ ator, limite, itens = [], dias = 0 }) {
+  if (!ator?.isOwner || !limite?.slot || limite.periodo !== periodo()?.id) return;
+  const ctx = contexto(ator, limite.slot);
+  if (ctx?.def.id !== 'fabricar' || ctx.estado !== 'confirmada') return;
+  await gravarSlot(ator, limite.slot, { 'dados.construcoes': [...obrasDe(ctx), { itens: itens.map(({ nome, prontas }) => ({ nome, prontas })), dias }] });
+  await atualizarCartao(ator, limite.slot);
+}
